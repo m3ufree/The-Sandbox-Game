@@ -910,6 +910,7 @@ function buildWorld(map) {
     buildKupinoLandmarks();
     buildFilekarl();
     buildHighwayProps();
+    armGeneratorEvent();
     spawnChickens();
     initSnow();
   } else {
@@ -1460,6 +1461,7 @@ function buildHighwayProps() {
   stG.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   stG.position.set(12.5 * TILE, 0, 23.5 * TILE);
   stG.rotation.y = 0.12;
+  genStation = stG;
   worldGroup.add(stG);
   // старый полузакопанный дом
   const bg2 = new THREE.Group();
@@ -1475,6 +1477,150 @@ function buildHighwayProps() {
   bg2.rotation.z = 0.16;
   bg2.rotation.y = -0.3;
   worldGroup.add(bg2);
+}
+
+// ---------- Событие 1 января 2027: взрыв 120-го генератора ----------
+let genStation = null;
+let genEventT = -1;
+let genBoomed = false;
+const genDebris = [];
+const genFires = [];
+const genSmoke = [];
+const GEN_DATE = new Date(2027, 0, 1);
+
+function genStationPos() {
+  return genStation
+    ? genStation.position.clone().add(new THREE.Vector3(0, 2.5, 0))
+    : new THREE.Vector3(12.5 * TILE, 2.5, 23.5 * TILE);
+}
+
+function armGeneratorEvent() {
+  genBoomed = false;
+  genDebris.length = 0;
+  genFires.length = 0;
+  genSmoke.length = 0;
+  genEventT = -1;
+  if (genStation) genStation.rotation.z = 0.12;
+  // Событие срабатывает с 1 января 2027 (по часам устройства)
+  if (Date.now() >= GEN_DATE.getTime()) genEventT = rand(8, 14);
+}
+
+function doGeneratorBoom() {
+  if (genBoomed || !genStation || !worldGroup) return;
+  genBoomed = true;
+  const p = genStationPos();
+  playBoom();
+  playThunder();
+  S.shakeT = Math.max(S.shakeT || 0, 1.1);
+  flashScreen();
+  const flash = new THREE.PointLight(0xffa040, 520, 130, 1.5);
+  flash.position.copy(p).setY(4);
+  worldGroup.add(flash);
+  setTimeout(() => { if (worldGroup) worldGroup.remove(flash); }, 200);
+  // огненный шар
+  const fb = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.95 })
+  );
+  fb.position.copy(p).setY(3);
+  worldGroup.add(fb);
+  let fbs = 1;
+  const grow = () => {
+    fbs += 0.55;
+    fb.scale.setScalar(fbs);
+    fb.material.opacity = Math.max(0, 0.95 - fbs * 0.09);
+    if (fb.material.opacity > 0) requestAnimationFrame(grow);
+    else if (worldGroup) worldGroup.remove(fb);
+  };
+  grow();
+  // обломки разлетаются
+  const debM = new THREE.MeshStandardMaterial({ color: 0x2a2a26, roughness: 1 });
+  for (let k = 0; k < 8; k++) {
+    const d = new THREE.Mesh(new THREE.BoxGeometry(rand(0.3, 0.9), rand(0.3, 0.9), rand(0.3, 0.9)), debM);
+    d.position.copy(p).add(new THREE.Vector3(rand(-1, 1), rand(0, 1.5), rand(-1, 1)));
+    d.castShadow = true;
+    worldGroup.add(d);
+    genDebris.push({ mesh: d, vel: new THREE.Vector3(rand(-9, 9), rand(6, 13), rand(-9, 9)), av: rand(-6, 6) });
+  }
+  // пожары (мерцающий свет)
+  for (let k = 0; k < 3; k++) {
+    const fl = new THREE.PointLight(0xff6020, 0, 16, 1.6);
+    fl.position.copy(p).add(new THREE.Vector3(rand(-3, 3), 0.8, rand(-3, 3)));
+    worldGroup.add(fl);
+    genFires.push(fl);
+  }
+  // дым
+  for (let k = 0; k < 5; k++) {
+    const sm = new THREE.Mesh(
+      new THREE.SphereGeometry(rand(1, 1.8), 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0x55555a, transparent: true, opacity: 0.5, roughness: 1 })
+    );
+    sm.position.copy(p).setY(rand(1, 4));
+    worldGroup.add(sm);
+    genSmoke.push({ mesh: sm, t: rand(0, 4) });
+  }
+  // станция разрушается: заваливается и чернеет
+  genStation.rotation.z = 0.38;
+  genStation.traverse(o => {
+    if (o.isMesh) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const mt of mats) {
+        if (!mt) continue;
+        if (mt.color) mt.color.multiplyScalar(0.25);
+        if (mt.emissive) mt.emissive.setHex(0x000000);
+      }
+    }
+  });
+  // урон игроку, если стоял близко
+  const pd = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+  if (pd < 22) damagePlayer(Math.max(10, Math.round(90 - pd * 3.5)), 'boom');
+  panicPos.copy(p);
+  panicT = 6;
+  showMsg('☢ 120-Й ГЕНЕРАТОР ВЗОРВАЛСЯ!!! 1 ЯНВАРЯ 2027');
+}
+
+function explodeGeneratorNow() {
+  if (genBoomed) return;
+  doGeneratorBoom();
+  mpBroadcast({ t: 'genboom' });
+}
+window.genboom = explodeGeneratorNow;
+
+function updateGeneratorEvent(dt) {
+  if (!genStation || S.map !== 'world') return;
+  if (genEventT > 0 && !genBoomed) {
+    const before = genEventT;
+    genEventT -= dt;
+    if (before > 5 && genEventT <= 5) { showMsg('\u26a0 120-Й ГЕНЕРАТОР ПЕРЕГРЕВАЕТСЯ!'); playWhistle(); S.shakeT = Math.max(S.shakeT || 0, 0.15); }
+    else if (before > 2 && genEventT <= 2) { playWhistle(); S.shakeT = Math.max(S.shakeT || 0, 0.22); }
+    if (genEventT <= 0) explodeGeneratorNow();
+  }
+  for (const d of genDebris) {
+    if (d.mesh.position.y <= 0.02 && Math.abs(d.vel.y) < 0.1) continue;
+    d.vel.y -= 18 * dt;
+    d.mesh.position.addScaledVector(d.vel, dt);
+    d.mesh.rotation.x += d.av * dt;
+    d.mesh.rotation.z += d.av * 0.7 * dt;
+    if (d.mesh.position.y < 0.15) {
+      d.mesh.position.y = 0.15;
+      d.vel.y *= -0.35;
+      d.vel.x *= 0.8;
+      d.vel.z *= 0.8;
+    }
+  }
+  for (const fl of genFires) {
+    fl.intensity = 6 + Math.sin(performance.now() * 0.02 + fl.position.x) * 3 + rand(-0.6, 0.6);
+  }
+  for (const sm of genSmoke) {
+    sm.t += dt;
+    sm.mesh.position.y += dt * 1.6;
+    sm.mesh.position.x += Math.sin(sm.t) * dt * 0.4;
+    sm.mesh.material.opacity = Math.max(0, 0.5 - sm.mesh.position.y * 0.012);
+    if (sm.mesh.position.y > 40 || sm.mesh.material.opacity <= 0) {
+      sm.mesh.position.set(genStation.position.x + rand(-2, 2), rand(1, 4), genStation.position.z + rand(-2, 2));
+      sm.t = 0;
+    }
+  }
 }
 
 // ---------- Player ----------
@@ -4169,6 +4315,7 @@ const NEWS_ITEMS = [
   'МУСОРОЗ ГОТОВИТ ПЕРЕВОРОТ. ПОКУПАЙТЕ КОМБО В МАГАЗИНЕ (M)!',
   'ЯДЕРКА УНИЧТОЖАЕТ КАРТУ ЦЕЛИКОМ. ПОЛИЦИЯ ПРОВЕРЯЕТ УБЫТКИ.',
   'КРИКНИ (G) - И ВСЕ ВОКРУГ ЗАКУДАХТАЮТ НА 10 СЕКУНД!',
+  '1 ЯНВАРЯ 2027: 120-Й ГЕНЕРАТОР ВЗОРВАЛСЯ! СРОБ РАССЛЕДУЕТ.',
 ];
 
 const newsCanvas = document.createElement('canvas');
@@ -5068,6 +5215,8 @@ function mpOnData(d, c) {
     if (sc) showMsg('📢 Кто-то крикнул рядом! КУДАХ-КУДАХ! 🐔');
   } else if (d.t === 'oz') {
     ozLocal();
+  } else if (d.t === 'genboom') {
+    doGeneratorBoom();
   } else if (d.t === 'bye') {
     mpRemoveRemote(c.peer);
   }
@@ -5363,6 +5512,7 @@ function loop(now) {
   }
 
   updateSnow(dt);
+  if (S.started) updateGeneratorEvent(dt);
   renderer.render(scene, camera);
   updateTvCss();
 }
