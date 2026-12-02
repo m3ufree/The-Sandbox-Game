@@ -60,6 +60,10 @@ try {
 renderer.setPixelRatio(IS_TOUCH ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2));
 if (IS_TOUCH) document.body.classList.add('touch');
 renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 
 // ---------- Settings ----------
 const SET_KEY = 'tsg-settings-v1';
@@ -75,6 +79,7 @@ function applySettings() {
     camera.updateProjectionMatrix();
   }
   if (master) master.gain.value = SET.sound / 100;
+  if (sun) sun.castShadow = SET.gfx === 'high' || SET.gfx === 'med';
   if (!SET.police) for (const n of [...npcs]) if (n.type === 'cop') removeNPC(n);
   saveSettings();
 }
@@ -96,6 +101,24 @@ flashlight.visible = false;
 scene.add(flashlight);
 scene.add(flashlight.target);
 
+// Солнце + тени (только на пресетах Мощно/Средно)
+const sun = new THREE.DirectionalLight(0xfff2dc, 1.3);
+sun.castShadow = SET.gfx === 'high' || SET.gfx === 'med';
+if (sun.castShadow) {
+  const shRes = SET.gfx === 'high' ? (IS_TOUCH ? 1024 : 2048) : 1024;
+  sun.shadow.mapSize.set(shRes, shRes);
+  sun.shadow.camera.left = -48;
+  sun.shadow.camera.right = 48;
+  sun.shadow.camera.top = 48;
+  sun.shadow.camera.bottom = -48;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 170;
+  sun.shadow.bias = -0.0012;
+  sun.shadow.normalBias = 0.035;
+}
+scene.add(sun);
+scene.add(sun.target);
+
 // ---------- Procedural textures ----------
 function canvasTexture(size, draw) {
   const c = document.createElement('canvas');
@@ -104,6 +127,7 @@ function canvasTexture(size, draw) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
+  try { t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); } catch (e) {}
   return t;
 }
 
@@ -116,43 +140,96 @@ function makeGroundTexture(map) {
     world: ['#3d5230', ['#48603a', '#33452a']],
   };
   const [base, vars] = cfgs[map] || cfgs.yard;
-  return canvasTexture(128, (ctx, s) => {
+  const grassy = map === 'village' || map === 'forest' || map === 'world';
+  return canvasTexture(256, (ctx, s) => {
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, s, s);
-    for (let k = 0; k < 900; k++) {
-      ctx.globalAlpha = rand(0.2, 0.6);
+    for (let k = 0; k < 2400; k++) {
+      ctx.globalAlpha = rand(0.15, 0.55);
       ctx.fillStyle = vars[randInt(vars.length)];
-      const r = rand(1, 3.5);
+      const r = rand(1, 4.5);
       ctx.fillRect(rand(0, s), rand(0, s), r, r);
+    }
+    for (let k = 0; k < 26; k++) {
+      ctx.globalAlpha = rand(0.05, 0.13);
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(rand(0, s), rand(0, s), rand(9, 26), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (grassy) {
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = 1;
+      for (let k = 0; k < 220; k++) {
+        const x = rand(0, s), y = rand(0, s);
+        ctx.strokeStyle = Math.random() < 0.5 ? '#55703e' : '#2f4426';
+        for (let b = 0; b < 3; b++) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + rand(-3, 3), y + rand(-7, -2));
+          ctx.stroke();
+        }
+      }
     }
     ctx.globalAlpha = 1;
   });
 }
 
 function makeWallTexture() {
-  return canvasTexture(128, (ctx, s) => {
-    ctx.fillStyle = '#3a3733';
+  return canvasTexture(256, (ctx, s) => {
+    ctx.fillStyle = '#2e2b28';
     ctx.fillRect(0, 0, s, s);
-    const bw = 32, bh = 16;
+    const bw = 64, bh = 32;
     for (let row = 0; row < s / bh; row++) {
       const off = (row % 2) * (bw / 2);
       for (let col = -1; col < s / bw + 1; col++) {
-        const sh = 58 + randInt(18);
+        const sh = 58 + randInt(20);
         ctx.fillStyle = `rgb(${sh},${sh - 4},${sh - 8})`;
-        ctx.fillRect(col * bw + off + 1, row * bh + 1, bw - 2, bh - 2);
+        ctx.fillRect(col * bw + off + 2, row * bh + 2, bw - 4, bh - 4);
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillRect(col * bw + off + 2, row * bh + 2, bw - 4, 3);
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillRect(col * bw + off + 2, row * bh + bh - 5, bw - 4, 3);
       }
     }
+    for (let k = 0; k < 700; k++) {
+      ctx.globalAlpha = rand(0.04, 0.16);
+      ctx.fillStyle = Math.random() < 0.5 ? '#000000' : '#78716a';
+      ctx.fillRect(rand(0, s), rand(0, s), rand(1, 3), rand(1, 3));
+    }
+    ctx.globalAlpha = 1;
   });
 }
 
 function makeFacadeTexture(b) {
   const base = ['#3c4046', '#453d35', '#38383c'][b];
-  return canvasTexture(128, (ctx, s) => {
+  return canvasTexture(256, (ctx, s) => {
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, s, s);
+    for (let k = 0; k < 900; k++) {
+      ctx.globalAlpha = rand(0.05, 0.16);
+      ctx.fillStyle = Math.random() < 0.5 ? '#000000' : '#9aa0a6';
+      ctx.fillRect(rand(0, s), rand(0, s), rand(1, 4), rand(1, 2));
+    }
+    ctx.globalAlpha = 1;
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
-      ctx.fillStyle = Math.random() < 0.35 ? '#e8c47a' : '#141a20';
-      ctx.fillRect(10 + c * 30, 8 + r * 30, 18, 20);
+      const x = 20 + c * 60, y = 16 + r * 60, w = 36, h = 40;
+      const lit = Math.random() < 0.35;
+      ctx.fillStyle = '#1a1d20';
+      ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+      ctx.fillStyle = lit ? '#e8c47a' : '#141a20';
+      ctx.fillRect(x, y, w, h);
+      if (lit) {
+        ctx.fillStyle = 'rgba(255,240,190,0.35)';
+        ctx.fillRect(x, y, w, h * 0.35);
+      }
+      ctx.fillStyle = '#1a1d20';
+      ctx.fillRect(x + w / 2 - 2, y, 4, h);
+      ctx.fillRect(x, y + h / 2 - 2, w, 4);
+      ctx.fillStyle = '#26292c';
+      ctx.fillRect(x - 6, y + h + 4, w + 12, 6);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(x - 2, y + h + 10, w + 4, rand(4, 10));
     }
   });
 }
@@ -410,8 +487,10 @@ function applyAtmosphere() {
     scene.fog.density = cfg.fogD * 0.55;
     scene.background.setHex(cfg.dayFog);
     ambient.color.setHex(0xb0bcc4);
-    ambient.intensity = 0.85;
+    ambient.intensity = 0.95;
   }
+  sun.color.setHex(S.night ? 0x9db4dd : 0xfff2dc);
+  sun.intensity = S.night ? 0.22 : 1.3;
   const glow = S.night ? 1.0 : 0.12;
   for (const m of windowMats) m.emissiveIntensity = glow;
 }
@@ -789,6 +868,7 @@ function buildWorld(map) {
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(GW * TILE / 2, 0, GH * TILE / 2);
+  ground.receiveShadow = true;
   worldGroup.add(ground);
 
   buildWalls(cfg, map);
@@ -802,6 +882,12 @@ function buildWorld(map) {
   lampLights = 0;
 
   scene.add(worldGroup);
+  worldGroup.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = o !== ground;
+      o.receiveShadow = true;
+    }
+  });
   scene.fog = new THREE.FogExp2(cfg.fog, cfg.fogD);
   scene.background = new THREE.Color(cfg.fog);
   applyAtmosphere();
@@ -1721,11 +1807,16 @@ function selectSlot(i) {
   if (def) selnameEl.textContent = `${def.icon} ${def.name}`;
 }
 
+function shadowify(g) {
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
 function addSpawned(def, x, y, z, ry, uid) {
   const mesh = def.build();
   mesh.position.set(x, y, z);
   mesh.rotation.y = ry;
-  spawnedGroup.add(mesh);
+  spawnedGroup.add(shadowify(mesh));
   const o = { mesh, vel: new THREE.Vector3(), tnt: !!def.tnt, type: def.drive ? 'car' : 'prop', id: def.id, spec: BOMBS[def.id] || null, tv: !!def.tv, seat: !!def.seat, url: null, uid: uid || uidCounter++ };
   if (uid && uid >= uidCounter) uidCounter = uid + 1;
   objects.push(o);
@@ -2163,7 +2254,7 @@ function loadFromXML(text) {
     const mesh = def.build();
     mesh.position.set(x, y, z);
     mesh.rotation.y = parseFloat(el.getAttribute('ry')) || 0;
-    spawnedGroup.add(mesh);
+    spawnedGroup.add(shadowify(mesh));
     const rawUrl = el.getAttribute('url');
     objects.push({ mesh, vel: new THREE.Vector3(), tnt: !!def.tnt, type: def.drive ? 'car' : 'prop', id: def.id, spec: BOMBS[def.id] || null, tv: !!def.tv, seat: !!def.seat, url: rawUrl && parseVideo(rawUrl) ? rawUrl : null, uid: uidCounter++ });
   }
@@ -2412,7 +2503,7 @@ function spawnCiv() {
   });
   mesh.position.set(c.x, 0, c.z);
   mesh.rotation.y = rand(0, Math.PI * 2);
-  scene.add(mesh);
+  scene.add(shadowify(mesh));
   npcs.push({ mesh, type: 'civ', state: 'wander', dir: mesh.rotation.y, t: rand(1, 4), animT: rand(0, 6), downT: 0 });
 }
 
@@ -2421,7 +2512,7 @@ function spawnCop() {
   if (!c) return;
   const mesh = buildHumanoid({ shirt: 0x1c2c5a, pants: 0x14203c, cap: 0x101830 });
   mesh.position.set(c.x, 0, c.z);
-  scene.add(mesh);
+  scene.add(shadowify(mesh));
   npcs.push({ mesh, type: 'cop', dir: 0, t: 0, animT: 0, downT: 0 });
   showMsg('🚨 Полиция выехала на вызов!');
 }
@@ -2431,7 +2522,7 @@ function spawnGod() {
   if (!c) return;
   const mesh = buildGod();
   mesh.position.set(c.x, 0.35, c.z);
-  scene.add(mesh);
+  scene.add(shadowify(mesh));
   npcs.push({ mesh, type: 'god' });
   playThunder();
   showMsg('⚡ БОЖЬЯ КАРА СПУСТИЛАСЬ С НЕБЕС');
@@ -3939,7 +4030,7 @@ function mpEnsureRemote(pid) {
   let r = MP.remotes.get(pid);
   if (r) return r;
   const mesh = buildHumanoid({ shirt: 0x7a3cc9, pants: 0x1e2a4a, cap: 0x30104a });
-  scene.add(mesh);
+  scene.add(shadowify(mesh));
   r = { mesh, tx: null, ty: 0, tz: 0, yaw: 0, seen: performance.now(), walkT: 0 };
   MP.remotes.set(pid, r);
   return r;
@@ -4299,6 +4390,11 @@ function loop(now) {
   }
 
   if (S.started) mpUpdate(dt);
+
+  if (sun.castShadow) {
+    sun.position.set(camera.position.x + 30, 55, camera.position.z + 18);
+    sun.target.position.set(camera.position.x, 0, camera.position.z);
+  }
 
   renderer.render(scene, camera);
   updateTvCss();
