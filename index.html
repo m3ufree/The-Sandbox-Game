@@ -201,6 +201,30 @@
   }
   #shop-overlay .bag-row { grid-template-columns: 40px 1fr auto auto; }
   #shop-overlay .bag-row small { font-weight: 400; }
+  #memorial-overlay {
+    background: #000;
+    z-index: 60;
+    cursor: default;
+  }
+  #memorial-overlay h2 {
+    color: #b8b2a8; font-size: 20px; letter-spacing: 0.2em; font-weight: 900;
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  #memorial-date { color: #6a645a; font-size: 12px; font-family: 'Courier New', monospace; letter-spacing: 0.15em; margin-bottom: 22px; }
+  #memorial-list {
+    width: min(480px, 90vw); max-height: 44vh; overflow-y: auto;
+    text-align: center;
+  }
+  #memorial-list div {
+    color: #d6d2ca; font-size: 15px; padding: 5px 0; letter-spacing: 0.06em;
+    opacity: 0; animation: memIn 1.2s forwards;
+    font-family: 'Georgia', serif;
+  }
+  #memorial-list div span { color: #6a645a; font-size: 11px; margin-left: 8px; font-family: 'Courier New', monospace; }
+  @keyframes memIn { to { opacity: 1; } }
+  #memorial-eternal { color: #8a847a; font-size: 13px; margin-top: 18px; letter-spacing: 0.1em; }
+  #memorial-close { margin-top: 20px; display: none; }
+  #memorial-overlay.done #memorial-close { display: inline-block; }
   #bag-list { margin-top: 18px; width: min(440px, 92vw); max-height: 46vh; overflow-y: auto; }
   .bag-row { display: flex; align-items: center; gap: 10px; background: #141210; border: 1px solid #2c2c2c; padding: 8px 12px; margin-bottom: 6px; cursor: pointer; font: 700 13px 'Courier New', monospace; color: #d8c9a8; }
   .bag-row:hover { border-color: #d89628; }
@@ -305,6 +329,14 @@
   <div class="save-row" style="margin-top:16px;">
     <button class="btn small" id="shop-close">ЗАКРЫТЬ</button>
   </div>
+</div>
+
+<div id="memorial-overlay" class="overlay hidden">
+  <h2>🕫 ПАМЯТИ ПОГИБШИХ</h2>
+  <div id="memorial-date">1 ЯНВАРЯ 2027 · ВЗРЫВ 120-ГО ГЕНЕРАТОРА · ТРАССА СТЕКЛЯННОЕ — КУПИНО</div>
+  <div id="memorial-list"></div>
+  <div id="memorial-eternal">🕫 ВЕЧНАЯ ПАМЯТЬ</div>
+  <button class="btn small" id="memorial-close">ПРОДОЛЖИТЬ</button>
 </div>
 
 <div id="settings-overlay" class="overlay hidden">
@@ -420,6 +452,6 @@
   }
 })();
 </script>
-<script type="module" src="game.js?v=43"></script>
+<script type="module" src="game.js?v=44"></script>
 </body>
 </html>

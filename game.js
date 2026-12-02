@@ -1577,6 +1577,13 @@ function doGeneratorBoom() {
   panicPos.copy(p);
   panicT = 6;
   showMsg('☢ 120-Й ГЕНЕРАТОР ВЗОРВАЛСЯ!!! 1 ЯНВАРЯ 2027');
+  // жертвы на месте: NPC рядом с генератором погибают
+  let victims = 0;
+  for (const n of [...npcs]) {
+    if (n.dead || n.type === 'god') continue;
+    if (Math.hypot(n.mesh.position.x - p.x, n.mesh.position.z - p.z) < 14) { killNPC(n); victims++; }
+  }
+  setTimeout(showMemorial, 9000);
 }
 
 function explodeGeneratorNow() {
@@ -1620,6 +1627,61 @@ function updateGeneratorEvent(dt) {
       sm.mesh.position.set(genStation.position.x + rand(-2, 2), rand(1, 4), genStation.position.z + rand(-2, 2));
       sm.t = 0;
     }
+  }
+}
+
+// ---------- Мемориал погибших ----------
+const VICTIM_NAMES = [
+  'Алексей Стеклов',
+  'Мария Купинина',
+  'Иван Генераторов',
+  'Ольга Трассина',
+  'Пётр Центровый',
+  'Нина Филекарлова',
+  'Сергей Дежурный',
+  'Вера Перегрева',
+  'Дмитрий Шоссейный',
+  'Люба Проводница',
+  'Григорий Киловатт',
+  'Зоя Киловаттова',
+  'Борис Запасной',
+  'Анна Вольтова',
+  'Максим Короткоезамыкание',
+  'Ева Синияяискра',
+];
+let memorialShown = false;
+function showMemorial() {
+  if (memorialShown || !S.started) return;
+  memorialShown = true;
+  S.playing = false;
+  if (!IS_TOUCH && document.pointerLockElement === canvas) document.exitPointerLock();
+  const list = document.getElementById('memorial-list');
+  list.innerHTML = '';
+  const pool = [...VICTIM_NAMES].sort(() => Math.random() - 0.5);
+  const cnt = 8 + randInt(5);
+  for (let k = 0; k < cnt; k++) {
+    const row = document.createElement('div');
+    row.style.animationDelay = (0.4 + k * 0.7) + 's';
+    row.textContent = '🕫 ' + pool[k % pool.length];
+    list.appendChild(row);
+  }
+  const extra = document.createElement('div');
+  extra.style.animationDelay = (0.4 + cnt * 0.7) + 's';
+  extra.innerHTML = 'и ещё <b>' + (18 + randInt(60)) + '</b> жителей Стеклянного и Купино';
+  list.appendChild(extra);
+  const ov = document.getElementById('memorial-overlay');
+  ov.classList.remove('hidden');
+  ov.classList.remove('done');
+  setTimeout(() => ov.classList.add('done'), Math.min(14000, 2500 + cnt * 700 + 1200));
+  playThunder();
+}
+function closeMemorial() {
+  memorialShown = false;
+  const ov = document.getElementById('memorial-overlay');
+  ov.classList.add('hidden');
+  if (S.started) {
+    if (IS_TOUCH) S.playing = true;
+    else { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
   }
 }
 
@@ -4626,6 +4688,11 @@ document.getElementById('shop-btn').addEventListener('click', (e) => {
 document.getElementById('shop-close').addEventListener('click', (e) => {
   e.stopPropagation();
   closeShop();
+});
+
+document.getElementById('memorial-close').addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeMemorial();
 });
 
 document.getElementById('shop-overlay').addEventListener('click', (e) => {
