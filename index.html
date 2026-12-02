@@ -201,6 +201,44 @@
   }
   #shop-overlay .bag-row { grid-template-columns: 40px 1fr auto auto; }
   #shop-overlay .bag-row small { font-weight: 400; }
+  #btn-phone { top: 14px; right: 134px; width: 50px; height: 50px; border-radius: 10px; font-size: 20px; }
+  #phone-overlay { background: rgba(0, 0, 0, 0.72); z-index: 54; }
+  #phone-body {
+    width: 300px; max-width: 92vw; height: min(560px, 86vh);
+    background: #0a0a0c; border: 3px solid #2a2a30; border-radius: 26px;
+    box-shadow: 0 0 40px rgba(216, 150, 40, 0.25);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #phone-status {
+    display: flex; justify-content: space-between; padding: 8px 14px;
+    font-size: 11px; color: #99aa88; background: #111114;
+    font-family: 'Courier New', monospace; letter-spacing: 0.05em;
+  }
+  #phone-app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #phone-apphead {
+    background: #7a1010; color: #ffd8c0; font-weight: 900; font-size: 11px;
+    padding: 8px 10px; letter-spacing: 0.08em;
+  }
+  #phone-feed { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .tsm-a { border: 1px solid #333; border-left: 4px solid #d89628; background: #14140f; padding: 8px; border-radius: 6px; }
+  .tsm-a.crit { border-left-color: #ff3020; background: #1a0c0a; box-shadow: 0 0 12px rgba(255, 48, 32, 0.2); }
+  .tsm-a.info { border-left-color: #2adf70; }
+  .tsm-a h4 { margin: 0 0 4px; font-size: 12px; color: #ffd870; }
+  .tsm-a.crit h4 { color: #ff6a5a; }
+  .tsm-a .tsm-sender { font-size: 10px; color: #88aa88; letter-spacing: 0.1em; }
+  .tsm-a p { margin: 4px 0 0; font-size: 12px; color: #d8d4c8; line-height: 1.45; }
+  .tsm-a .tsm-time { font-size: 10px; color: #666655; margin-top: 4px; }
+  #phone-foot { padding: 6px; font-size: 10px; color: #666655; text-align: center; background: #111114; }
+  #tsm-banner {
+    position: fixed; top: -140px; left: 50%; transform: translateX(-50%);
+    width: min(440px, 92vw); background: #7a1010; border: 2px solid #ff4030;
+    color: #fff; z-index: 60; padding: 10px 14px; border-radius: 8px;
+    box-shadow: 0 6px 30px rgba(255, 48, 32, 0.5); transition: top 0.4s;
+    pointer-events: none;
+  }
+  #tsm-banner.show { top: 12px; }
+  #tsm-banner-head { font-size: 11px; font-weight: 900; letter-spacing: 0.12em; color: #ffb0a0; }
+  #tsm-banner-text { font-size: 13px; margin-top: 4px; font-weight: 700; }
   #terminal-overlay {
     background: rgba(0, 6, 0, 0.96);
     z-index: 55;
@@ -342,6 +380,7 @@
     <button class="btn small" id="bag-btn">🎒 Рюкзак</button>
     <button class="btn small" id="shop-btn">🛒 Магазин</button>
     <button class="btn small" id="terminal-btn">⌨ Терминал</button>
+    <button class="btn small" id="phone-btn">📱 Телефон</button>
     <button class="btn small" id="exit-btn">🚪 Выйти из карты</button>
   </div>
   <div class="save-row">
@@ -369,6 +408,19 @@
     <button class="btn small" id="shop-close">ЗАКРЫТЬ</button>
   </div>
 </div>
+
+<div id="phone-overlay" class="overlay hidden">
+  <div id="phone-body">
+    <div id="phone-status"><span id="phone-time">00:00</span><span>TSG LTE ▮▮▮</span><span>🔋 87%</span></div>
+    <div id="phone-app">
+      <div id="phone-apphead">📟 TSM — СИСТЕМА ОПОВЕЩЕНИЯ TSGES <span id="phone-unread"></span></div>
+      <div id="phone-feed"></div>
+      <div id="phone-foot">экстренный канал TSGES · служба сообщений в каждом телефоне</div>
+    </div>
+  </div>
+</div>
+
+<div id="tsm-banner" class="hidden"><div id="tsm-banner-head">📟 TSM · ЭКСТРЕННОЕ ОПОВЕЩЕНИЕ TSGES</div><div id="tsm-banner-text"></div></div>
 
 <div id="terminal-overlay" class="overlay hidden">
   <div id="terminal-box">
@@ -454,6 +506,7 @@
   <div class="tbtn" id="btn-shout">📢</div>
   <div class="tbtn" id="btn-chaos">🌀</div>
   <div class="tbtn" id="btn-bag">🎒</div>
+  <div class="tbtn" id="btn-phone">📱</div>
   <div class="tbtn" id="btn-pause">⏸</div>
   <div id="car-arrows">
     <div id="ca-left">◀</div>
@@ -499,6 +552,6 @@
   }
 })();
 </script>
-<script type="module" src="game.js?v=48"></script>
+<script type="module" src="game.js?v=50"></script>
 </body>
 </html>

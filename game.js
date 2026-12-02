@@ -1563,7 +1563,8 @@ function tryGenLever() {
   genEventT = 6;
   playWhistle();
   S.shakeT = Math.max(S.shakeT || 0, 0.35);
-  showMsg('⚠ ПЕРЕГРУЗКА 120-ГО ЗАПУЩЕНА! БЕГИ!!!');
+  showMsg('\u26a0 \u041f\u0415\u0420\u0415\u0413\u0420\u0423\u0417\u041a\u0410 120-\u0413\u041e \u0417\u0410\u041f\u0423\u0429\u0415\u041d\u0410! \u0411\u0415\u0413\u0418!!!');
+  tsmAlert('crit', 'TSGES \u00b7 \u0414\u0418\u0421\u041f\u0415\u0422\u0427\u0415\u0420 120-\u0413\u041e', '\u26a0 \u041f\u0415\u0420\u0415\u0413\u0420\u0423\u0417\u041a\u0410 \u0417\u0410\u041f\u0423\u0429\u0415\u041d\u0410', '\u0420\u044b\u0447\u0430\u0433 \u0430\u043a\u0442\u0438\u0432\u0438\u0440\u043e\u0432\u0430\u043d. \u0412\u0437\u0440\u044b\u0432 \u0447\u0435\u0440\u0435\u0437 6 \u0441\u0435\u043a\u0443\u043d\u0434. \u0411\u0415\u0413\u0418\u0422\u0415!', true);
 }
 
 function armGeneratorEvent() {
@@ -1573,6 +1574,13 @@ function armGeneratorEvent() {
   genSmoke.length = 0;
   genEventT = -1;
   clearTSGES();
+  setTimeout(() => {
+    if (S.started && S.map === 'world') {
+      tsmAlert('info', 'TSGES \u00b7 TSM', '\u2705 \u0422\u0415\u0421\u0422 \u0421\u0418\u0421\u0422\u0415\u041c\u042b \u041e\u041f\u041e\u0412\u0415\u0429\u0415\u041d\u0418\u042f', '\u042d\u0442\u043e \u0442\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0441\u0438\u0433\u043d\u0430\u043b \u0441\u0438\u0441\u0442\u0435\u043c\u044b TSM. \u0420\u0435\u0430\u0433\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u043d\u0435 \u043d\u0443\u0436\u043d\u043e. \u0422\u0435\u043b\u0435\u0444\u043e\u043d: P \u0438\u043b\u0438 \U0001f4f1.', false);
+    }
+  }, 6000);
+  hackUnits.length = 0;
+  hackT = Date.now() >= TSGES_HACK_DATE.getTime() ? rand(20, 40) : -1;
   cityFiresStarted = false;
   flameIM = null;
   flamePts.length = 0;
@@ -1655,7 +1663,9 @@ function doGeneratorBoom() {
   if (pd < 22) damagePlayer(Math.max(10, Math.round(90 - pd * 3.5)), 'boom');
   panicPos.copy(p);
   panicT = 6;
-  showMsg('☢ 120-Й ГЕНЕРАТОР ВЗОРВАЛСЯ!!! 1 ЯНВАРЯ 2027');
+  showMsg('\u2622 120-\u0419 \u0413\u0415\u041d\u0415\u0420\u0410\u0422\u041e\u0420 \u0412\u0417\u041e\u0420\u0412\u0410\u041b\u0421\u042f!!! 1 \u042f\u041d\u0412\u0410\u0420\u042f 2027');
+  tsmAlert('crit', 'TSGES \u00b7 \u042d\u041a\u0421\u0422\u0420\u0415\u041d\u041d\u041e\u0415 \u041e\u041f\u041e\u0412\u0415\u0429\u0415\u041d\u0418\u0415', '\u2622 \u0412\u0417\u0420\u042b\u0412 120-\u0413\u041e \u0413\u0415\u041d\u0415\u0420\u0410\u0422\u041e\u0420\u0410', '\u042d\u0432\u0430\u043a\u0443\u0430\u0446\u0438\u044f \u0438\u0437 \u041a\u0443\u043f\u0438\u043d\u043e. \u0423\u043a\u0440\u043e\u0439\u0442\u0435\u0441\u044c \u0432 \u0437\u0434\u0430\u043d\u0438\u044f\u0445. \u041d\u0435 \u043f\u043e\u0434\u0445\u043e\u0434\u0438\u0442\u0435 \u043a \u0442\u0440\u0430\u0441\u0441\u0435!', true);
+  setTimeout(() => tsmAlert('info', '112 \u00b7 \u0417\u0412\u041e\u041d\u041a\u0418 \u0413\u0420\u0410\u0416\u0414\u0410\u041d', '\U0001f4de \u0421\u041e\u041e\u0411\u0429\u0415\u041d\u0418\u042f \u0416\u0418\u0422\u0415\u041b\u0415\u0419', '"\u0423 \u043c\u0435\u043d\u044f \u0432\u0435\u0441\u044c \u0434\u043e\u043c \u0442\u0440\u044f\u0441\u0441\u044f! \u0410\u0433\u0430!", "\u0410 \u043a\u0443\u0440\u044b \u0432\u043e\u043e\u0431\u0449\u0435 \u043d\u0435 \u043c\u043e\u043b\u0435\u043a\u0430\u044e\u0442!"', false), 12000);
   // жертвы на месте: NPC рядом с генератором погибают
   let victims = 0;
   for (const n of [...npcs]) {
@@ -1688,10 +1698,18 @@ function updateGeneratorEvent(dt) {
     const bl = genBoomed ? 0.06 : 1.5 + Math.sin(performance.now() * 0.006) * 1.1;
     for (const bm of genBlinkMats) bm.emissiveIntensity = Math.max(0.06, bl);
   }
+  if (hackT > 0) {
+    hackT -= dt;
+    if (hackT <= 0) { hackT = -1; hackTSGESLocal(); }
+  }
   if (genEventT > 0 && !genBoomed) {
     const before = genEventT;
     genEventT -= dt;
-    if (before > 5 && genEventT <= 5) { showMsg('\u26a0 120-Й ГЕНЕРАТОР ПЕРЕГРЕВАЕТСЯ!'); playWhistle(); S.shakeT = Math.max(S.shakeT || 0, 0.15); }
+    if (before > 5 && genEventT <= 5) {
+      showMsg('\u26a0 120-\u0419 \u0413\u0415\u041d\u0415\u0420\u0410\u0422\u041e\u0420 \u041f\u0415\u0420\u0415\u0413\u0420\u0415\u0412\u0410\u0415\u0422\u0421\u042f!');
+      tsmAlert('crit', 'TSGES \u00b7 \u0414\u0418\u0421\u041f\u0415\u0422\u0427\u0415\u0420 120-\u0413\u041e', '\u26a0 \u0410\u0412\u0410\u0420\u0418\u0419\u041d\u0410\u042f \u0421\u0418\u0422\u0423\u0410\u0426\u0418\u042f', '120-\u0439 \u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u043f\u0435\u0440\u0435\u0433\u0440\u0435\u0432\u0430\u0435\u0442\u0441\u044f. \u041f\u043e\u043a\u0438\u043d\u044c\u0442\u0435 \u0440\u0430\u0439\u043e\u043d \u0442\u0440\u0430\u0441\u0441\u044b!', true);
+      playWhistle(); S.shakeT = Math.max(S.shakeT || 0, 0.15);
+    }
     else if (before > 2 && genEventT <= 2) { playWhistle(); S.shakeT = Math.max(S.shakeT || 0, 0.22); }
     if (genEventT <= 0) explodeGeneratorNow();
   }
@@ -1722,6 +1740,140 @@ function updateGeneratorEvent(dt) {
     }
   }
 }
+
+// ---------- TSM: The Sandbox Messages — телефон у каждого, система оповещения TSGES ----------
+const phoneOverlay = document.getElementById('phone-overlay');
+const phoneFeedEl = document.getElementById('phone-feed');
+const phoneTimeEl = document.getElementById('phone-time');
+const phoneUnreadEl = document.getElementById('phone-unread');
+const tsmBannerEl = document.getElementById('tsm-banner');
+const tsmBannerText = document.getElementById('tsm-banner-text');
+let tsmOpenFlag = false;
+let tsmUnread = 0;
+let tsmBannerT = null;
+const tsmFeedList = [];
+
+function buildPhoneMesh() {
+  const gp = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.015),
+    new THREE.MeshStandardMaterial({ color: 0x14141a, roughness: 0.4 }));
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.13),
+    new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffc050, emissiveIntensity: 1.6 }));
+  scr.position.z = 0.009;
+  gp.add(body, scr);
+  return gp;
+}
+
+function tsmFmtTime(d) {
+  return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+
+function playTsmSignal() {
+  if (!AC) return;
+  const t = AC.currentTime;
+  [[880, 0], [1245, 0.22], [880, 0.44]].forEach(([f, dt]) => {
+    const o = AC.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = f;
+    const gn = AC.createGain();
+    gn.gain.setValueAtTime(0.001, t + dt);
+    gn.gain.linearRampToValueAtTime(0.09, t + dt + 0.03);
+    gn.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.2);
+    o.connect(gn); gn.connect(AC.destination);
+    o.start(t + dt); o.stop(t + dt + 0.22);
+  });
+}
+
+// у NPC тоже есть телефоны — они достают их при тревоге
+function tsmPhonesNearby() {
+  for (const n of npcs) {
+    if (n.dead || n.type === 'god') continue;
+    if (Math.hypot(n.mesh.position.x - player.pos.x, n.mesh.position.z - player.pos.z) > 30) continue;
+    if (Math.random() > 0.65) continue;
+    const ph = buildPhoneMesh();
+    ph.position.set(0.24, 1.18, 0.22);
+    ph.rotation.x = -0.5;
+    n.mesh.add(ph);
+    setTimeout(() => { if (ph.parent) ph.parent.remove(ph); }, rand(5000, 9000));
+  }
+}
+
+function tsmAlert(lvl, sender, title, text, crit) {
+  tsmFeedList.push({ lvl, sender, title, text, time: new Date(), crit: !!crit });
+  if (!tsmOpenFlag) tsmUnread++;
+  updatePhoneBadge();
+  if (tsmOpenFlag) tsmRender();
+  if (crit) {
+    playTsmSignal();
+    if (navigator.vibrate) { try { navigator.vibrate([180, 90, 180]); } catch (e) {} }
+    tsmBannerText.textContent = title + ' — ' + text;
+    tsmBannerEl.classList.remove('hidden');
+    requestAnimationFrame(() => tsmBannerEl.classList.add('show'));
+    clearTimeout(tsmBannerT);
+    tsmBannerT = setTimeout(() => {
+      tsmBannerEl.classList.remove('show');
+      setTimeout(() => tsmBannerEl.classList.add('hidden'), 500);
+    }, 6500);
+    tsmPhonesNearby();
+  }
+}
+
+function tsmRender() {
+  phoneFeedEl.innerHTML = '';
+  for (let i = tsmFeedList.length - 1; i >= 0; i--) {
+    const a = tsmFeedList[i];
+    const d = document.createElement('div');
+    d.className = 'tsm-a ' + a.lvl;
+    const sEl = document.createElement('div');
+    sEl.className = 'tsm-sender';
+    sEl.textContent = a.sender;
+    const hEl = document.createElement('h4');
+    hEl.textContent = a.title;
+    const pEl = document.createElement('p');
+    pEl.textContent = a.text;
+    const tEl = document.createElement('div');
+    tEl.className = 'tsm-time';
+    tEl.textContent = tsmFmtTime(a.time) + (a.crit ? ' · ⚠ ЭКСТРЕННО' : '');
+    d.append(sEl, hEl, pEl, tEl);
+    phoneFeedEl.appendChild(d);
+  }
+}
+
+function updatePhoneBadge() {
+  phoneUnreadEl.textContent = tsmUnread ? '(' + tsmUnread + ')' : '';
+  const pb = document.getElementById('phone-btn');
+  if (pb) pb.textContent = tsmUnread ? '📱 ' + tsmUnread : '📱 Телефон';
+}
+
+function openPhone() {
+  if (!S.started || tsmOpenFlag) return;
+  tsmOpenFlag = true;
+  tsmUnread = 0;
+  updatePhoneBadge();
+  tsmRender();
+  phoneOverlay.classList.remove('hidden');
+  if (!IS_TOUCH && document.pointerLockElement === canvas) document.exitPointerLock();
+  S.playing = false;
+  phoneTimeEl.textContent = tsmFmtTime(new Date());
+}
+
+function closePhone() {
+  if (!tsmOpenFlag) return;
+  tsmOpenFlag = false;
+  phoneOverlay.classList.add('hidden');
+  if (S.started) {
+    if (IS_TOUCH) S.playing = true;
+    else { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  }
+}
+
+document.getElementById('phone-btn').addEventListener('click', (e) => { e.stopPropagation(); playClick(); openPhone(); });
+const btnPhone = document.getElementById('btn-phone');
+btnPhone.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (tsmOpenFlag) closePhone(); else openPhone();
+}, { passive: false });
 
 // ---------- TSGES: The Sandbox Game Emergency Services ----------
 const tsgesUnits = [];
@@ -1835,6 +1987,7 @@ function dispatchTSGES() {
   const lane1 = 20.5 * TILE, lane2 = 21.5 * TILE, workZ = 88.4;
   playSiren(); setTimeout(playSiren, 750); setTimeout(playSiren, 1500);
   showMsg('\ud83d\udea8 TSGES \u0412\u042b\u0415\u0425\u0410\u041b\u0418 \u041d\u0410 \u041c\u0415\u0421\u0422\u041e \u0410\u0412\u0410\u0420\u0418\u0418!');
+  tsmAlert('info', 'TSGES \u00b7 \u0421\u041b\u0423\u0416\u0411\u042b', '\U0001f691 \u042d\u041a\u0418\u041f\u0410\u0416\u0418 \u0412\u042b\u0415\u0425\u0410\u041b\u0418', '\u0421\u043a\u043e\u0440\u0430\u044f \u0438 \u043f\u043e\u0436\u0430\u0440\u043d\u044b\u0435 \u0441\u043b\u0435\u0434\u0443\u044e\u0442 \u043d\u0430 \u043c\u0435\u0441\u0442\u043e \u0430\u0432\u0430\u0440\u0438\u0438.', false);
   // скорая
   {
     const mesh = buildAmbulanceMesh();
@@ -2033,6 +2186,7 @@ function startCityFires() {
     worldGroup.add(fl);
     burnLights.push(fl);
     showMsg('\ud83d\udd25 \u041e\u0413\u041e\u041d\u042c \u041f\u0415\u0420\u0415\u041a\u0418\u041d\u0423\u041b\u0421\u042f \u041d\u0410 \u041a\u0423\u041f\u0418\u041d\u041e! \u041f\u041e\u041b\u041e\u0412\u0418\u041d\u0410 \u0413\u041e\u0420\u041e\u0414\u0410 \u0413\u041e\u0420\u0418\u0422!');
+    tsmAlert('crit', 'TSGES \u00b7 \u041c\u0427\u0421 \u041a\u0423\u041f\u0418\u041d\u041e', '\U0001f525 \u041f\u041e\u0416\u0410\u0420 \u0412 \u041a\u0423\u041f\u0418\u041d\u041e', '\u041e\u0433\u043e\u043d\u044c \u043e\u0445\u0432\u0430\u0442\u0438\u043b \u0446\u0435\u043d\u0442\u0440 \u0433\u043e\u0440\u043e\u0434\u0430. \u0422\u0426 \u00ab\u041f\u0451\u0442\u0440\u00bb \u0433\u043e\u0440\u0438\u0442. \u041f\u043e\u043a\u0438\u043d\u044c\u0442\u0435 \u0446\u0435\u043d\u0442\u0440!', true);
   }
   // языки пламени одним InstancedMesh
   if (flamePts.length) {
@@ -2104,6 +2258,82 @@ function updateCityFires(dt) {
       sm.t = 0;
     }
   }
+}
+
+// ---------- 14 декабря: TSGES взломали ----------
+const TSGES_HACK_DATE = new Date(2025, 11, 14);
+let hackT = -1;
+const hackUnits = [];
+
+function playSirenGlitch() {
+  if (!AC) return;
+  const t = AC.currentTime;
+  const o = AC.createOscillator();
+  o.type = 'square';
+  const gn = AC.createGain();
+  gn.gain.setValueAtTime(0.04, t);
+  gn.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+  o.frequency.setValueAtTime(rand(300, 900), t);
+  for (let k = 1; k <= 6; k++) o.frequency.linearRampToValueAtTime(rand(200, 1200), t + k * 0.18);
+  o.connect(gn); gn.connect(AC.destination);
+  o.start(t); o.stop(t + 1.15);
+}
+
+function hackTSGESLocal() {
+  if (S.map !== 'world' || !worldGroup) return;
+  if (hackUnits.length) return;
+  playSirenGlitch();
+  setTimeout(playSirenGlitch, 900);
+  setTimeout(playSirenGlitch, 1900);
+  S.staticT = Math.max(S.staticT || 0, 6);
+  showMsg('\u26a0 \u0412\u041d\u0418\u041c\u0410\u041d\u0418\u0415! \u0421\u0418\u0421\u0422\u0415\u041c\u0410 TSGES \u0412\u0417\u041b\u041e\u041c\u0410\u041d\u0410!');
+  setTimeout(() => showMsg('\ud83d\udc47 TSG TERMINAL: \u041d\u0415\u0421\u0410\u041d\u041a\u0426\u0418\u041e\u041d\u0418\u0420\u041e\u0412\u0410\u041d\u041d\u042b\u0419 \u0414\u041e\u0421\u0422\u0423\u041f'), 2500);
+  setTimeout(() => showMsg('\ud83d\udea8 \u041c\u0410\u0428\u0418\u041d\u042b TSGES \u0412\u042b\u0428\u041b\u0418 \u0418\u0417-\u041f\u041e\u0414 \u041a\u041e\u041d\u0422\u0420\u041e\u041b\u042f'), 5200);
+  tsmAlert('crit', 'TSG \u00b7 \u0426\u041e\u0414', '\U0001f480 \u041a\u041e\u041c\u041f\u0420\u041e\u041c\u0415\u0422\u0410\u0426\u0418\u042f', '\u0421\u0438\u0441\u0442\u0435\u043c\u0430 TSM \u0432\u0437\u043b\u043e\u043c\u0430\u043d\u0430. \u0421\u0438\u0433\u043d\u0430\u043b\u044b \u043c\u043e\u0433\u0443\u0442 \u0431\u044b\u0442\u044c \u043d\u0435\u0434\u043e\u0441\u0442\u043e\u0432\u0435\u0440\u043d\u044b. \u0421\u043e\u0445\u0440\u0430\u043d\u044f\u0439\u0442\u0435 \u0441\u043f\u043e\u043a\u043e\u0439\u0441\u0442\u0432\u0438\u0435.', true);
+  panicPos.set(9.5 * TILE, 0, 30 * TILE);
+  panicT = 8;
+  // бешеные машины носятся по Купино
+  const mk = (kind, sx) => {
+    const mesh = kind === 'amb' ? buildAmbulanceMesh() : buildFireTruckMesh();
+    mesh.position.set(sx, 0, 84);
+    worldGroup.add(mesh);
+    const wps = [];
+    for (let k = 0; k < 6; k++) wps.push({ x: rand(30, 115), z: rand(94, 165) });
+    wps.push({ x: sx, z: 84 });
+    hackUnits.push({ mesh, kind, wps, wi: 0 });
+  };
+  mk('amb', 60);
+  mk('fire', 72);
+}
+
+function updateHackUnits(dt) {
+  if (!hackUnits.length) return;
+  for (let i = hackUnits.length - 1; i >= 0; i--) {
+    const u = hackUnits[i];
+    if (u.mesh.userData.light) {
+      const st = Math.sin(performance.now() * 0.04) > 0;
+      u.mesh.userData.light.material.emissive.setHex(st ? 0xff2020 : 0x2040ff);
+      u.mesh.userData.light.material.emissiveIntensity = 3;
+    }
+    const wp = u.wps[u.wi];
+    if (tsgesMoveTo(u.mesh, wp.x, wp.z, 17, dt)) {
+      u.wi++;
+      if (u.wi >= u.wps.length) {
+        worldGroup.remove(u.mesh);
+        hackUnits.splice(i, 1);
+        if (!hackUnits.length) {
+          showMsg('\u2705 TSGES: \u0421\u0418\u0421\u0422\u0415\u041c\u0410 \u041f\u0415\u0420\u0415\u0417\u0410\u041f\u0423\u0429\u0415\u041d\u0410. \u0423\u0413\u0420\u041e\u0417\u0410 \u0423\u0421\u0422\u0420\u0410\u041d\u0415\u041d\u0410.');
+          tsmAlert('info', 'TSG \u00b7 \u0426\u041e\u0414', '\u2705 \u0421\u0418\u0421\u0422\u0415\u041c\u0410 \u0412\u041e\u0421\u0421\u0422\u0410\u041d\u041e\u0412\u041b\u0415\u041d\u0410', '\u0423\u0433\u0440\u043e\u0437\u0430 \u0443\u0441\u0442\u0440\u0430\u043d\u0435\u043d\u0430. \u0421\u0438\u0433\u043d\u0430\u043b\u044b TSM \u0441\u043d\u043e\u0432\u0430 \u0434\u043e\u0441\u0442\u043e\u0432\u0435\u0440\u043d\u044b.', false);
+        }
+      }
+    }
+  }
+}
+
+function hackTSGES() {
+  if (S.map !== 'world' || !worldGroup) { showMsg('\u26a0 \u0412\u0437\u043b\u043e\u043c TSGES \u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d \u0442\u043e\u043b\u044c\u043a\u043e \u0432 \u043e\u0442\u043a\u0440\u044b\u0442\u043e\u043c \u043c\u0438\u0440\u0435'); return; }
+  hackTSGESLocal();
+  mpBroadcast({ t: 'hack' });
 }
 
 // ---------- Мемориал погибших ----------
@@ -2223,6 +2453,7 @@ function runCommand(raw) {
     tlog('  cop — вызвать полицию');
     tlog('  tsges — вызвать службы TSGES (скорая + пожарные)');
     tlog('  overload — запустить перегрузку 120-го (взрыв через 6 с)');
+    tlog('  hack — взломать TSGES (14 декабря)');
     tlog('  kill — погибнуть');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
@@ -2277,6 +2508,9 @@ function runCommand(raw) {
     closeTerminal();
     if (genBoomed) tlog('120-\u0439 \u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0443\u0436\u0435 \u0432\u0437\u043e\u0440\u0432\u0430\u043b\u0441\u044f', 'terr');
     else { genEventT = 6; playWhistle(); tlog('\u26a0 \u041f\u0415\u0420\u0415\u0413\u0420\u0423\u0417\u041a\u0410 \u0417\u0410\u041f\u0423\u0429\u0415\u041d\u0410. 6 \u0441\u0435\u043a \u0434\u043e \u0432\u0437\u0440\u044b\u0432\u0430', 'tinfo'); }
+  } else if (c === 'hack' || c === 'tsghack') {
+    closeTerminal();
+    hackTSGES();
   } else if (c === 'god') {
     closeTerminal();
     spawnGod();
@@ -2492,6 +2726,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'KeyB' && S.started && !S.driving) { if (S.bagOpen) closeBag(); else openBag(); return; }
+  if (e.code === 'KeyP' && S.started && !S.driving) { if (tsmOpenFlag) closePhone(); else openPhone(); return; }
   if (!S.playing) return;
   if (e.code === 'KeyF') toggleFlashlight();
   if (e.code === 'KeyT') toggleDayNight();
@@ -4202,7 +4437,8 @@ function arrest() {
   player.pos.y = EYE_HEIGHT;
   player.vy = 0;
   player.onGround = true;
-  showMsg('🚨 ТЕБЯ ЗАДЕРЖАЛИ!');
+  showMsg('\U0001f6a8 \u0422\u0415\u0411\u042f \u0417\u0410\u0414\u0415\u0420\u0416\u0410\u041b\u0418!');
+  tsmAlert('info', '\u041f\u041e\u041b\u0418\u0426\u0418\u042f \u041a\u0423\u041f\u0418\u041d\u041e', '\U0001f6a8 \u0417\u0410\u0414\u0415\u0420\u0416\u0410\u041d\u0418\u0415', '\u0412\u044b \u0434\u043e\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u044b \u0432 \u043e\u0442\u0434\u0435\u043b. \u0428\u0442\u0440\u0430\u0444 \u0432\u044b\u043f\u0438\u0441\u0430\u043d.', false);
   playWhistle();
   crimes = 0;
   for (const n of [...npcs]) if (n.type === 'cop') removeNPC(n);
@@ -5014,6 +5250,7 @@ const NEWS_ITEMS = [
   '1 ЯНВАРЯ 2027: 120-Й ГЕНЕРАТОР ВЗОРВАЛСЯ! СРОБ РАССЛЕДУЕТ.',
   'TSGES ПЕРЕОСНАЩЕНЫ: СКОРАЯ И ПОЖАРНЫЕ НА СЛУЧАЙ ВЗРЫВА ГЕНЕРАТОРА.',
   'ПОЛОВИНА КУПИНО ГОРИТ. ТЦ «ПЁТР» ЗАКРЫТ НА РЕМОНТ... НАВСЕГДА.',
+  '14 ДЕКАБРЯ: СИСТЕМУ TSGES ВЗЛОМАЛИ. МАШИНЫ ЕЗДЯТ САМИ. НЕ СТОЙТЕ НА ДОРОГЕ.',
 ];
 
 const newsCanvas = document.createElement('canvas');
@@ -5345,6 +5582,7 @@ bagOverlay.addEventListener('click', (e) => e.stopPropagation());
 
 function exitToMenu() {
   if (S.bagOpen) closeBag();
+  closePhone();
   stopTvScreen();
   if (S.driving) exitCar();
   S.sitting = null;
@@ -5921,6 +6159,8 @@ function mpOnData(d, c) {
     ozLocal();
   } else if (d.t === 'genboom') {
     doGeneratorBoom();
+  } else if (d.t === 'hack') {
+    hackTSGESLocal();
   } else if (d.t === 'bye') {
     mpRemoveRemote(c.peer);
   }
@@ -6222,6 +6462,8 @@ function loop(now) {
   if (S.started) updateGeneratorEvent(dt);
   if (S.started) updateTSGES(dt);
   if (S.started) updateCityFires(dt);
+  if (S.started) updateHackUnits(dt);
+  if (tsmOpenFlag) phoneTimeEl.textContent = tsmFmtTime(new Date());
   renderer.render(scene, camera);
   updateTvCss();
 }
