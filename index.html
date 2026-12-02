@@ -239,6 +239,26 @@
   #tsm-banner.show { top: 12px; }
   #tsm-banner-head { font-size: 11px; font-weight: 900; letter-spacing: 0.12em; color: #ffb0a0; }
   #tsm-banner-text { font-size: 13px; margin-top: 4px; font-weight: 700; }
+  #phone-backrow { padding: 6px 10px; background: #111114; }
+  #phone-back { background: #222; color: #d89628; border: 1px solid #444; border-radius: 6px; padding: 4px 12px; font-weight: 700; cursor: pointer; }
+  #phone-home { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; align-content: start; overflow-y: auto; }
+  .ph-app {
+    background: #16161a; border: 1px solid #2e2e34; border-radius: 14px;
+    padding: 14px 8px; text-align: center; cursor: pointer; font-size: 26px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .ph-app span { font-size: 10px; color: #c8c4b8; font-weight: 700; }
+  .ph-app b { color: #ff5040; font-size: 11px; }
+  .phview { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #br-bar { display: flex; gap: 6px; align-items: center; background: #111; padding: 6px 10px; color: #9aa890; font-size: 11px; font-family: monospace; }
+  #br-content { flex: 1; overflow-y: auto; padding: 10px; color: #d8d4c8; font-size: 12px; line-height: 1.5; }
+  .br-link { display: block; color: #7ab8ff; text-decoration: underline; cursor: pointer; padding: 4px 0; }
+  #cam-video { width: 100%; flex: 1; object-fit: cover; background: #000; min-height: 0; }
+  #cam-status { padding: 6px; font-size: 11px; color: #9aa890; text-align: center; }
+  #net-body { flex: 1; overflow-y: auto; padding: 12px; color: #d8d4c8; font-size: 12px; line-height: 1.7; font-family: 'Courier New', monospace; }
+  #net-body b { color: #ffd870; }
+  #net-body .n-off { color: #777766; }
+  #phone-tv { width: 100%; background: #000; image-rendering: pixelated; }
   #terminal-overlay {
     background: rgba(0, 6, 0, 0.96);
     z-index: 55;
@@ -411,11 +431,31 @@
 
 <div id="phone-overlay" class="overlay hidden">
   <div id="phone-body">
-    <div id="phone-status"><span id="phone-time">00:00</span><span>TSG LTE ▮▮▮</span><span>🔋 87%</span></div>
+    <div id="phone-status"><span id="phone-time">00:00</span><span id="phone-net">TSG 5G</span><span>🔋 87%</span></div>
     <div id="phone-app">
-      <div id="phone-apphead">📟 TSM — СИСТЕМА ОПОВЕЩЕНИЯ TSGES <span id="phone-unread"></span></div>
-      <div id="phone-feed"></div>
-      <div id="phone-foot">экстренный канал TSGES · служба сообщений в каждом телефоне</div>
+      <div id="phone-backrow" class="hidden"><button id="phone-back">◀ Назад</button></div>
+      <div id="phone-home">
+        <div class="ph-app" data-app="tsm">📟<span>Сообщения TSGES</span><b id="home-unread"></b></div>
+        <div class="ph-app" data-app="browser">🌐<span>Браузер</span></div>
+        <div class="ph-app" data-app="cam">📸<span>Камера</span></div>
+        <div class="ph-app" data-app="net">📶<span>Статус сети</span></div>
+        <div class="ph-app" data-app="tv">📺<span>Live TV</span></div>
+      </div>
+      <div id="view-tsm" class="phview hidden">
+        <div id="phone-apphead">📟 СООБЩЕНИЯ TSGES (TSM) <span id="phone-unread"></span></div>
+        <div id="phone-feed"></div>
+      </div>
+      <div id="view-browser" class="phview hidden">
+        <div id="br-bar"><span>🌐</span><span id="br-url">home.tsg</span></div>
+        <div id="br-content"></div>
+      </div>
+      <div id="view-cam" class="phview hidden">
+        <video id="cam-video" autoplay playsinline muted></video>
+        <div id="cam-status">📸 запуск...</div>
+      </div>
+      <div id="view-net" class="phview hidden"><div id="net-body"></div></div>
+      <div id="view-tv" class="phview hidden"><canvas id="phone-tv" width="256" height="192"></canvas></div>
+      <div id="phone-foot">экстренный канал TSGES · сеть: только 5G (3G/4G отключены)</div>
     </div>
   </div>
 </div>
@@ -552,6 +592,6 @@
   }
 })();
 </script>
-<script type="module" src="game.js?v=50"></script>
+<script type="module" src="game.js?v=51"></script>
 </body>
 </html>

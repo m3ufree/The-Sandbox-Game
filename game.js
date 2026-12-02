@@ -1418,6 +1418,44 @@ function buildFilekarl() {
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   g.position.set(32 * TILE, 0, 50.5 * TILE);
   worldGroup.add(g);
+  // 5G вышка "Филекарл-1" (единственная сеть региона, 3G/4G отключены)
+  tower5G = new THREE.Vector3(33.5 * TILE, 0, 52.5 * TILE);
+  const tg = new THREE.Group();
+  const steelM = new THREE.MeshStandardMaterial({ color: 0xb04a3a, roughness: 0.8, metalness: 0.4 });
+  const TG_H = 26;
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2 + Math.PI / 4;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, TG_H, 6), steelM);
+    leg.position.set(Math.cos(a) * 1.7, TG_H / 2, Math.sin(a) * 1.7);
+    tg.add(leg);
+  }
+  for (const ry of [3, 9, 15, 21]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.06, 5, 12), steelM);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = ry;
+    tg.add(ring);
+  }
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.3, 8), steelM);
+  plat.position.y = TG_H - 2;
+  tg.add(plat);
+  for (let k = 0; k < 3; k++) {
+    const ant = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.2, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.5 }));
+    const aa = k * Math.PI * 2 / 3;
+    ant.position.set(Math.cos(aa) * 1.0, TG_H + 0.4, Math.sin(aa) * 1.0);
+    ant.rotation.y = -aa;
+    tg.add(ant);
+  }
+  towerLampM = new THREE.MeshStandardMaterial({ color: 0x300808, emissive: 0xff2020, emissiveIntensity: 2 });
+  const tLamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), towerLampM);
+  tLamp.position.y = TG_H + 1.8;
+  tg.add(tLamp);
+  const sign5 = makeSign('5G', 0x1a3a2a, 0x7aff9a);
+  sign5.position.set(0, 6, 2.2);
+  tg.add(sign5);
+  tg.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  tg.position.copy(tower5G);
+  worldGroup.add(tg);
   // кладбище
   const graveM = new THREE.MeshStandardMaterial({ color: 0x7a7a76, roughness: 1 });
   const crossM = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 1 });
@@ -1841,6 +1879,8 @@ function tsmRender() {
 
 function updatePhoneBadge() {
   phoneUnreadEl.textContent = tsmUnread ? '(' + tsmUnread + ')' : '';
+  const hu = document.getElementById('home-unread');
+  if (hu) hu.textContent = tsmUnread ? tsmUnread + ' нов.' : '';
   const pb = document.getElementById('phone-btn');
   if (pb) pb.textContent = tsmUnread ? '📱 ' + tsmUnread : '📱 Телефон';
 }
@@ -1855,6 +1895,7 @@ function openPhone() {
   if (!IS_TOUCH && document.pointerLockElement === canvas) document.exitPointerLock();
   S.playing = false;
   phoneTimeEl.textContent = tsmFmtTime(new Date());
+  phoneShow('home');
 }
 
 function closePhone() {
@@ -1874,6 +1915,198 @@ btnPhone.addEventListener('touchstart', (e) => {
   e.stopPropagation();
   if (tsmOpenFlag) closePhone(); else openPhone();
 }, { passive: false });
+
+// ---------- Приложения телефона: браузер, камера, сеть 5G, Live TV ----------
+let tower5G = null;
+let towerLampM = null;
+let phoneView = 'home';
+let camStream = null;
+let phoneTvCtx = null;
+let tvScrollX = 0;
+let brPage = 'home';
+let phoneNetEl = document.getElementById('phone-net');
+
+function net5GDist() {
+  if (!tower5G) return 9999;
+  return Math.hypot(player.pos.x - tower5G.x, player.pos.z - tower5G.z);
+}
+
+function net5GStrength() {
+  const d = net5GDist();
+  if (d < 50) return 4;
+  if (d < 90) return 3;
+  if (d < 130) return 2;
+  if (d < 180) return 1;
+  return 0;
+}
+
+function phoneShow(view) {
+  phoneView = view;
+  document.querySelectorAll('.phview').forEach(v => v.classList.add('hidden'));
+  document.getElementById('phone-home').classList.toggle('hidden', view !== 'home');
+  document.getElementById('phone-backrow').classList.toggle('hidden', view === 'home');
+  const el = document.getElementById('view-' + view);
+  if (el) el.classList.remove('hidden');
+  if (view === 'tsm') { tsmUnread = 0; updatePhoneBadge(); tsmRender(); }
+  if (view === 'net') renderNet();
+  if (view === 'browser') renderBrowser();
+  if (view === 'cam') startCam(); else stopCam();
+}
+
+// ----- статус сети -----
+function renderNet() {
+  const nb = document.getElementById('net-body');
+  if (!nb) return;
+  const s = net5GStrength();
+  const d = Math.round(net5GDist());
+  const bars = '▮'.repeat(s) + '▯'.repeat(4 - s);
+  nb.innerHTML = '';
+  const add = (html) => {
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    nb.appendChild(div);
+  };
+  add('<b>ОПЕРАТОР:</b> TSG 5G');
+  add('<b>СЕТЬ:</b> ' + (s ? bars + ' 5G активно' : bars + ' НЕТ СИГНАЛА'));
+  add('<b>ВЫШКА:</b> Филекарл-1 (' + d + ' м)');
+  add('<b>PING:</b> ' + (s ? (5 + Math.floor(rand(2, 26))) + ' ms' : '—'));
+  add('<b>СТАНДАРТЫ:</b>');
+  add('<span class="n-off">3G — отключён (2021)</span>');
+  add('<span class="n-off">4G — отключён (2024)</span>');
+  add('5G — единственная сеть региона');
+}
+
+// ----- браузер -----
+const BR_PAGES = {
+  'home.tsg': { title: 'TSG-ПОИСК', text: 'Всё интернет-пространство региона — 3 сайта:', links: ['news.kupino.tsg', 'avto.filekarl.tsg', '5g.tsg'] },
+  'news.kupino.tsg': { title: 'НОВОСТИ КУПИНО 12.0', text: '120-й генератор снова не запустился. ТЦ «Пётр» объявил распродажу обгоревших товаров. Куры Стеклянного потребовали 5G-роутер.' },
+  'avto.filekarl.tsg': { title: 'АВТОРЫНОК ФИЛЕКАРЛ', text: 'Fedralil — 200 монет. Lariri — 350. Титро (после наводнения) — 90. Мотоцикл — не продётся, он у соседа.' },
+  '5g.tsg': { title: 'ПОКРЫТИЕ 5G', text: 'Единственная вышка региона: Филекарл-1. 3G отключён в 2021. 4G отключён в 2024. Кто не успел — тот опоздал.' },
+};
+
+function renderBrowser() {
+  const bc = document.getElementById('br-content');
+  const bu = document.getElementById('br-url');
+  if (!bc) return;
+  const pg = BR_PAGES[brPage] || BR_PAGES['home.tsg'];
+  bu.textContent = brPage;
+  bc.innerHTML = '';
+  const t = document.createElement('b');
+  t.textContent = pg.title;
+  bc.appendChild(t);
+  if (pg.text) {
+    const p = document.createElement('p');
+    p.textContent = pg.text;
+    bc.appendChild(p);
+  }
+  for (const lk of pg.links || []) {
+    const aEl = document.createElement('span');
+    aEl.className = 'br-link';
+    aEl.textContent = '→ ' + lk;
+    aEl.addEventListener('click', (e) => { e.stopPropagation(); brPage = lk; renderBrowser(); });
+    bc.appendChild(aEl);
+  }
+  if (brPage !== 'home.tsg') {
+    const home = document.createElement('span');
+    home.className = 'br-link';
+    home.textContent = '← на главную';
+    home.addEventListener('click', (e) => { e.stopPropagation(); brPage = 'home.tsg'; renderBrowser(); });
+    bc.appendChild(home);
+  }
+}
+
+// ----- камера -----
+async function startCam() {
+  const v = document.getElementById('cam-video');
+  const st = document.getElementById('cam-status');
+  if (!v || camStream) return;
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    v.srcObject = camStream;
+    st.textContent = '📸 камера TSG-фон активна';
+  } catch (e) {
+    st.textContent = '📸 камера недоступна: ' + (e && e.name === 'NotAllowedError' ? 'доступ запрещён' : 'нет устройства');
+  }
+}
+
+function stopCam() {
+  if (camStream) {
+    for (const tr of camStream.getTracks()) tr.stop();
+    camStream = null;
+  }
+  const v = document.getElementById('cam-video');
+  if (v) v.srcObject = null;
+}
+
+// ----- Live TV -----
+function drawPhoneTV() {
+  const cv = document.getElementById('phone-tv');
+  if (!cv) return;
+  if (!phoneTvCtx) phoneTvCtx = cv.getContext('2d');
+  const c = phoneTvCtx;
+  const W = 256, H = 192;
+  const s = net5GStrength();
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, W, H);
+  if (!s) {
+    for (let y = 0; y < H; y += 3) {
+      for (let x = 0; x < W; x += 3) {
+        const v2 = Math.floor(Math.random() * 255);
+        c.fillStyle = 'rgb(' + v2 + ',' + v2 + ',' + v2 + ')';
+        c.fillRect(x, y, 3, 3);
+      }
+    }
+    c.fillStyle = '#fff';
+    c.font = 'bold 14px monospace';
+    c.textAlign = 'center';
+    c.fillText('НЕТ СИГНАЛА 5G', W / 2, H / 2);
+    c.font = '10px monospace';
+    c.fillText('подойдите к вышке (Филекарл)', W / 2, H / 2 + 18);
+    c.textAlign = 'left';
+    return;
+  }
+  c.fillStyle = '#aa0000';
+  c.fillRect(4, 4, 46, 16);
+  c.fillStyle = '#fff';
+  c.font = 'bold 11px monospace';
+  c.fillText('● LIVE', 8, 16);
+  c.fillStyle = '#00cc44';
+  c.fillText('12.0 НОВОСТИ', 60, 16);
+  const t = NEWS_ITEMS[Math.floor(performance.now() / 6000) % NEWS_ITEMS.length];
+  c.fillStyle = '#ffd870';
+  c.font = 'bold 11px monospace';
+  const words = t.split(' ');
+  let line = '', ly = 44;
+  for (const w of words) {
+    if ((line + ' ' + w).length > 34) { c.fillText(line, 6, ly); line = w; ly += 15; if (ly > H - 40) break; }
+    else line = line ? line + ' ' + w : w;
+  }
+  if (ly <= H - 40) c.fillText(line, 6, ly);
+  tvScrollX -= 1.4;
+  c.fillStyle = 'rgba(0,0,0,0.85)';
+  c.fillRect(0, H - 20, W, 20);
+  c.fillStyle = '#ffd870';
+  c.font = '11px monospace';
+  const marq = NEWS_ITEMS.join('   ●   ');
+  const mw = c.measureText(marq).width;
+  let mx = tvScrollX % mw;
+  if (mx > 0) mx -= mw;
+  c.fillText(marq, mx, H - 6);
+  c.fillText(marq, mx + mw, H - 6);
+}
+
+// ----- навигация -----
+document.querySelectorAll('.ph-app').forEach(el => {
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    playClick();
+    phoneShow(el.dataset.app);
+  });
+});
+document.getElementById('phone-back').addEventListener('click', (e) => {
+  e.stopPropagation();
+  phoneShow('home');
+});
 
 // ---------- TSGES: The Sandbox Game Emergency Services ----------
 const tsgesUnits = [];
@@ -6463,7 +6696,14 @@ function loop(now) {
   if (S.started) updateTSGES(dt);
   if (S.started) updateCityFires(dt);
   if (S.started) updateHackUnits(dt);
-  if (tsmOpenFlag) phoneTimeEl.textContent = tsmFmtTime(new Date());
+  if (tsmOpenFlag) {
+    phoneTimeEl.textContent = tsmFmtTime(new Date());
+    const s5 = net5GStrength();
+    phoneNetEl.textContent = s5 ? 'TSG 5G ' + '▮'.repeat(s5) + '▯'.repeat(4 - s5) : 'НЕТ 5G';
+    if (phoneView === 'tv') drawPhoneTV();
+    if (phoneView === 'net' && Math.random() < 0.02) renderNet();
+  }
+  if (towerLampM) towerLampM.emissiveIntensity = Math.sin(performance.now() * 0.004) > 0 ? 2.2 : 0.15;
   renderer.render(scene, camera);
   updateTvCss();
 }
