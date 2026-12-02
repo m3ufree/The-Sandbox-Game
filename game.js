@@ -592,6 +592,7 @@ function buildCityBuildings(wallTiles) {
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x1d1d20, roughness: 1 });
     const geo = new THREE.BoxGeometry(TILE, h, TILE);
     const mesh = new THREE.InstancedMesh(geo, [facMat, facMat, roofMat, roofMat, facMat, facMat], tiles.length);
+    mesh.userData.h = h;
     tiles.forEach(([i, j], n2) => {
       m.setPosition((i + 0.5) * TILE, h / 2, (j + 0.5) * TILE);
       mesh.setMatrixAt(n2, m);
@@ -1332,6 +1333,7 @@ function buildKupinoLandmarks() {
   const signMall = makeSign('ТЦ ПЁТР', 0x1a3a6a, 0xffd870);
   signMall.position.set(cx, 10.2, cz + 1.5 * TILE + 0.15);
   worldGroup.add(mall, glassBand, signMall);
+  kupinoLand = { mall, glassBand, signMall };
   // фонтан у ТЦ
   const fz = cz + 3.4 * TILE;
   const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, 0.8, 16), new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.9 }));
@@ -1534,6 +1536,7 @@ function buildHighwayProps() {
 // ---------- Событие 1 января 2027: взрыв 120-го генератора ----------
 let genStation = null;
 let genLeverPos = null;
+let kupinoLand = null;
 let genEventT = -1;
 let genBoomed = false;
 const genDebris = [];
@@ -1570,6 +1573,12 @@ function armGeneratorEvent() {
   genSmoke.length = 0;
   genEventT = -1;
   clearTSGES();
+  cityFiresStarted = false;
+  flameIM = null;
+  flamePts.length = 0;
+  citySmoke.length = 0;
+  burnLights.length = 0;
+  fallTasks.length = 0;
   if (genStation) genStation.rotation.z = 0.12;
   // Событие срабатывает с 1 января 2027 (по часам устройства)
   if (Date.now() >= GEN_DATE.getTime()) genEventT = rand(8, 14);
@@ -1656,6 +1665,8 @@ function doGeneratorBoom() {
   setTimeout(showMemorial, 9000);
   // TSGES \u0432\u044b\u0435\u0437\u0436\u0430\u0435\u0442 \u043d\u0430 \u043c\u0435\u0441\u0442\u043e \u0430\u0432\u0430\u0440\u0438\u0438
   setTimeout(dispatchTSGES, 14000);
+  // огонь перекидывается на Купино
+  setTimeout(startCityFires, 18000);
 }
 
 function explodeGeneratorNow() {
@@ -1952,6 +1963,145 @@ function updateTSGES(dt) {
           continue;
         }
       }
+    }
+  }
+}
+
+// ---------- Пожар в Купино после взрыва (половина города сгорела) ----------
+let cityFiresStarted = false;
+let flameIM = null;
+const flamePts = [];
+const citySmoke = [];
+const burnLights = [];
+const fallTasks = [];
+
+function startCityFires() {
+  if (cityFiresStarted || !worldGroup) return;
+  cityFiresStarted = true;
+  const mm = new THREE.Matrix4();
+  const pos = new THREE.Vector3();
+  const charC = new THREE.Color(0.16, 0.12, 0.1);
+  let lights = 0;
+  for (const mesh of [...worldGroup.children]) {
+    if (!mesh.isInstancedMesh || !mesh.userData.h) continue;
+    const h = mesh.userData.h;
+    if (!mesh.instanceColor) {
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * 3).fill(1), 3);
+      const mats2 = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const mt of mats2) mt.needsUpdate = true;
+    }
+    for (let n = 0; n < mesh.count; n++) {
+      mesh.getMatrixAt(n, mm);
+      pos.setFromMatrixPosition(mm);
+      if (pos.z < 92 || pos.z > 170) continue; // только зона Купино
+      if (Math.random() >= 0.5) continue; // горит половина города
+      mesh.setColorAt(n, charC);
+      mesh.instanceColor.needsUpdate = true;
+      flamePts.push({ x: pos.x, z: pos.z, ph: rand(0, 6.3), sp: rand(5, 9), base: h * rand(0.3, 0.45), t: rand(0, 2) });
+      if (Math.random() < 0.22) fallTasks.push({ im: mesh, n, x: pos.x, z: pos.z, h, t: 0 });
+      if (lights < 8 && Math.random() < 0.3) {
+        const fl = new THREE.PointLight(0xff6020, 0, 16, 1.6);
+        fl.position.set(pos.x, h * 0.5, pos.z);
+        worldGroup.add(fl);
+        burnLights.push(fl);
+        lights++;
+      }
+    }
+  }
+  // ТЦ «Пётр» сгорел
+  if (kupinoLand) {
+    for (const key of ['mall', 'glassBand', 'signMall']) {
+      const m = kupinoLand[key];
+      if (!m) continue;
+      m.traverse(o => {
+        if (o.isMesh) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const mt of mats) {
+            if (!mt) continue;
+            if (mt.color) mt.color.multiplyScalar(0.28);
+            if (mt.emissive) mt.emissive.multiplyScalar(0.1);
+          }
+        }
+      });
+    }
+    if (kupinoLand.signMall) kupinoLand.signMall.rotation.x = 0.45;
+    const cx = 9.5 * TILE, cz = 26.5 * TILE;
+    flamePts.push({ x: cx - 2, z: cz, ph: 0, sp: 7, base: 4.5, t: 0 });
+    flamePts.push({ x: cx + 2, z: cz + 1, ph: 2, sp: 8, base: 4, t: 1 });
+    const fl = new THREE.PointLight(0xff6020, 7, 22, 1.5);
+    fl.position.set(cx, 8, cz);
+    worldGroup.add(fl);
+    burnLights.push(fl);
+    showMsg('\ud83d\udd25 \u041e\u0413\u041e\u041d\u042c \u041f\u0415\u0420\u0415\u041a\u0418\u041d\u0423\u041b\u0421\u042f \u041d\u0410 \u041a\u0423\u041f\u0418\u041d\u041e! \u041f\u041e\u041b\u041e\u0412\u0418\u041d\u0410 \u0413\u041e\u0420\u041e\u0414\u0410 \u0413\u041e\u0420\u0418\u0422!');
+  }
+  // языки пламени одним InstancedMesh
+  if (flamePts.length) {
+    const geo = new THREE.ConeGeometry(1.1, 1, 7);
+    geo.translate(0, 0.5, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xff7818, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+    flameIM = new THREE.InstancedMesh(geo, mat, flamePts.length);
+    flameIM.frustumCulled = false;
+    worldGroup.add(flameIM);
+    // дым над городом
+    const smN = Math.min(8, flamePts.length);
+    for (let k = 0; k < smN; k++) {
+      const src = flamePts[randInt(flamePts.length)];
+      const sm = new THREE.Mesh(
+        new THREE.SphereGeometry(rand(1.4, 2.2), 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0x3a3a3e, transparent: true, opacity: 0.45, roughness: 1 })
+      );
+      sm.position.set(src.x + rand(-2, 2), rand(2, 6), src.z + rand(-2, 2));
+      worldGroup.add(sm);
+      citySmoke.push({ mesh: sm, t: rand(0, 4), src });
+    }
+    updateCityFires(0);
+  }
+}
+
+function updateCityFires(dt) {
+  if (!flameIM) return;
+  const mm = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const v = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  const now = performance.now() * 0.001;
+  for (let n = 0; n < flamePts.length; n++) {
+    const f = flamePts[n];
+    f.t += dt;
+    const w = 0.85 + Math.sin(now * f.sp + f.ph) * 0.18 + rand(-0.05, 0.05);
+    const s = f.base * w * Math.min(1, 0.3 + f.t * 0.5);
+    e.set(0, f.ph + now * 0.4, 0);
+    q.setFromEuler(e);
+    v.set(f.x, 0, f.z);
+    sc.set(s * 0.8, s, s * 0.8);
+    mm.compose(v, q, sc);
+    flameIM.setMatrixAt(n, mm);
+  }
+  flameIM.instanceMatrix.needsUpdate = true;
+  for (const bl of burnLights) {
+    bl.intensity = 5 + Math.sin(now * 9 + bl.position.x) * 2 + rand(-0.5, 0.5);
+  }
+  for (const ft of fallTasks) {
+    if (ft.t > 3) continue;
+    ft.t += dt;
+    const sink = Math.min(ft.t * ft.h * 0.25, ft.h * 0.3);
+    e.set(0, 0, Math.min(ft.t * 0.06, 0.14));
+    q.setFromEuler(e);
+    v.set(ft.x, ft.h / 2 - sink, ft.z);
+    sc.set(1, 1, 1);
+    mm.compose(v, q, sc);
+    ft.im.setMatrixAt(ft.n, mm);
+    ft.im.instanceMatrix.needsUpdate = true;
+  }
+  for (const sm of citySmoke) {
+    sm.t += dt;
+    sm.mesh.position.y += dt * 1.8;
+    sm.mesh.position.x += Math.sin(sm.t) * dt * 0.5;
+    sm.mesh.material.opacity = Math.max(0, 0.45 - sm.mesh.position.y * 0.01);
+    if (sm.mesh.position.y > 45 || sm.mesh.material.opacity <= 0) {
+      sm.mesh.position.set(sm.src.x + rand(-2, 2), rand(2, 6), sm.src.z + rand(-2, 2));
+      sm.t = 0;
     }
   }
 }
@@ -4863,6 +5013,7 @@ const NEWS_ITEMS = [
   'КРИКНИ (G) - И ВСЕ ВОКРУГ ЗАКУДАХТАЮТ НА 10 СЕКУНД!',
   '1 ЯНВАРЯ 2027: 120-Й ГЕНЕРАТОР ВЗОРВАЛСЯ! СРОБ РАССЛЕДУЕТ.',
   'TSGES ПЕРЕОСНАЩЕНЫ: СКОРАЯ И ПОЖАРНЫЕ НА СЛУЧАЙ ВЗРЫВА ГЕНЕРАТОРА.',
+  'ПОЛОВИНА КУПИНО ГОРИТ. ТЦ «ПЁТР» ЗАКРЫТ НА РЕМОНТ... НАВСЕГДА.',
 ];
 
 const newsCanvas = document.createElement('canvas');
@@ -6070,6 +6221,7 @@ function loop(now) {
   updateSnow(dt);
   if (S.started) updateGeneratorEvent(dt);
   if (S.started) updateTSGES(dt);
+  if (S.started) updateCityFires(dt);
   renderer.render(scene, camera);
   updateTvCss();
 }
