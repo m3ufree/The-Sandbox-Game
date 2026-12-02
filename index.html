@@ -176,6 +176,14 @@
   #btn-chaos { right: 130px; bottom: 240px; }
   #btn-pause { top: 14px; right: 14px; width: 50px; height: 50px; border-radius: 10px; font-size: 20px; }
   #btn-bag { top: 14px; right: 74px; width: 50px; height: 50px; border-radius: 10px; font-size: 20px; }
+  #coins {
+    position: absolute; top: 14px; right: 14px;
+    color: #ffd870; font-size: 16px; font-weight: 900; letter-spacing: 0.05em;
+    text-shadow: 2px 2px 0 #000; background: rgba(0,0,0,0.5); padding: 6px 12px;
+    border: 2px solid #7a5a1a; border-radius: 8px;
+  }
+  #shop-overlay .bag-row { grid-template-columns: 40px 1fr auto auto; }
+  #shop-overlay .bag-row small { font-weight: 400; }
   #bag-list { margin-top: 18px; width: min(440px, 92vw); max-height: 46vh; overflow-y: auto; }
   .bag-row { display: flex; align-items: center; gap: 10px; background: #141210; border: 1px solid #2c2c2c; padding: 8px 12px; margin-bottom: 6px; cursor: pointer; font: 700 13px 'Courier New', monospace; color: #d8c9a8; }
   .bag-row:hover { border-color: #d89628; }
@@ -216,35 +224,15 @@
 <div id="menu-overlay" class="overlay">
   <h1 class="title">THE SANDBOX GAME</h1>
   <div class="subtitle">ПОСТРОЙ СВОЙ МИР</div>
-  <div class="verline">ВЕРСИЯ 1.3.0</div>
+  <div class="verline">ВЕРСИЯ 1.4.0 · ФИНАЛЬНАЯ СБОРКА</div>
   <div class="map-row">
-    <div class="map-card selected" data-map="yard">
-      <div class="map-icon">🏚️</div>
-      <div class="map-name">Двор</div>
-      <div class="map-desc">Старый двор, фонари</div>
-    </div>
-    <div class="map-card" data-map="forest">
-      <div class="map-icon">🌲</div>
-      <div class="map-name">Лес</div>
-      <div class="map-desc">Лес и туман</div>
-    </div>
-    <div class="map-card" data-map="city">
-      <div class="map-icon">🏙️</div>
-      <div class="map-name">Город</div>
-      <div class="map-desc">Улицы и бочки</div>
-    </div>
-    <div class="map-card" data-map="village">
-      <div class="map-icon">🦢</div>
-      <div class="map-name">Село Сулоаоу</div>
-      <div class="map-desc">Тихое село</div>
-    </div>
-    <div class="map-card" data-map="world">
+    <div class="map-card selected" data-map="world">
       <div class="map-icon">🌍</div>
       <div class="map-name">Открытый мир</div>
-      <div class="map-desc">Все 4 зоны</div>
+      <div class="map-desc">Стеклянное · Купино · Филекарл</div>
     </div>
   </div>
-  <button class="btn" id="start-btn">ИГРАТЬ</button>
+    <button class="btn" id="start-btn">ИГРАТЬ</button>
   <div class="save-row">
     <button class="btn small" id="mp-btn">🎮 Мультиплеер</button>
     <button class="btn small" id="settings-btn">⚙ Настройки</button>
@@ -273,6 +261,7 @@
   </div>
   <div class="save-row">
     <button class="btn small" id="bag-btn">🎒 Рюкзак</button>
+    <button class="btn small" id="shop-btn">🛒 Магазин</button>
     <button class="btn small" id="exit-btn">🚪 Выйти из карты</button>
   </div>
   <div class="save-row">
@@ -288,6 +277,16 @@
   <div id="bag-list"></div>
   <div class="save-row" style="margin-top:16px;">
     <button class="btn small" id="bag-close">ЗАКРЫТЬ</button>
+  </div>
+</div>
+
+<div id="shop-overlay" class="overlay hidden">
+  <h2>🛒 МАГАЗИН КОМБО</h2>
+  <p>Монеты за падение NPC: 🪙 25 за мирного, 🪙 50 за полицейского · клавиша M</p>
+  <div id="shop-coins" style="color:#ffd870;font-weight:900;font-size:18px;margin-bottom:12px;">🪙 300</div>
+  <div id="shop-list" style="width:min(560px, 92vw); max-height: 46vh; overflow-y:auto;"></div>
+  <div class="save-row" style="margin-top:16px;">
+    <button class="btn small" id="shop-close">ЗАКРЫТЬ</button>
   </div>
 </div>
 
@@ -362,6 +361,7 @@
   <div class="tbtn" id="btn-pause">⏸</div>
 </div>
 
+<div id="coins">🪙 300</div>
 <div id="dmg"></div>
 <div id="flash"></div>
 
@@ -397,6 +397,6 @@
   }
 })();
 </script>
-<script type="module" src="game.js?v=40"></script>
+<script type="module" src="game.js?v=41"></script>
 </body>
 </html>
