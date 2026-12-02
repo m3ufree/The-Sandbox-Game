@@ -1592,6 +1592,12 @@ function explodeGeneratorNow() {
   mpBroadcast({ t: 'genboom' });
 }
 window.genboom = explodeGeneratorNow;
+// Консоль: достаточно написать generator_boom (без скобок) или generator_boom()
+try {
+  Object.defineProperty(window, 'generator_boom', {
+    get() { explodeGeneratorNow(); return '\u2622 120-Й ГЕНЕРАТОР ВЗОРВАЛСЯ!'; }
+  });
+} catch (e) { window.generator_boom = explodeGeneratorNow; }
 
 function updateGeneratorEvent(dt) {
   if (!genStation || S.map !== 'world') return;
