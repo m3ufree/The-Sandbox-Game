@@ -1931,13 +1931,33 @@ function net5GDist() {
   return Math.hypot(player.pos.x - tower5G.x, player.pos.z - tower5G.z);
 }
 
+function netRegion() {
+  if (S.map !== 'world') return 'city';
+  if (player.pos.z < 22 * TILE) return 'glass';   // Стеклянное
+  if (player.pos.z < 42 * TILE) return 'kupino';  // Купино
+  return 'filekarl';                               // Филекарл
+}
+
 function net5GStrength() {
   const d = net5GDist();
-  if (d < 50) return 4;
-  if (d < 90) return 3;
-  if (d < 130) return 2;
-  if (d < 180) return 1;
-  return 0;
+  let s = 0;
+  if (d < 50) s = 4;
+  else if (d < 90) s = 3;
+  else if (d < 130) s = 2;
+  else if (d < 180) s = 1;
+  const r = netRegion();
+  if (r === 'glass') return 3;                // 4G в Стеклянном до сих пор работает
+  if (r === 'kupino') return Math.max(s, 3);  // городской 4G + 5G от вышки
+  return s;                                    // Филекарл — только 5G
+}
+
+function netName() {
+  const r = netRegion();
+  const s = net5GStrength();
+  if (!s) return 'НЕТ СЕТИ';
+  if (r === 'glass') return 'TSG 4G';
+  if (r === 'kupino') return s > 3 ? 'TSG 5G' : 'TSG 4G+5G';
+  return 'TSG 5G';
 }
 
 function phoneShow(view) {
@@ -1957,6 +1977,7 @@ function phoneShow(view) {
 function renderNet() {
   const nb = document.getElementById('net-body');
   if (!nb) return;
+  const r = netRegion();
   const s = net5GStrength();
   const d = Math.round(net5GDist());
   const bars = '▮'.repeat(s) + '▯'.repeat(4 - s);
@@ -1966,14 +1987,30 @@ function renderNet() {
     div.innerHTML = html;
     nb.appendChild(div);
   };
-  add('<b>ОПЕРАТОР:</b> TSG 5G');
-  add('<b>СЕТЬ:</b> ' + (s ? bars + ' 5G активно' : bars + ' НЕТ СИГНАЛА'));
-  add('<b>ВЫШКА:</b> Филекарл-1 (' + d + ' м)');
-  add('<b>PING:</b> ' + (s ? (5 + Math.floor(rand(2, 26))) + ' ms' : '—'));
-  add('<b>СТАНДАРТЫ:</b>');
-  add('<span class="n-off">3G — отключён (2021)</span>');
-  add('<span class="n-off">4G — отключён (2024)</span>');
-  add('5G — единственная сеть региона');
+  add('<b>ОПЕРАТОР:</b> TSG');
+  if (r === 'glass') {
+    add('<b>РЕГИОН:</b> Стеклянное (север)');
+    add('<b>СЕТЬ:</b> ' + bars + ' 4G (до сих пор работает!)');
+    add('<b>5G:</b> нет — вышка только в Филекарле');
+    add('<span class="n-off">3G — отключён (2021)</span>');
+    add('4G — провайдер в Стеклянное не доехал, так и работает');
+    add('<b>PING:</b> ' + (30 + Math.floor(rand(4, 50))) + ' ms');
+  } else if (r === 'kupino') {
+    add('<b>РЕГИОН:</b> Купино (столица)');
+    add('<b>СЕТЬ:</b> ' + bars + (s > 3 ? ' 5G' : ' 4G + слабый 5G'));
+    add('<b>ВЫШКА 5G:</b> Филекарл-1 (' + d + ' м)');
+    add('4G городской — стабильно');
+    add('<b>PING:</b> ' + (8 + Math.floor(rand(2, 20))) + ' ms');
+  } else {
+    add('<b>РЕГИОН:</b> Филекарл (пустошь)');
+    add('<b>СЕТЬ:</b> ' + bars + (s ? ' 5G' : ' НЕТ СИГНАЛА'));
+    add('<b>ВЫШКА:</b> Филекарл-1 (' + d + ' м)');
+    add('<b>СТАНДАРТЫ:</b>');
+    add('<span class="n-off">3G — отключён (2021)</span>');
+    add('<span class="n-off">4G — отключён (2024)</span>');
+    add('5G — единственная сеть региона');
+    add('<b>PING:</b> ' + (s ? (5 + Math.floor(rand(2, 26))) + ' ms' : '—'));
+  }
 }
 
 // ----- браузер -----
@@ -1981,7 +2018,7 @@ const BR_PAGES = {
   'home.tsg': { title: 'TSG-ПОИСК', text: 'Всё интернет-пространство региона — 3 сайта:', links: ['news.kupino.tsg', 'avto.filekarl.tsg', '5g.tsg'] },
   'news.kupino.tsg': { title: 'НОВОСТИ КУПИНО 12.0', text: '120-й генератор снова не запустился. ТЦ «Пётр» объявил распродажу обгоревших товаров. Куры Стеклянного потребовали 5G-роутер.' },
   'avto.filekarl.tsg': { title: 'АВТОРЫНОК ФИЛЕКАРЛ', text: 'Fedralil — 200 монет. Lariri — 350. Титро (после наводнения) — 90. Мотоцикл — не продётся, он у соседа.' },
-  '5g.tsg': { title: 'ПОКРЫТИЕ 5G', text: 'Единственная вышка региона: Филекарл-1. 3G отключён в 2021. 4G отключён в 2024. Кто не успел — тот опоздал.' },
+  '5g.tsg': { title: 'ПОКРЫТИЕ 5G', text: 'Единственная вышка региона: Филекарл-1. 3G отключён в 2021. 4G отключён в 2024 (но в Стеклянном до сих пор ловит — провайдер туда не доехал). Кто не успел — тот опоздал.' },
 };
 
 function renderBrowser() {
@@ -6699,7 +6736,8 @@ function loop(now) {
   if (tsmOpenFlag) {
     phoneTimeEl.textContent = tsmFmtTime(new Date());
     const s5 = net5GStrength();
-    phoneNetEl.textContent = s5 ? 'TSG 5G ' + '▮'.repeat(s5) + '▯'.repeat(4 - s5) : 'НЕТ 5G';
+    const b5 = '▮'.repeat(s5) + '▯'.repeat(4 - s5);
+    phoneNetEl.textContent = s5 ? netName() + ' ' + b5 : netName();
     if (phoneView === 'tv') drawPhoneTV();
     if (phoneView === 'net' && Math.random() < 0.02) renderNet();
   }
