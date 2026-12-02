@@ -175,6 +175,23 @@
   #btn-shout { right: 216px; bottom: 240px; }
   #btn-chaos { right: 130px; bottom: 240px; }
   #btn-pause { top: 14px; right: 14px; width: 50px; height: 50px; border-radius: 10px; font-size: 20px; }
+  /* Стрелки вождения (только телефон, только в машине) */
+  #car-arrows { position: absolute; inset: 0; pointer-events: none; display: none; }
+  body.touch #car-arrows.on { display: block; }
+  #car-arrows div {
+    position: absolute; width: 76px; height: 76px; border-radius: 16px;
+    background: rgba(20,18,14,0.6); border: 2px solid #d89628;
+    color: #ffd870; font-size: 32px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #car-arrows div.active { background: rgba(216,150,40,0.55); }
+  body.driving #joy-base, body.driving #btn-spawn, body.driving #btn-del,
+  body.driving #btn-day, body.driving #btn-car, body.driving #btn-tv-watch, body.driving #btn-tv-link { display: none; }
+  #ca-left { left: 24px; bottom: 160px; }
+  #ca-right { left: 118px; bottom: 160px; }
+  #ca-up { right: 38px; bottom: 252px; }
+  #ca-down { right: 38px; bottom: 158px; }
   #btn-bag { top: 14px; right: 74px; width: 50px; height: 50px; border-radius: 10px; font-size: 20px; }
   #coins {
     position: absolute; top: 14px; right: 14px;
@@ -359,6 +376,12 @@
   <div class="tbtn" id="btn-chaos">🌀</div>
   <div class="tbtn" id="btn-bag">🎒</div>
   <div class="tbtn" id="btn-pause">⏸</div>
+  <div id="car-arrows">
+    <div id="ca-left">◀</div>
+    <div id="ca-right">▶</div>
+    <div id="ca-up">▲</div>
+    <div id="ca-down">▼</div>
+  </div>
 </div>
 
 <div id="coins">🪙 300</div>
@@ -397,6 +420,6 @@
   }
 })();
 </script>
-<script type="module" src="game.js?v=41"></script>
+<script type="module" src="game.js?v=42"></script>
 </body>
 </html>

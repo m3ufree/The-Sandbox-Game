@@ -1603,6 +1603,23 @@ btnCar.addEventListener('touchstart', (e) => {
   else { const c = nearestCar(); if (c) enterCar(c); }
 }, { passive: false });
 
+// Стрелки вождения (телефон)
+const carBtn = { up: false, down: false, left: false, right: false };
+const carArrowsEl = document.getElementById('car-arrows');
+function bindCarArrow(id, prop) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const on = (e) => { e.preventDefault(); e.stopPropagation(); carBtn[prop] = true; el.classList.add('active'); };
+  const off = (e) => { e.preventDefault(); carBtn[prop] = false; el.classList.remove('active'); };
+  el.addEventListener('touchstart', on, { passive: false });
+  el.addEventListener('touchend', off, { passive: false });
+  el.addEventListener('touchcancel', off, { passive: false });
+}
+bindCarArrow('ca-up', 'up');
+bindCarArrow('ca-down', 'down');
+bindCarArrow('ca-left', 'left');
+bindCarArrow('ca-right', 'right');
+
 function checkOrientation() {
   if (!IS_TOUCH) return;
   const portrait = window.innerHeight > window.innerWidth;
@@ -2826,8 +2843,12 @@ function updateCar(dt) {
   if (!obj) return;
   const grounded = obj.mesh.position.y <= 0.02 && obj.vel.y <= 0.01;
   const joy = touchInput.moveId !== null;
-  const throttle = grounded ? (joy ? -touchInput.moveZ : ((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0))) : 0;
-  const steer = grounded ? (joy ? touchInput.moveX : ((keys['KeyA'] ? 1 : 0) - (keys['KeyD'] ? 1 : 0))) : 0;
+  const carThr = (carBtn.up ? 1 : 0) - (carBtn.down ? 1 : 0);
+  const carStr = (carBtn.left ? 1 : 0) - (carBtn.right ? 1 : 0);
+  const kThr = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
+  const kStr = (keys['KeyA'] ? 1 : 0) - (keys['KeyD'] ? 1 : 0);
+  const throttle = grounded ? (carThr !== 0 ? carThr : (joy ? -touchInput.moveZ : kThr)) : 0;
+  const steer = grounded ? (carStr !== 0 ? carStr : (joy ? touchInput.moveX : kStr)) : 0;
 
   const fx = Math.sin(carState.heading), fz = Math.cos(carState.heading);
   const rx = Math.cos(carState.heading), rz = -Math.sin(carState.heading);
@@ -5269,6 +5290,8 @@ function loop(now) {
   if (S.started) {
     if (S.playing) {
       if (S.driving) {
+        document.body.classList.add('driving');
+        carArrowsEl.classList.add('on');
         updateCar(dt);
         const obj = S.driving;
         const fx = Math.sin(carState.heading), fz = Math.cos(carState.heading);
@@ -5279,6 +5302,8 @@ function loop(now) {
         promptEl.textContent = 'E — выйти из машины';
         promptEl.style.opacity = 1;
       } else {
+        document.body.classList.remove('driving');
+        carArrowsEl.classList.remove('on');
         updatePlayer(dt);
         const near = nearestCar();
         const aim = near ? null : findAimed();
