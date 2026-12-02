@@ -1445,24 +1445,76 @@ function buildFilekarl() {
 function buildHighwayProps() {
   // заброшенная станция
   const stG = new THREE.Group();
-  const conc = new THREE.MeshStandardMaterial({ color: 0x5a5a54, roughness: 1 });
-  const main = new THREE.Mesh(new THREE.BoxGeometry(9, 4.5, 6), conc);
+  const conc = new THREE.MeshStandardMaterial({ color: 0x5a5a54, roughness: 1, side: THREE.DoubleSide });
+  const main = new THREE.Mesh(new THREE.BoxGeometry(11.6, 4.5, 11.6), conc);
   main.position.y = 2.25;
   const rustM = new THREE.MeshStandardMaterial({ color: 0x6a3a1a, roughness: 1, metalness: 0.3 });
-  const roofS = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.3, 6.6), rustM);
+  const roofS = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.3, 12.4), rustM);
   roofS.position.y = 4.6;
   const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 5, 8), rustM);
-  pipe1.position.set(3.4, 5.5, -1.5);
+  pipe1.position.set(3.4, 6.2, -1.5);
   const pipe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 4, 8), rustM);
-  pipe2.position.set(-3, 5.2, 1);
+  pipe2.position.set(-3, 5.9, 1);
   const sign120 = makeSign('120-Й ГЕНЕРАТОР', 0x3a3a30, 0xd8c860);
-  sign120.position.set(0, 5.6, 3.2);
+  sign120.position.set(0, 6.1, 5.6);
   stG.add(main, roofS, pipe1, pipe2, sign120);
+  // вход с севера (со стороны трассы): рамка + тёмный проём
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.0, 0.25), rustM);
+  doorFrame.position.set(0, 1.5, -5.82);
+  const doorHole = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.6),
+    new THREE.MeshBasicMaterial({ color: 0x050505 }));
+  doorHole.position.set(0, 1.3, -5.97);
+  doorHole.rotation.y = Math.PI;
+  stG.add(doorFrame, doorHole);
+  // интерьер: ядро генератора, пульт с лампочками, рычаг перегрузки
+  genBlinkMats.length = 0;
+  const coreM = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.5, metalness: 0.6 });
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 3.2, 10), coreM);
+  core.position.set(0, 1.6, -0.8);
+  const coreLampM = new THREE.MeshStandardMaterial({ color: 0x300808, emissive: 0xff3020, emissiveIntensity: 1.5 });
+  genBlinkMats.push(coreLampM);
+  const coreLamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), coreLampM);
+  coreLamp.position.set(0, 3.5, -0.8);
+  const consoleM = new THREE.MeshStandardMaterial({ color: 0x2a2e34, roughness: 0.6, metalness: 0.4 });
+  const cnsl = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.05, 0.7), consoleM);
+  cnsl.position.set(0, 0.55, 1.2);
+  const scrM = new THREE.MeshStandardMaterial({ color: 0x04140a, emissive: 0x2adf70, emissiveIntensity: 1.2 });
+  genBlinkMats.push(scrM);
+  const cnslScr = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.55, 0.08), scrM);
+  cnslScr.position.set(0, 1.32, 1.02);
+  cnslScr.rotation.x = -0.25;
+  const lampCols = [0xff3020, 0xffc020, 0x2adf70];
+  for (let li = 0; li < 3; li++) {
+    const lm = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: lampCols[li], emissiveIntensity: 1.5 });
+    genBlinkMats.push(lm);
+    const lb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), lm);
+    lb.position.set(-1.3 + li * 0.35, 1.14, 0.95);
+    stG.add(lb);
+  }
+  const levBase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.55, 0.34), consoleM);
+  levBase.position.set(1.5, 0.28, 0.6);
+  const levHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6),
+    new THREE.MeshStandardMaterial({ color: 0xc02010, roughness: 0.4 }));
+  levHandle.position.set(1.5, 0.85, 0.48);
+  levHandle.rotation.x = -0.55;
+  const innerLight = new THREE.PointLight(0xff5030, 1.3, 13, 1.4);
+  innerLight.position.set(0, 3.8, 0);
+  stG.add(core, coreLamp, cnsl, cnslScr, levBase, levHandle, innerLight);
   stG.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   stG.position.set(12.5 * TILE, 0, 23.5 * TILE);
   stG.rotation.y = 0.12;
   genStation = stG;
+  genLeverPos = new THREE.Vector3(1.5, 0, -0.5)
+    .applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.12)
+    .add(new THREE.Vector3(12.5 * TILE, 0, 23.5 * TILE));
   worldGroup.add(stG);
+  // коллизия: периметр станции (2), интерьер (0), дверной проём с севера
+  for (let i = 11; i <= 13; i++) for (let j = 22; j <= 24; j++) {
+    const edge = i === 11 || i === 13 || j === 22 || j === 24;
+    grid[idx(i, j)] = edge ? 2 : 0;
+  }
+  grid[idx(12, 22)] = 0; // дверной проём
+  grid[idx(11, 21)] = 0; grid[idx(12, 21)] = 0; grid[idx(13, 21)] = 0; // подход ко входу
   // старый полузакопанный дом
   const bg2 = new THREE.Group();
   const wallM2 = new THREE.MeshStandardMaterial({ color: 0x6a5a42, roughness: 1 });
@@ -1481,11 +1533,13 @@ function buildHighwayProps() {
 
 // ---------- Событие 1 января 2027: взрыв 120-го генератора ----------
 let genStation = null;
+let genLeverPos = null;
 let genEventT = -1;
 let genBoomed = false;
 const genDebris = [];
 const genFires = [];
 const genSmoke = [];
+const genBlinkMats = [];
 const GEN_DATE = new Date(2027, 0, 1);
 
 function genStationPos() {
@@ -1494,12 +1548,28 @@ function genStationPos() {
     : new THREE.Vector3(12.5 * TILE, 2.5, 23.5 * TILE);
 }
 
+function nearGenLever() {
+  if (!genLeverPos || S.driving || S.dead) return false;
+  return Math.hypot(player.pos.x - genLeverPos.x, player.pos.z - genLeverPos.z) < 2.3;
+}
+
+function tryGenLever() {
+  if (!nearGenLever() || S.sitting) return;
+  if (genBoomed) { showMsg('120-й генератор мёртв. Слишком поздно...'); return; }
+  if (genEventT > 0) return;
+  genEventT = 6;
+  playWhistle();
+  S.shakeT = Math.max(S.shakeT || 0, 0.35);
+  showMsg('⚠ ПЕРЕГРУЗКА 120-ГО ЗАПУЩЕНА! БЕГИ!!!');
+}
+
 function armGeneratorEvent() {
   genBoomed = false;
   genDebris.length = 0;
   genFires.length = 0;
   genSmoke.length = 0;
   genEventT = -1;
+  clearTSGES();
   if (genStation) genStation.rotation.z = 0.12;
   // Событие срабатывает с 1 января 2027 (по часам устройства)
   if (Date.now() >= GEN_DATE.getTime()) genEventT = rand(8, 14);
@@ -1584,6 +1654,8 @@ function doGeneratorBoom() {
     if (Math.hypot(n.mesh.position.x - p.x, n.mesh.position.z - p.z) < 14) { killNPC(n); victims++; }
   }
   setTimeout(showMemorial, 9000);
+  // TSGES \u0432\u044b\u0435\u0437\u0436\u0430\u0435\u0442 \u043d\u0430 \u043c\u0435\u0441\u0442\u043e \u0430\u0432\u0430\u0440\u0438\u0438
+  setTimeout(dispatchTSGES, 14000);
 }
 
 function explodeGeneratorNow() {
@@ -1601,6 +1673,10 @@ try {
 
 function updateGeneratorEvent(dt) {
   if (!genStation || S.map !== 'world') return;
+  if (genBlinkMats.length) {
+    const bl = genBoomed ? 0.06 : 1.5 + Math.sin(performance.now() * 0.006) * 1.1;
+    for (const bm of genBlinkMats) bm.emissiveIntensity = Math.max(0.06, bl);
+  }
   if (genEventT > 0 && !genBoomed) {
     const before = genEventT;
     genEventT -= dt;
@@ -1632,6 +1708,250 @@ function updateGeneratorEvent(dt) {
     if (sm.mesh.position.y > 40 || sm.mesh.material.opacity <= 0) {
       sm.mesh.position.set(genStation.position.x + rand(-2, 2), rand(1, 4), genStation.position.z + rand(-2, 2));
       sm.t = 0;
+    }
+  }
+}
+
+// ---------- TSGES: The Sandbox Game Emergency Services ----------
+const tsgesUnits = [];
+const tsgesFoam = [];
+
+function buildAmbulanceMesh() {
+  const g = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, roughness: 0.45 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xd82020, roughness: 0.5 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1c2830, roughness: 0.3, metalness: 0.4 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.4, 4.4), white);
+  body.position.y = 1.15;
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.36, 4.42), red);
+  stripe.position.y = 0.85;
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.65, 1.2), dark);
+  cab.position.set(0, 2.0, 1.35);
+  // крест на боку
+  const cv = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.22), red);
+  cv.position.set(1.02, 1.35, -0.6);
+  const ch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.62), red);
+  ch.position.set(1.02, 1.35, -0.6);
+  const cv2 = cv.clone(); cv2.position.x = -1.02;
+  const ch2 = ch.clone(); ch2.position.x = -1.02;
+  const lightBar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.42),
+    new THREE.MeshStandardMaterial({ color: 0x1020c0, emissive: 0x2a50ff, emissiveIntensity: 2 }));
+  lightBar.position.set(0, 2.42, 1.35);
+  g.add(body, stripe, cab, cv, ch, cv2, ch2, lightBar);
+  const wg = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 12);
+  const wm = new THREE.MeshStandardMaterial({ color: 0x14141a, roughness: 0.9 });
+  for (const [wx, wz] of [[-1.02, 1.5], [1.02, 1.5], [-1.02, -1.5], [1.02, -1.5]]) {
+    const w = new THREE.Mesh(wg, wm);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(wx, 0.42, wz);
+    g.add(w);
+  }
+  g.userData.light = lightBar;
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
+function buildFireTruckMesh() {
+  const g = new THREE.Group();
+  const red = new THREE.MeshStandardMaterial({ color: 0xc02010, roughness: 0.5 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1c2830, roughness: 0.3, metalness: 0.4 });
+  const grey = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.4, metalness: 0.6 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.7, 5.2), red);
+  body.position.y = 1.3;
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.75, 1.3), dark);
+  cab.position.set(0, 2.2, 1.75);
+  const ladder = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 5.6), grey);
+  ladder.position.set(0, 2.35, -0.4);
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.9, 10), grey);
+  tank.rotation.x = Math.PI / 2;
+  tank.position.set(0, 2.35, -2.0);
+  const lightBar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.16, 0.44),
+    new THREE.MeshStandardMaterial({ color: 0xc01010, emissive: 0xff3020, emissiveIntensity: 2 }));
+  lightBar.position.set(0, 2.66, 1.75);
+  g.add(body, cab, ladder, tank, lightBar);
+  const wg = new THREE.CylinderGeometry(0.46, 0.46, 0.34, 12);
+  const wm = new THREE.MeshStandardMaterial({ color: 0x14141a, roughness: 0.9 });
+  for (const [wx, wz] of [[-1.12, 1.8], [1.12, 1.8], [-1.12, -1.7], [1.12, -1.7]]) {
+    const w = new THREE.Mesh(wg, wm);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(wx, 0.46, wz);
+    g.add(w);
+  }
+  g.userData.light = lightBar;
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
+function tsgesCrew(kind, count) {
+  const crew = [];
+  for (let k = 0; k < count; k++) {
+    const h = kind === 'amb'
+      ? buildHumanoid({ shirt: 0xf0f0f0, pants: 0x2a4a8a, cap: 0xd82020 })
+      : buildHumanoid({ shirt: 0xc86818, pants: 0x28282c, cap: 0xf2d020 });
+    h.visible = false;
+    crew.push({ mesh: h, phase: 'wait' });
+  }
+  return crew;
+}
+
+function tsgesMoveTo(mesh, tx, tz, speed, dt) {
+  const dx = tx - mesh.position.x, dz = tz - mesh.position.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.3) return true;
+  const step = Math.min(speed * dt, d);
+  mesh.position.x += dx / d * step;
+  mesh.position.z += dz / d * step;
+  mesh.rotation.y = Math.atan2(dx, dz);
+  mesh.position.y = Math.abs(Math.sin(performance.now() * 0.012)) * 0.06;
+  return false;
+}
+
+function tsgesSpawnFoam(pos) {
+  const f = new THREE.Mesh(
+    new THREE.SphereGeometry(rand(0.4, 0.7), 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.85, roughness: 0.6 })
+  );
+  f.position.copy(pos).setY(0.5);
+  worldGroup.add(f);
+  tsgesFoam.push({ mesh: f, t: 0 });
+}
+
+function dispatchTSGES() {
+  if (S.map !== 'world' || !worldGroup) return;
+  if (tsgesUnits.length) return;
+  const stX = genStation ? genStation.position.x : 12.5 * TILE;
+  const stZ = genStation ? genStation.position.z : 23.5 * TILE;
+  const lane1 = 20.5 * TILE, lane2 = 21.5 * TILE, workZ = 88.4;
+  playSiren(); setTimeout(playSiren, 750); setTimeout(playSiren, 1500);
+  showMsg('\ud83d\udea8 TSGES \u0412\u042b\u0415\u0425\u0410\u041b\u0418 \u041d\u0410 \u041c\u0415\u0421\u0422\u041e \u0410\u0412\u0410\u0420\u0418\u0418!');
+  // скорая
+  {
+    const mesh = buildAmbulanceMesh();
+    mesh.position.set(stX - 55, 0, lane1);
+    worldGroup.add(mesh);
+    const crew = tsgesCrew('amb', 2);
+    for (const c of crew) worldGroup.add(c.mesh);
+    tsgesUnits.push({
+      kind: 'amb', mesh, crew, phase: 'go', wi: 0, wli: 0, workT: 0, extDone: true,
+      wps: [{ x: stX - 4, z: lane1 }, { x: stX - 4, z: workZ }],
+      wpsLeave: [{ x: stX - 4, z: lane1 }, { x: stX - 75, z: lane1 }],
+      workPos: k => [stX - 2.5 + k * 1.5, 89.0],
+      doorPos: () => [stX - 4 + 1.3, workZ - 1.6]
+    });
+  }
+  // пожарная
+  {
+    const mesh = buildFireTruckMesh();
+    mesh.position.set(stX - 63, 0, lane2);
+    worldGroup.add(mesh);
+    const crew = tsgesCrew('fire', 3);
+    for (const c of crew) worldGroup.add(c.mesh);
+    tsgesUnits.push({
+      kind: 'fire', mesh, crew, phase: 'go', wi: 0, wli: 0, workT: 0, extDone: false, extT: 0,
+      wps: [{ x: stX + 4, z: lane2 }, { x: stX + 4, z: workZ }],
+      wpsLeave: [{ x: stX + 4, z: lane2 }, { x: stX - 83, z: lane2 }],
+      workPos: k => [stX + 0.5 + k * 1.5, 89.0],
+      doorPos: () => [stX + 4 - 1.4, workZ - 1.6]
+    });
+  }
+}
+
+function clearTSGES() {
+  for (const u of tsgesUnits) {
+    if (u.mesh.parent) u.mesh.parent.remove(u.mesh);
+    for (const c of u.crew) if (c.mesh.parent) c.mesh.parent.remove(c.mesh);
+  }
+  tsgesUnits.length = 0;
+  for (const f of tsgesFoam) if (f.mesh.parent) f.mesh.parent.remove(f.mesh);
+  tsgesFoam.length = 0;
+}
+
+function updateTSGES(dt) {
+  if (!worldGroup) { tsgesUnits.length = 0; return; }
+  // пена
+  for (let fi = tsgesFoam.length - 1; fi >= 0; fi--) {
+    const f = tsgesFoam[fi];
+    f.t += dt;
+    f.mesh.scale.setScalar(1 + f.t * 1.6);
+    f.mesh.material.opacity = Math.max(0, 0.85 - f.t * 0.55);
+    if (f.mesh.material.opacity <= 0) { worldGroup.remove(f.mesh); tsgesFoam.splice(fi, 1); }
+  }
+  const blink = Math.sin(performance.now() * 0.011) > 0 ? 2.4 : 0.2;
+  for (let ui = tsgesUnits.length - 1; ui >= 0; ui--) {
+    const u = tsgesUnits[ui];
+    if (u.mesh.userData.light) u.mesh.userData.light.material.emissiveIntensity = blink;
+    if (u.phase === 'go') {
+      const wp = u.wps[u.wi];
+      if (tsgesMoveTo(u.mesh, wp.x, wp.z, 12, dt)) {
+        u.wi++;
+        if (u.wi >= u.wps.length) {
+          u.phase = 'work';
+          u.workT = 13;
+          u.crew.forEach((c, k) => {
+            c.phase = 'out';
+            c.mesh.visible = true;
+            const dp = u.doorPos();
+            c.mesh.position.set(dp[0] + rand(-0.4, 0.4), 0, dp[1] + rand(-0.3, 0.3));
+            c.mesh.rotation.y = Math.PI;
+          });
+        }
+      }
+    } else if (u.phase === 'work' || u.phase === 'recall') {
+      // ликвидация пожара
+      if (u.kind === 'fire' && !u.extDone && u.phase === 'work') {
+        u.extT += dt;
+        if (u.extT > 1.2) {
+          for (let fi = genFires.length - 1; fi >= 0; fi--) {
+            const fl = genFires[fi];
+            fl.intensity -= 9 * dt;
+            if (fl.intensity < 3 && Math.random() < dt * 3) tsgesSpawnFoam(fl.position);
+            if (fl.intensity <= 0) { worldGroup.remove(fl); genFires.splice(fi, 1); }
+          }
+          for (let si = genSmoke.length - 1; si >= 0; si--) {
+            const sm = genSmoke[si];
+            sm.mesh.material.opacity -= 0.12 * dt;
+            if (sm.mesh.material.opacity <= 0) { worldGroup.remove(sm.mesh); genSmoke.splice(si, 1); }
+          }
+          if (!genFires.length && !genSmoke.length) {
+            u.extDone = true;
+            showMsg('\ud83d\udea8 TSGES: \u041f\u041e\u0416\u0410\u0420 \u041f\u041e\u0422\u0423\u0428\u0415\u041d. 120-\u0419 \u0413\u0415\u041d\u0415\u0420\u0410\u0422\u041e\u0420 \u041b\u0418\u041a\u0412\u0418\u0414\u0418\u0420\u041e\u0412\u0410\u041d.');
+          }
+        }
+      }
+      // экипаж
+      for (let k = 0; k < u.crew.length; k++) {
+        const c = u.crew[k];
+        if (c.phase === 'wait') continue;
+        const wp2 = u.workPos(k);
+        if (c.phase === 'out') {
+          if (tsgesMoveTo(c.mesh, wp2[0], wp2[1], 2.6, dt)) c.phase = 'work';
+        } else if (c.phase === 'work') {
+          c.mesh.position.y = Math.abs(Math.sin(performance.now() * 0.006 + k)) * 0.05;
+          c.mesh.rotation.y = Math.PI + Math.sin(performance.now() * 0.002 + k) * 0.4;
+        } else if (c.phase === 'back') {
+          const dp = u.doorPos();
+          if (tsgesMoveTo(c.mesh, dp[0], dp[1], 2.6, dt)) { c.phase = 'wait'; c.mesh.visible = false; }
+        }
+      }
+      if (u.phase === 'work') {
+        u.workT -= dt;
+        if (u.workT <= 0) {
+          u.phase = 'recall';
+          for (const c of u.crew) if (c.phase !== 'wait') c.phase = 'back';
+        }
+      } else if (u.phase === 'recall') {
+        if (u.crew.every(c => c.phase === 'wait')) u.phase = 'leave';
+      }
+    } else if (u.phase === 'leave') {
+      const wp = u.wpsLeave[u.wli];
+      if (tsgesMoveTo(u.mesh, wp.x, wp.z, 12, dt)) {
+        u.wli++;
+        if (u.wli >= u.wpsLeave.length) {
+          worldGroup.remove(u.mesh);
+          tsgesUnits.splice(ui, 1);
+          continue;
+        }
+      }
     }
   }
 }
@@ -1751,6 +2071,8 @@ function runCommand(raw) {
     tlog('  ids — список всех id');
     tlog('  god — вызвать божью кару');
     tlog('  cop — вызвать полицию');
+    tlog('  tsges — вызвать службы TSGES (скорая + пожарные)');
+    tlog('  overload — запустить перегрузку 120-го (взрыв через 6 с)');
     tlog('  kill — погибнуть');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
@@ -1797,6 +2119,14 @@ function runCommand(raw) {
     if (!def) { tlog('нет такого id. смотри: ids', 'terr'); return; }
     giveItem(def.id);
     tlog('✔ в руках: ' + def.name, 'tinfo');
+  } else if (c === 'tsges') {
+    closeTerminal();
+    dispatchTSGES();
+    tlog('\ud83d\udea8 TSGES \u0432\u044b\u0435\u0445\u0430\u043b\u0438', 'tinfo');
+  } else if (c === 'overload' || c === 'lever') {
+    closeTerminal();
+    if (genBoomed) tlog('120-\u0439 \u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0443\u0436\u0435 \u0432\u0437\u043e\u0440\u0432\u0430\u043b\u0441\u044f', 'terr');
+    else { genEventT = 6; playWhistle(); tlog('\u26a0 \u041f\u0415\u0420\u0415\u0413\u0420\u0423\u0417\u041a\u0410 \u0417\u0410\u041f\u0423\u0429\u0415\u041d\u0410. 6 \u0441\u0435\u043a \u0434\u043e \u0432\u0437\u0440\u044b\u0432\u0430', 'tinfo'); }
   } else if (c === 'god') {
     closeTerminal();
     spawnGod();
@@ -2019,7 +2349,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH') toggleChaos();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(); if (c) enterCar(c); } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(); if (c) enterCar(c); else tryGenLever(); } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -4532,6 +4862,7 @@ const NEWS_ITEMS = [
   'ЯДЕРКА УНИЧТОЖАЕТ КАРТУ ЦЕЛИКОМ. ПОЛИЦИЯ ПРОВЕРЯЕТ УБЫТКИ.',
   'КРИКНИ (G) - И ВСЕ ВОКРУГ ЗАКУДАХТАЮТ НА 10 СЕКУНД!',
   '1 ЯНВАРЯ 2027: 120-Й ГЕНЕРАТОР ВЗОРВАЛСЯ! СРОБ РАССЛЕДУЕТ.',
+  'TSGES ПЕРЕОСНАЩЕНЫ: СКОРАЯ И ПОЖАРНЫЕ НА СЛУЧАЙ ВЗРЫВА ГЕНЕРАТОРА.',
 ];
 
 const newsCanvas = document.createElement('canvas');
@@ -4745,6 +5076,7 @@ btnTvWatch.addEventListener('touchstart', (e) => {
   e.preventDefault();
   e.stopPropagation();
   if (S.sitting) { sleepNow(); return; }
+  if (nearGenLever()) { tryGenLever(); return; }
   const o = findAimed();
   if (o && o.seat) { sitOn(o); return; }
   if (o && o.tv) watchTv(o);
@@ -5689,6 +6021,9 @@ function loop(now) {
         } else if (seatAim) {
           promptEl.textContent = IS_TOUCH ? '📺 — сесть на диван' : 'C — сесть на диван';
           promptEl.style.opacity = 1;
+        } else if (nearGenLever() && !genBoomed) {
+          promptEl.textContent = IS_TOUCH ? '📺 — рычаг: ПЕРЕГРУЗКА ⚠' : 'E — рычаг: ПЕРЕГРУЗКА ГЕНЕРАТОРА ⚠';
+          promptEl.style.opacity = 1;
         } else if (tvAim) {
           promptEl.textContent = tvAim.url
             ? (IS_TOUCH ? '📺 — каналы · 🔗 — ссылка' : 'C — каналы (видео/12.0/понг) · V — ссылка')
@@ -5704,7 +6039,7 @@ function loop(now) {
           promptEl.style.opacity = 0;
         }
         btnCar.classList.toggle('nearest', !!near || !!S.driving);
-        btnTvWatch.classList.toggle('nearest', !!tvAim || !!(conAim && nearestTvTo(conAim)) || !!seatAim || !!S.sitting);
+        btnTvWatch.classList.toggle('nearest', !!tvAim || !!(conAim && nearestTvTo(conAim)) || !!seatAim || !!S.sitting || nearGenLever());
         btnTvLink.classList.toggle('nearest', !!tvAim);
       }
       updatePhysics(dt);
@@ -5734,6 +6069,7 @@ function loop(now) {
 
   updateSnow(dt);
   if (S.started) updateGeneratorEvent(dt);
+  if (S.started) updateTSGES(dt);
   renderer.render(scene, camera);
   updateTvCss();
 }
