@@ -1691,6 +1691,154 @@ function closeMemorial() {
   }
 }
 
+// ---------- TSG Terminal ----------
+const termOverlay = document.getElementById('terminal-overlay');
+const termLog = document.getElementById('terminal-log');
+const termInput = document.getElementById('terminal-input');
+const termHistory = [];
+let termHistPos = -1;
+
+function tlog(text, cls) {
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.textContent = text;
+  termLog.appendChild(d);
+  termLog.scrollTop = termLog.scrollHeight;
+}
+
+function openTerminal() {
+  if (!S.started || termOverlay.classList.contains('hidden') === false) return;
+  termOverlay.classList.remove('hidden');
+  if (!IS_TOUCH && document.pointerLockElement === canvas) document.exitPointerLock();
+  S.playing = false;
+  if (!termLog.childNodes.length) {
+    tlog('TSG TERMINAL — связь с 120-м генератором установлена', 'tinfo');
+    tlog('введи help для списка команд', 'tinfo');
+  }
+  setTimeout(() => termInput.focus(), 50);
+}
+
+function closeTerminal() {
+  if (termOverlay.classList.contains('hidden')) return;
+  termInput.blur();
+  termOverlay.classList.add('hidden');
+  if (S.started) {
+    if (IS_TOUCH) S.playing = true;
+    else { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  }
+}
+
+function runCommand(raw) {
+  const cmd = raw.trim();
+  if (!cmd) return;
+  tlog('> ' + cmd, 'tin');
+  termHistory.push(cmd);
+  termHistPos = -1;
+  const parts = cmd.toLowerCase().split(/\s+/);
+  const c = parts[0];
+  const arg = parts.slice(1).join(' ');
+  if (c === 'help' || c === '?') {
+    tlog('КОМАНДЫ:', 'tinfo');
+    tlog('  generator_boom — взорвать 120-й генератор (с новостью и мемориалом)');
+    tlog('  ozoz — ОЗОЗОЗОЗ (все кудахтают + VHS)');
+    tlog('  shout — крик (G)');
+    tlog('  chaos — хаос-режим вкл/выкл');
+    tlog('  day / night — сменить время суток');
+    tlog('  heal — полное ЗДоровье');
+    tlog('  coins <N> — добавить монеты');
+    tlog('  spawn <id> — поставить объект (напр. spawn nuke)');
+    tlog('  give <id> — взять в руки (напр. give machete)');
+    tlog('  ids — список всех id');
+    tlog('  god — вызвать божью кару');
+    tlog('  cop — вызвать полицию');
+    tlog('  kill — погибнуть');
+    tlog('  close — закрыть терминал');
+  } else if (c === 'generator_boom' || c === 'genboom') {
+    closeTerminal();
+    explodeGeneratorNow();
+  } else if (c === 'ozoz' || c === 'ozozozoz') {
+    closeTerminal();
+    ozBuf = '';
+    ozoz();
+  } else if (c === 'shout') {
+    closeTerminal();
+    shout();
+  } else if (c === 'chaos') {
+    closeTerminal();
+    toggleChaos();
+  } else if (c === 'day' || c === 'night') {
+    if ((c === 'day') === S.night) toggleDayNight();
+    tlog((c === 'day' ? '☐ день' : '☑ ночь') + ' — готово', 'tinfo');
+  } else if (c === 'heal') {
+    S.hp = 100;
+    S.dead = false;
+    updateHpBar();
+    tlog('❤ ЗДОРОВЬЕ 100/100', 'tinfo');
+  } else if (c === 'coins') {
+    const n = parseInt(arg);
+    if (isNaN(n)) { tlog('ошибка: coins <число>', 'terr'); return; }
+    addCoins(n);
+    tlog('🪙 +' + n + ' (всего: ' + coins + ')', 'tinfo');
+  } else if (c === 'ids') {
+    tlog(CATALOG.map(d => d.id).join(', '), 'tinfo');
+  } else if (c === 'spawn') {
+    const def = CATALOG.find(d => d.id === arg);
+    if (!def) { tlog('нет такого id. смотри: ids', 'terr'); return; }
+    if (def.weapon) { tlog('оружие спавнить нельзя — используй: give ' + arg, 'terr'); return; }
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    dir.y = 0;
+    dir.normalize();
+    const px = player.pos.x + dir.x * 2.5, pz = player.pos.z + dir.z * 2.5;
+    addSpawned(def, px, 0, pz, rand(0, Math.PI * 2));
+    tlog('✔ ' + def.name + ' поставлен', 'tinfo');
+  } else if (c === 'give') {
+    const def = CATALOG.find(d => d.id === arg);
+    if (!def) { tlog('нет такого id. смотри: ids', 'terr'); return; }
+    giveItem(def.id);
+    tlog('✔ в руках: ' + def.name, 'tinfo');
+  } else if (c === 'god') {
+    closeTerminal();
+    spawnGod();
+  } else if (c === 'cop') {
+    closeTerminal();
+    spawnCop();
+  } else if (c === 'kill') {
+    closeTerminal();
+    damagePlayer(999, 'cop');
+  } else if (c === 'close' || c === 'exit') {
+    closeTerminal();
+  } else {
+    tlog('неизвестная команда: ' + c + ' (смотри help)', 'terr');
+  }
+}
+
+termInput.addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Enter') {
+    runCommand(termInput.value);
+    termInput.value = '';
+  } else if (e.key === 'ArrowUp') {
+    if (!termHistory.length) return;
+    termHistPos = termHistPos === -1 ? termHistory.length - 1 : Math.max(0, termHistPos - 1);
+    termInput.value = termHistory[termHistPos] || '';
+    e.preventDefault();
+  } else if (e.key === 'ArrowDown') {
+    if (termHistPos === -1) return;
+    termHistPos = Math.min(termHistory.length - 1, termHistPos + 1);
+    termInput.value = termHistory[termHistPos] || '';
+    e.preventDefault();
+  } else if (e.key === 'Escape') {
+    closeTerminal();
+  }
+});
+
+document.getElementById('terminal-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  playClick();
+  openTerminal();
+});
+
 // ---------- Player ----------
 const _sitV = new THREE.Vector3();
 const player = {
