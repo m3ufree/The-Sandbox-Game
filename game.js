@@ -2057,10 +2057,38 @@ function renderNet() {
 const BR_PAGES = {
   'home.tsg': { title: 'TSG-ПОИСК', text: 'Всё интернет-пространство региона — 3 сайта:', links: ['news.kupino.tsg', 'avto.filekarl.tsg', '5g.tsg'] },
   'news.kupino.tsg': { title: 'НОВОСТИ КУПИНО 12.0', text: '120-й генератор снова не запустился. ТЦ «Пётр» объявил распродажу обгоревших товаров. Куры Стеклянного потребовали 5G-роутер.' },
-  'avto.filekarl.tsg': { title: 'АВТОРЫНОК ФИЛЕКАРЛ', text: 'Fedralil — 200 монет. Lariri — 350. Титро (после наводнения) — 90. Мотоцикл — не продётся, он у соседа.' },
+  'avto.filekarl.tsg': { title: 'АВТОРЫНОК ФИЛЕКАРЛ', text: 'Доставка по региону за 5 секунд — машина приедет на парковку рядом с тобой. Оплата монетами.' },
   '5g.tsg': { title: 'ПОКРЫТИЕ 5G', text: 'Единственная вышка региона: Филекарл-1. 3G отключён в 2021. 4G отключён в 2024 (но в Стеклянном до сих пор ловит — провайдер туда не доехал). Кто не успел — тот опоздал.' },
 };
 
+const AVTO_CARS = [
+  { id: 'car-fedralil', name: 'Fedralil', price: 200 },
+  { id: 'car-lariri', name: 'Lariri', price: 350 },
+  { id: 'car-titro', name: 'Титро пикап (после наводнения)', price: 90 },
+  { id: 'car-moto', name: 'Мотоцикл', price: 0 },
+];
+function buyAvtoCar(car) {
+  if (car.price <= 0) {
+    showMsg('🏍 Сосед не продаёт мотоцикл. Он и сам им не пользуется.');
+    return;
+  }
+  if (coins < car.price) {
+    showMsg('💳 Недостаточно монет: нужно ' + car.price + ', у тебя ' + coins);
+    return;
+  }
+  const def = CATALOG.find(d => d.id === car.id);
+  if (!def) return;
+  const dir = forwardFlat();
+  const x = player.pos.x + dir.x * 3.5, z = player.pos.z + dir.z * 3.5;
+  const o = addSpawned(def, x, 0, z, player.yaw + Math.PI);
+  coins -= car.price;
+  saveCoins();
+  updateCoinsHud();
+  playPop();
+  mpBroadcast({ t: 'spawn', id: car.id, x, y: 0, z, ry: o.mesh.rotation.y, uid: o.uid });
+  showMsg('🚗 ' + car.name + ' куплен! Он на парковке рядом с тобой. −' + car.price + ' 💳');
+  renderBrowser();
+}
 function renderBrowser() {
   const bc = document.getElementById('br-content');
   const bu = document.getElementById('br-url');
@@ -2082,6 +2110,21 @@ function renderBrowser() {
     aEl.textContent = '→ ' + lk;
     aEl.addEventListener('click', (e) => { e.stopPropagation(); brPage = lk; renderBrowser(); });
     bc.appendChild(aEl);
+  }
+  if (brPage === 'avto.filekarl.tsg') {
+    const bal = document.createElement('p');
+    bal.textContent = 'На счету: 💳 ' + coins;
+    bc.appendChild(bal);
+    for (const car of AVTO_CARS) {
+      const row = document.createElement('p');
+      row.textContent = '🚗 ' + car.name + (car.price > 0 ? ' — ' + car.price + ' 💳 ' : ' — не продаётся (у соседа) ');
+      const btn = document.createElement('span');
+      btn.className = 'br-link';
+      btn.textContent = '🛒 КУПИТЬ';
+      btn.addEventListener('click', (e) => { e.stopPropagation(); buyAvtoCar(car); });
+      row.appendChild(btn);
+      bc.appendChild(row);
+    }
   }
   if (brPage !== 'home.tsg') {
     const home = document.createElement('span');
