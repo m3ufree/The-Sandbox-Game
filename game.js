@@ -2795,7 +2795,6 @@ function runCommand(raw) {
     tlog('  generator_boom — взорвать 120-й генератор (с новостью и мемориалом)');
     tlog('  ozoz — ОЗОЗОЗОЗ (все кудахтают + VHS)');
     tlog('  shout — крик (G)');
-    tlog('  chaos — хаос-режим вкл/выкл');
     tlog('  day / night — сменить время суток');
     tlog('  heal — полное ЗДоровье');
     tlog('  coins <N> — добавить монеты');
@@ -2819,9 +2818,6 @@ function runCommand(raw) {
   } else if (c === 'shout') {
     closeTerminal();
     shout();
-  } else if (c === 'chaos') {
-    closeTerminal();
-    toggleChaos();
   } else if (c === 'day' || c === 'night') {
     if ((c === 'day') === S.night) toggleDayNight();
     tlog((c === 'day' ? '☐ день' : '☑ ночь') + ' — готово', 'tinfo');
@@ -3020,10 +3016,6 @@ document.getElementById('btn-shout').addEventListener('touchstart', (e) => {
   if (S.playing) shout();
 }, { passive: false });
 
-document.getElementById('btn-chaos').addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  if (S.playing) toggleChaos();
-}, { passive: false });
 
 btnCar.addEventListener('touchstart', (e) => {
   e.preventDefault();
@@ -3084,7 +3076,6 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF') toggleFlashlight();
   if (e.code === 'KeyT') toggleDayNight();
   if (e.code === 'KeyG') shout();
-  if (e.code === 'KeyH') toggleChaos();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
   if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(); if (c) enterCar(c); else tryGenLever(); } }
@@ -4286,12 +4277,12 @@ function updateCar(dt) {
   let latSpeed = obj.vel.x * rx + obj.vel.z * rz;
 
   if (grounded) {
-    fwdSpeed += throttle * 10 * dt;
+    fwdSpeed += throttle * 14 * dt;
     fwdSpeed *= (1 - (throttle !== 0 ? 0.4 : 2.2) * dt);
     latSpeed *= (1 - 6 * dt);
     carState.heading += steer * dt * 2.1 * clamp(Math.abs(fwdSpeed) / 6, 0, 1) * (fwdSpeed < 0 ? -1 : 1);
   }
-  fwdSpeed = clamp(fwdSpeed, -7, 17);
+  fwdSpeed = clamp(fwdSpeed, -9, 24);
   obj.vel.x = fx * fwdSpeed + rx * latSpeed;
   obj.vel.z = fz * fwdSpeed + rz * latSpeed;
 
@@ -4984,85 +4975,6 @@ function playCluck(deep) {
   o.stop(t + 0.12);
 }
 
-// ---------- Chaos mode ----------
-let chaosT = 0;
-function toggleChaos() {
-  S.chaos = !S.chaos;
-  if (S.chaos) {
-    chaosT = 2.5;
-    playThunder();
-    flashScreen();
-    showMsg('🌀 ХАОС РЕЖИМ ВКЛЮЧЁН! Беги.');
-  } else {
-    showMsg('😌 Хаос выключен. Порядок восстановлен.');
-  }
-  mapnameEl.textContent = (S.chaos ? '🌀 ' : '') + MAPS[S.map].name.toUpperCase();
-  const cb = document.getElementById('chaos-btn');
-  if (cb) cb.textContent = S.chaos ? '🌀 Хаос: ВКЛ' : '🌀 Хаос: ВЫКЛ';
-  playClick();
-}
-
-function chaosBoom(p) {
-  playBoom();
-  S.shakeT = Math.max(S.shakeT || 0, 0.5);
-  const flash = new THREE.PointLight(0xffa040, 300, 60, 1.5);
-  flash.position.copy(p).setY(1.5);
-  worldGroup.add(flash);
-  setTimeout(() => { if (worldGroup) worldGroup.remove(flash); }, 160);
-  for (const o of [...objects]) {
-    const d = o.mesh.position.distanceTo(p);
-    if (d < 10) {
-      const dir = o.mesh.position.clone().sub(p).setY(0);
-      if (dir.lengthSq() < 0.01) dir.set(rand(-1, 1), 0, rand(-1, 1));
-      dir.normalize();
-      const power = 1 - d / 10;
-      o.vel.addScaledVector(dir, 15 * power);
-      o.vel.y += 11 * power;
-    }
-  }
-  const pdist = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-  if (pdist < 9) damagePlayer(Math.round(6 + 28 * (1 - pdist / 9)), 'boom');
-  for (const n of [...npcs]) {
-    if (n.type === 'god' || n.downT > 0) continue;
-    if (Math.hypot(n.mesh.position.x - p.x, n.mesh.position.z - p.z) < 8) knockNPC(n, 3);
-  }
-}
-
-function chaosEvent() {
-  const r = randInt(5);
-  const p = new THREE.Vector3(player.pos.x + rand(-18, 18), 0, player.pos.z + rand(-18, 18));
-  if (r === 0) {
-    chaosBoom(p);
-  } else if (r === 1) {
-    const ids = ['box', 'barrel', 'tnt', 'hay', 'tree', 'lamp'];
-    const def = CATALOG.find(d => d.id === ids[randInt(ids.length)]);
-    if (def) {
-      const o = addSpawned(def, p.x, rand(14, 22), p.z, rand(0, Math.PI * 2));
-      o.vel.set(rand(-2, 2), 0, rand(-2, 2));
-      if (def.tnt) setTimeout(() => { if (objects.includes(o)) explode(o); }, rand(1500, 3500));
-    }
-  } else if (r === 2) {
-    for (const n of npcs) {
-      if (n.type === 'god') continue;
-      fleeFrom(n, player.pos.x, player.pos.z);
-    }
-    playEek();
-    setTimeout(() => playEek(), 200);
-    setTimeout(() => playEek(), 420);
-  } else if (r === 3) {
-    for (const o of objects) {
-      o.vel.y += rand(6, 13);
-      o.vel.x += rand(-5, 5);
-      o.vel.z += rand(-5, 5);
-    }
-    playWhistle();
-  } else {
-    playThunder();
-    flashScreen();
-    S.shakeT = Math.max(S.shakeT || 0, 0.4);
-  }
-}
-
 // ---------- Shout ----------
 let shoutCd = 0;
 function shout() {
@@ -5133,10 +5045,6 @@ function showMsg(text) {
 function updateFX(dt) {
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) msgEl.style.opacity = 0; }
   shoutCd = Math.max(0, shoutCd - dt);
-  if (S.chaos) {
-    chaosT -= dt;
-    if (chaosT <= 0) { chaosEvent(); chaosT = rand(2.5, 5); }
-  }
   updateStatic(dt);
   updateTracers(dt);
   updateViewmodel(dt);
@@ -5363,10 +5271,10 @@ function startGame() {
 
   menuOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
-  mapnameEl.textContent = (S.chaos ? '🌀 ' : '') + MAPS[S.map].name.toUpperCase();
+  mapnameEl.textContent = MAPS[S.map].name.toUpperCase();
   hintEl.textContent = IS_TOUCH
-    ? '➕ поставить/стрелять · 🗑️ удалить · 🚗 машина · 🎒 рюкзак · 📺 ТВ · 📢 крик · 🌀 хаос'
-    : 'ЛКМ — поставить/стрелять · ПКМ/X — удалить · E — машина · B — рюкзак (🔫 оружие) · V/C — ТВ · T — день/ночь · G — крик · H — хаос';
+    ? '➕ поставить/стрелять · 🗑️ удалить · 🚗 машина · 🎒 рюкзак · 📺 ТВ · 📢 крик'
+    : 'ЛКМ — поставить/стрелять · ПКМ/X — удалить · E — машина · B — рюкзак (🔫 оружие) · V/C — ТВ · T — день/ночь · G — крик';
   S.started = true;
   S.hp = 100;
   S.dead = false;
