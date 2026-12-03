@@ -1610,14 +1610,14 @@ function buildGirovsk() {
   buildRuinedHouse(9, 54, 4, 3);
   // знак на повороте с трассы
   roadSignPost(10.6 * TILE, 42.4 * TILE, [
-    'ГИРОВСК ' + ARW,
+    'ГИРОВСК →',
     'заброшен',
   ]);
   // столбик направлений на главном перекрёстке
   roadSignPost(32.4 * TILE, 42.4 * TILE, [
-    AR + ' ФИЛЕКАРЛ',
-    AL + ' СТЕКЛЯННОЕ',
-    ARW + ' КУПИНО',
+    '↑ ФИЛЕКАРЛ',
+    '← СТЕКЛЯННОЕ',
+    '→ КУПИНО',
   ]);
 }
 function buildHighwayProps() {
