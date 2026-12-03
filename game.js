@@ -332,6 +332,7 @@ function zoneOf(i, j, map) {
   if (map !== 'world') return map;
   if (j <= 21) return 'village';
   if (j <= 41) return 'city';
+  if (i <= 21) return 'forest';
   return 'waste';
 }
 
@@ -442,7 +443,7 @@ function generateGrid(map) {
       for (let j = rc[1]; j <= rc[3]; j++) for (let i = rc[0]; i <= rc[2]; i++) grid[idx(i, j)] = 0;
     }
     // ФИЛЕКАРЛ (юг): пустошь, 3 уцелевших дома
-    placeHouse(8, 46, 4, 4);
+    placeHouse(24, 46, 4, 4);
     placeHouse(20, 50, 4, 4);
     placeHouse(44, 45, 5, 4);
     for (let f = 0; f < 8; f++) {
@@ -471,6 +472,26 @@ function generateGrid(map) {
     placeHouse(14, 16, 4, 3);
     // спавн у Дома Разработчика
     for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) grid[idx(17 + a, 9 + b)] = 0;
+    // ГИРОВСК (юго-запад): заброшенный город, ветка от трассы Купино-Филекарл
+    for (let j = 41; j <= 52; j++) { grid[idx(8, j)] = 0; grid[idx(9, j)] = 0; }
+    for (let i = 3; i <= 17; i++) { grid[idx(i, 50)] = 0; grid[idx(i, 51)] = 0; }
+    for (let j = 43; j <= 58; j++) { grid[idx(14, j)] = 0; grid[idx(15, j)] = 0; }
+    for (let j = 43; j < 60; j++) for (let i = 2; i <= 19; i++) { if (grid[idx(i, j)] === 1) grid[idx(i, j)] = 0; }
+    // заросли: деревья повюду города (не на дорогах)
+    for (let f = 0; f < 46; f++) {
+      const fi = 2 + randInt(17), fj = 44 + randInt(15);
+      if (fi === 8 || fi === 9 || fi === 14 || fi === 15 || fj === 50 || fj === 51) continue;
+      if (grid[idx(fi, fj)] === 0) grid[idx(fi, fj)] = 1;
+    }
+    // 2 старых дома-руины (стены для коллизий, дверь пробита)
+    for (const ghh of [[4, 46, 3, 3], [9, 54, 4, 3]]) {
+      const hi = ghh[0], hj = ghh[1], w = ghh[2], d = ghh[3];
+      for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) {
+        const edge = a === 0 || b === 0 || a === w - 1 || b === d - 1;
+        grid[idx(hi + a, hj + b)] = edge ? 2 : 0;
+      }
+      grid[idx(hi + (w >> 1), hj + d - 1)] = 0;
+    }
   }
 
   const reach = bfsReach();
@@ -912,6 +933,7 @@ function buildWorld(map) {
     buildRoadsAndWinter();
     buildKupinoLandmarks();
     buildFilekarl();
+    buildGirovsk();
     buildHighwayProps();
     armGeneratorEvent();
     spawnChickens();
@@ -1522,6 +1544,82 @@ function buildFilekarl() {
 }
 
 // ---------- Трасса: станция 120-й генератор + полузакопанный дом ----------
+// ---------- Гировск: заброшенный город ----------
+function buildRuinedHouse(hi, hj, w, d) {
+  const T = TILE, W = w * T, D = d * T;
+  const g = new THREE.Group();
+  const wallM = new THREE.MeshStandardMaterial({ color: 0x6a6258, roughness: 1 });
+  const wallM2 = new THREE.MeshStandardMaterial({ color: 0x5a5348, roughness: 1 });
+  const mkWall = (x, z, len, alongX, h, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(alongX ? len : 0.45, h, alongX ? 0.45 : len), mat);
+    m.position.set(x, h / 2, z);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+  };
+  mkWall(0, -D / 2 + 2, W - 1.6, true, 2.3, wallM);
+  const doorI = w >> 1;
+  const segL = doorI * T - 1.4;
+  if (segL > 0.6) mkWall(-W / 2 + segL / 2 + 0.4, D / 2 - 2, segL, true, 1.5, wallM2);
+  const segR = W - (doorI + 1) * T - 0.4;
+  if (segR > 0.6) mkWall(W / 2 - segR / 2 - 0.4, D / 2 - 2, segR, true, 1.7, wallM2);
+  mkWall(-W / 2 + 2, 0, D - 1.6, false, 1.9, wallM2);
+  mkWall(W / 2 - 2, 0, D - 1.6, false, 1.2, wallM);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(W * 0.7, 0.2, D * 0.55),
+    new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 1 }));
+  roof.position.set(rand(-0.8, 0.8), 1.55, -D * 0.14);
+  roof.rotation.set(rand(0.24, 0.45), rand(-0.2, 0.2), 0);
+  roof.castShadow = true;
+  g.add(roof);
+  g.position.set((hi + w / 2) * T, 0, (hj + d / 2) * T);
+  worldGroup.add(g);
+}
+function roadSignPost(x, z, texts) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.9, 6),
+    new THREE.MeshStandardMaterial({ color: 0x8a8a86, metalness: 0.5, roughness: 0.5 }));
+  pole.position.y = 1.45;
+  pole.castShadow = true;
+  g.add(pole);
+  texts.forEach((t, k) => {
+    const sg = makeSign(t, 0x2e3a2e, 0xe8e8d8);
+    sg.scale.set(0.5, 0.5, 1);
+    sg.position.set(0, 2.45 - k * 0.66, 0.06);
+    g.add(sg);
+  });
+  g.position.set(x, 0, z);
+  worldGroup.add(g);
+}
+function buildGirovsk() {
+  // асфальт ветки и улиц
+  const roadMat = new THREE.MeshStandardMaterial({ map: makeRoadTexture(), roughness: 0.9 });
+  const branch = new THREE.Mesh(new THREE.PlaneGeometry(2 * TILE, 12 * TILE), roadMat);
+  branch.rotation.x = -Math.PI / 2;
+  branch.position.set(9 * TILE, 0.045, 47 * TILE);
+  branch.receiveShadow = true;
+  const st1 = new THREE.Mesh(new THREE.PlaneGeometry(15 * TILE, 2 * TILE), roadMat);
+  st1.rotation.x = -Math.PI / 2;
+  st1.position.set(10.5 * TILE, 0.045, 51 * TILE);
+  st1.receiveShadow = true;
+  const st2 = new THREE.Mesh(new THREE.PlaneGeometry(2 * TILE, 16 * TILE), roadMat);
+  st2.rotation.x = -Math.PI / 2;
+  st2.position.set(15 * TILE, 0.045, 51 * TILE);
+  st2.receiveShadow = true;
+  worldGroup.add(branch, st1, st2);
+  // руины 2 домов
+  buildRuinedHouse(4, 46, 3, 3);
+  buildRuinedHouse(9, 54, 4, 3);
+  // знак на повороте с трассы
+  roadSignPost(10.6 * TILE, 42.4 * TILE, [
+    'ГИРОВСК ' + ARW,
+    'заброшен',
+  ]);
+  // столбик направлений на главном перекрёстке
+  roadSignPost(32.4 * TILE, 42.4 * TILE, [
+    AR + ' ФИЛЕКАРЛ',
+    AL + ' СТЕКЛЯННОЕ',
+    ARW + ' КУПИНО',
+  ]);
+}
 function buildHighwayProps() {
   // заброшенная станция
   const stG = new THREE.Group();
