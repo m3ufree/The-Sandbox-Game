@@ -4375,12 +4375,13 @@ function updateCar(dt) {
   let latSpeed = obj.vel.x * rx + obj.vel.z * rz;
 
   if (grounded) {
-    fwdSpeed += throttle * 14 * dt;
+    const acc = Math.abs(fwdSpeed) < 16 ? 14 : 8;
+    fwdSpeed += throttle * acc * dt;
     fwdSpeed *= (1 - (throttle !== 0 ? 0.4 : 2.2) * dt);
     latSpeed *= (1 - 6 * dt);
     carState.heading += steer * dt * 2.1 * clamp(Math.abs(fwdSpeed) / 6, 0, 1) * (fwdSpeed < 0 ? -1 : 1);
   }
-  fwdSpeed = clamp(fwdSpeed, -9, 24);
+  fwdSpeed = clamp(fwdSpeed, -9, 28);
   obj.vel.x = fx * fwdSpeed + rx * latSpeed;
   obj.vel.z = fz * fwdSpeed + rz * latSpeed;
 
