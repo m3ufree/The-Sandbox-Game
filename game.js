@@ -885,6 +885,8 @@ function buildWorld(map) {
   const cfg = MAPS[map];
   worldGroup = new THREE.Group();
   objects = [];
+  for (const n of [...npcs]) removeNPC(n);
+  crimes = 0;
   if (S.driving) { S.driving = null; stopEngine(); }
 
   windowMats.length = 0;
@@ -940,10 +942,48 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  for (const n of [...npcs]) removeNPC(n);
-  crimes = 0;
-  const civCount = map === 'world' ? 16 : 8;
-  for (let k = 0; k < civCount; k++) spawnCiv();
+  if (map === 'world') spawnWorldCivs();
+  else { for (let k = 0; k < 8; k++) spawnCiv(); }
+}
+
+// ---------- Regional NPC spawn for the open world ----------
+function spawnCivAt(x, z) {
+  const mesh = buildHumanoid({
+    shirt: [0x8a3a3a, 0x3a6a8a, 0x6a8a3a, 0x8a7a3a, 0x7a4a8a][randInt(5)],
+    pants: [0x2c2c34, 0x3a3a2c, 0x25303a][randInt(3)],
+  });
+  mesh.position.set(x, 0, z);
+  mesh.rotation.y = rand(0, Math.PI * 2);
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'civ', state: 'wander', dir: mesh.rotation.y, t: rand(1, 4), animT: rand(0, 6), downT: 0 });
+}
+function spawnCivIn(i0, j0, i1, j1, dMin, dMax) {
+  for (let tries = 0; tries < 80; tries++) {
+    const i = i0 + randInt(i1 - i0 + 1), j = j0 + randInt(j1 - j0 + 1);
+    if (isWall(i, j)) continue;
+    const c = tileCenter(i, j);
+    if (dMin !== undefined) {
+      const d = Math.hypot(c.x - player.pos.x, c.z - player.pos.z);
+      if (d < dMin || d > dMax) continue;
+    }
+    spawnCivAt(c.x, c.z);
+    return true;
+  }
+  return false;
+}
+function spawnWorldCivs() {
+  let placed = 0;
+  // Стеклянное: 2 рядом со спавном + 6 по селу
+  for (let k = 0; k < 2; k++) if (spawnCivIn(2, 2, 58, 18, 10, 42)) placed++;
+  for (let k = 0; k < 6; k++) if (spawnCivIn(2, 2, 58, 19, 42, 9999)) placed++;
+  // Купино (центр города, улицы и площади)
+  for (let k = 0; k < 14; k++) if (spawnCivIn(18, 22, 44, 39)) placed++;
+  // трасса Стеклянное - Купино и Купино - Филекарл
+  for (let k = 0; k < 4; k++) if (spawnCivIn(2, 20, 58, 21)) placed++;
+  for (let k = 0; k < 2; k++) if (spawnCivIn(2, 40, 58, 41)) placed++;
+  // Филекарл (пустошь)
+  for (let k = 0; k < 4; k++) if (spawnCivIn(2, 43, 58, 59)) placed++;
+  console.log('[TSG] world NPCs placed:', placed, '+ 3 guards');
 }
 
 // ---------- Final world: Стеклянное / Купино / Филекарл ----------
@@ -1315,7 +1355,7 @@ function spawnCopAt(x, z) {
   const mesh = buildHumanoid({ shirt: 0x1c2c5a, pants: 0x14203c, cap: 0x101830 });
   mesh.position.set(x, 0, z);
   scene.add(shadowify(mesh));
-  npcs.push({ mesh, type: 'cop', dir: 0, t: 0, animT: 0, downT: 0 });
+  npcs.push({ mesh, type: 'cop', dir: 0, t: 0, animT: 0, downT: 0, guard: true, homeX: x, homeZ: z });
 }
 function buildKupinoLandmarks() {
   // ТЦ "Пётр"
@@ -4596,14 +4636,7 @@ function randomSpawnPoint(minDist) {
 function spawnCiv() {
   const c = randomSpawnPoint(7);
   if (!c) return;
-  const mesh = buildHumanoid({
-    shirt: [0x8a3a3a, 0x3a6a8a, 0x6a8a3a, 0x8a7a3a, 0x7a4a8a][randInt(5)],
-    pants: [0x2c2c34, 0x3a3a2c, 0x25303a][randInt(3)],
-  });
-  mesh.position.set(c.x, 0, c.z);
-  mesh.rotation.y = rand(0, Math.PI * 2);
-  scene.add(shadowify(mesh));
-  npcs.push({ mesh, type: 'civ', state: 'wander', dir: mesh.rotation.y, t: rand(1, 4), animT: rand(0, 6), downT: 0 });
+  spawnCivAt(c.x, c.z);
 }
 
 function spawnCop() {
@@ -4720,10 +4753,18 @@ function updateCop(n, dt) {
     if (n.downT <= 0) reviveNPC(n);
     return;
   }
-  if (OWNED.police && !S.dead) {
+  if ((OWNED.police || crimes <= 0) && !S.dead) {
     n.t -= dt;
-    if (n.t <= 0) { n.dir = rand(0, Math.PI * 2); n.t = rand(2, 5); }
-    npcWalk(n, dt, 1.6);
+    if (n.t <= 0) {
+      if (n.guard) {
+        // охрана патрулирует возле своего поста
+        const hd = Math.hypot(n.mesh.position.x - n.homeX, n.mesh.position.z - n.homeZ);
+        if (hd > 8) n.dir = Math.atan2(n.homeX - n.mesh.position.x, n.homeZ - n.mesh.position.z);
+        else n.dir = rand(0, Math.PI * 2);
+        n.t = rand(2, 4);
+      } else { n.dir = rand(0, Math.PI * 2); n.t = rand(2, 5); }
+    }
+    npcWalk(n, dt, 1.4);
     return;
   }
   const dx = player.pos.x - n.mesh.position.x;
@@ -4812,9 +4853,10 @@ function updateNPCs(dt) {
     crimeTimer -= dt;
     if (crimeTimer <= 0) { crimes--; crimeTimer = 30; }
   }
-  const copCount = npcs.filter(n => n.type === 'cop').length;
+  const copsAll = npcs.filter(n => n.type === 'cop');
+  const copCount = copsAll.filter(n => !n.guard).length;
   if (crimes <= 0 && copCount > 0) {
-    for (const n of [...npcs]) if (n.type === 'cop') removeNPC(n);
+    for (const n of copsAll) if (!n.guard) removeNPC(n);
   } else if (SET.police && crimes > 0 && copCount < 2) {
     copSpawnT -= dt;
     if (copSpawnT <= 0) { spawnCop(); copSpawnT = 3; }
