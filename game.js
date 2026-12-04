@@ -6529,6 +6529,7 @@ function mpOnData(d, c) {
 }
 
 function mpHost(retry) {
+  if (mpClosed()) { mpStatus('🛑 Мультиплеер закрыт с 04.12.2025'); return; }
   mpLib(ok => {
     if (!ok) return mpStatus('⚠️ Не удалось загрузить сетевую библиотеку. Проверь интернет.');
     if (MP.peer) { try { MP.peer.destroy(); } catch (e) {} }
@@ -6581,6 +6582,7 @@ function mpHost(retry) {
 }
 
 function mpJoin(codeRaw) {
+  if (mpClosed()) { mpStatus('🛑 Мультиплеер закрыт с 04.12.2025'); return; }
   const code = String(codeRaw || '').trim().toUpperCase();
   if (code.length < 4) return mpStatus('⚠️ Введи код игры (5 символов)');
   mpLib(ok => {
@@ -6649,8 +6651,19 @@ function mpUpdate(dt) {
 
 window.addEventListener('pagehide', () => mpBroadcast({ t: 'bye' }));
 
-document.getElementById('mp-btn').addEventListener('click', (e) => { e.stopPropagation(); mpOverlay.classList.remove('hidden'); });
-document.getElementById('mp-btn2').addEventListener('click', (e) => { e.stopPropagation(); mpOverlay.classList.remove('hidden'); });
+const MP_CLOSE_DATE = new Date(2025, 11, 4);
+function mpClosed() { return new Date() >= MP_CLOSE_DATE; }
+function mpOpenOverlay() {
+  if (mpClosed()) {
+    playThunder();
+    flashScreen();
+    showMsg('🛑 МУЛЬТИПЛЕЕР ЗАКРЫТ С 04.12.2025. Серверы связи TSG отключены.');
+    return;
+  }
+  mpOverlay.classList.remove('hidden');
+}
+document.getElementById('mp-btn').addEventListener('click', (e) => { e.stopPropagation(); mpOpenOverlay(); });
+document.getElementById('mp-btn2').addEventListener('click', (e) => { e.stopPropagation(); mpOpenOverlay(); });
 document.getElementById('mp-close').addEventListener('click', (e) => { e.stopPropagation(); mpOverlay.classList.add('hidden'); });
 document.getElementById('mp-host').addEventListener('click', (e) => { e.stopPropagation(); playClick(); mpHost(0); });
 document.getElementById('mp-copy').addEventListener('click', (e) => {
