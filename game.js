@@ -63,7 +63,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.18;
 
 // ---------- Settings ----------
 const SET_KEY = 'tsg-settings-v1';
@@ -90,8 +90,25 @@ const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerH
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-const ambient = new THREE.AmbientLight(0xb0bcc4, 0.8);
+const ambient = new THREE.AmbientLight(0xb0bcc4, 0.62);
 scene.add(ambient);
+
+// объёмный свет неба (Hemisphere) — мягкий переход небо/земля
+const hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6a6156, 0.6);
+scene.add(hemi);
+
+// купол неба: градиент вместо плоского цвета
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(140, 24, 14),
+  new THREE.ShaderMaterial({
+    uniforms: { topC: { value: new THREE.Color(0x3f83d9) }, botC: { value: new THREE.Color(0xdce9f2) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 topC; uniform vec3 botC; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y, 0.0, 1.0); gl_FragColor = vec4(mix(botC, topC, pow(h, 0.55)), 1.0); }',
+    side: THREE.BackSide, depthWrite: false, fog: false
+  })
+);
+skyDome.frustumCulled = false;
+scene.add(skyDome);
 
 const playerLight = new THREE.PointLight(0x556677, 1.6, 9, 1.6);
 scene.add(playerLight);
@@ -107,12 +124,14 @@ sun.castShadow = SET.gfx === 'high' || SET.gfx === 'med';
 if (sun.castShadow) {
   const shRes = SET.gfx === 'high' ? (IS_TOUCH ? 1024 : 2048) : 1024;
   sun.shadow.mapSize.set(shRes, shRes);
-  sun.shadow.camera.left = -48;
-  sun.shadow.camera.right = 48;
-  sun.shadow.camera.top = 48;
-  sun.shadow.camera.bottom = -48;
+  sun.shadow.camera.left = -60;
+  sun.shadow.camera.right = 60;
+  sun.shadow.camera.top = 60;
+  sun.shadow.camera.bottom = -60;
   sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 170;
+  sun.shadow.camera.far = 220;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.02;
   sun.shadow.bias = -0.0012;
   sun.shadow.normalBias = 0.035;
 }
@@ -534,7 +553,20 @@ function applyAtmosphere() {
     ambient.intensity = 0.95;
   }
   sun.color.setHex(S.night ? 0x9db4dd : 0xfff2dc);
-  sun.intensity = S.night ? 0.22 : 1.3;
+  sun.intensity = S.night ? 0.22 : 1.35;
+  if (S.night) {
+    skyDome.material.uniforms.topC.value.setHex(0x070a14);
+    skyDome.material.uniforms.botC.value.setHex(0x151b2a);
+    hemi.color.setHex(0x1a2338);
+    hemi.groundColor.setHex(0x0a0a10);
+    hemi.intensity = 0.28;
+  } else {
+    skyDome.material.uniforms.topC.value.setHex(0x3f83d9);
+    skyDome.material.uniforms.botC.value.setHex(0xdce9f2);
+    hemi.color.setHex(0xbfd8ff);
+    hemi.groundColor.setHex(0x6a6156);
+    hemi.intensity = 0.6;
+  }
   const glow = S.night ? 1.0 : 0.12;
   for (const m of windowMats) m.emissiveIntensity = glow;
 }
@@ -913,6 +945,7 @@ function buildWorld(map) {
   windowMats.length = 0;
   const groundTex = makeGroundTexture(map);
   groundTex.repeat.set(GW / 2, GH / 2);
+  try { groundTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); } catch (e) {}
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(GW * TILE, GH * TILE),
     new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 })
@@ -1001,6 +1034,8 @@ function spawnWorldCivs() {
   for (let k = 0; k < 6; k++) if (spawnCivIn(2, 2, 58, 19, 42, 9999)) placed++;
   // Купино (центр города, улицы и площади)
   for (let k = 0; k < 14; k++) if (spawnCivIn(18, 22, 44, 39)) placed++;
+  // покупатели внутри ТЦ "Пётр"
+  for (let k = 0; k < 5; k++) if (spawnCivIn(8, 25, 11, 27)) placed++;
   // трасса Стеклянное - Купино и Купино - Филекарл
   for (let k = 0; k < 4; k++) if (spawnCivIn(2, 20, 58, 21)) placed++;
   for (let k = 0; k < 2; k++) if (spawnCivIn(2, 40, 58, 41)) placed++;
@@ -1381,24 +1416,118 @@ function spawnCopAt(x, z) {
   npcs.push({ mesh, type: 'cop', dir: 0, t: 0, animT: 0, downT: 0, guard: true, homeX: x, homeZ: z });
 }
 function buildKupinoLandmarks() {
-  // ТЦ "Пётр"
-  const cx = 9.5 * TILE, cz = 26.5 * TILE;
-  const mall = new THREE.Mesh(
-    new THREE.BoxGeometry(4 * TILE, 9, 3 * TILE),
-    new THREE.MeshStandardMaterial({ color: 0x9aa2ac, roughness: 0.6, metalness: 0.2 })
-  );
-  mall.position.set(cx, 4.5, cz);
-  const glassBand = new THREE.Mesh(
-    new THREE.BoxGeometry(4 * TILE + 0.15, 2.2, 3 * TILE + 0.15),
-    new THREE.MeshStandardMaterial({ color: 0x223244, roughness: 0.15, metalness: 0.7, emissive: 0x33506a, emissiveIntensity: 0.3 })
-  );
-  glassBand.position.set(cx, 6.8, cz);
+  // ТЦ "Пётр" — настоящий торговый центр: стены, вход, интерьер с магазинами
+  const cx = 10 * TILE, cz = 26.5 * TILE;
+  const mall = new THREE.Group();
+  const wallMallM = new THREE.MeshStandardMaterial({ color: 0x9aa2ac, roughness: 0.6, metalness: 0.2 });
+  const halfD = 2.5 * TILE; // 10 м от центра до фасада
+  // северная стена
+  const wN = new THREE.Mesh(new THREE.BoxGeometry(5 * TILE, 9, 0.5), wallMallM);
+  wN.position.set(cx, 4.5, cz - halfD + 0.25);
+  // южная стена: два сегмента + проём входа 8 м
+  const wS1 = new THREE.Mesh(new THREE.BoxGeometry(2 * TILE, 9, 0.5), wallMallM);
+  wS1.position.set(cx - 2 * TILE, 4.5, cz + halfD - 0.25);
+  const wS2 = new THREE.Mesh(new THREE.BoxGeometry(2 * TILE, 9, 0.5), wallMallM);
+  wS2.position.set(cx + 2 * TILE, 4.5, cz + halfD - 0.25);
+  const wSHead = new THREE.Mesh(new THREE.BoxGeometry(2 * TILE + 0.5, 5.8, 0.5), wallMallM);
+  wSHead.position.set(cx, 3.2 + 2.9, cz + halfD - 0.25);
+  // восточная и западная стены
+  const wE = new THREE.Mesh(new THREE.BoxGeometry(0.5, 9, 5 * TILE), wallMallM);
+  wE.position.set(cx + halfD - 0.25, 4.5, cz);
+  const wW = new THREE.Mesh(new THREE.BoxGeometry(0.5, 9, 5 * TILE), wallMallM);
+  wW.position.set(cx - halfD + 0.25, 4.5, cz);
+  // крыша + световой фонарь
+  const roofMall = new THREE.Mesh(new THREE.BoxGeometry(5 * TILE, 0.4, 5 * TILE), new THREE.MeshStandardMaterial({ color: 0x6a707a, roughness: 0.8 }));
+  roofMall.position.set(cx, 9.2, cz);
+  const skylight = new THREE.Mesh(new THREE.BoxGeometry(5, 0.2, 5), new THREE.MeshStandardMaterial({ color: 0xcfe0ff, emissive: 0xbfd4ff, emissiveIntensity: 0.7, roughness: 0.2 }));
+  skylight.position.set(cx, 9.0, cz);
+  // пол торгового зала
+  const mallFloor = new THREE.Mesh(new THREE.BoxGeometry(5 * TILE - 1, 0.1, 5 * TILE - 1), new THREE.MeshStandardMaterial({ color: 0xcfc8bc, roughness: 0.35, metalness: 0.1 }));
+  mallFloor.position.set(cx, 0.05, cz);
+  mallFloor.receiveShadow = true;
+  // стеклянный пояс на фасадах
+  const glassBand = new THREE.Mesh(new THREE.BoxGeometry(5 * TILE + 0.15, 1.6, 0.3), new THREE.MeshStandardMaterial({ color: 0x223244, roughness: 0.15, metalness: 0.7, emissive: 0x33506a, emissiveIntensity: 0.35 }));
+  glassBand.position.set(cx, 7.2, cz + halfD - 0.05);
+  const glassBand2 = glassBand.clone();
+  glassBand2.position.set(cx, 7.2, cz - halfD + 0.05);
+  // ---- магазины внутри ----
+  const shopWoodM = new THREE.MeshStandardMaterial({ color: 0x7a4a2a, roughness: 0.85 });
+  const mallInt = new THREE.Group();
+  const mkStall = (x, z, rotY, label) => {
+    const st = new THREE.Group();
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.4, 0.5), shopWoodM);
+    shelf.position.set(0, 1.2, -0.85);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.0, 0.9), shopWoodM);
+    counter.position.set(0, 0.5, 0.6);
+    st.add(shelf, counter);
+    const goodsCols = [0xd83a3a, 0x3a7ad8, 0xd8b23a, 0x3ad86a, 0xd83ab0, 0x3ad8d8];
+    for (let gi = 0; gi < 6; gi++) {
+      const gb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshStandardMaterial({ color: goodsCols[gi], roughness: 0.6 }));
+      gb.position.set(-1.2 + (gi % 3) * 1.2, gi < 3 ? 1.7 : 2.25, -0.85);
+      st.add(gb);
+    }
+    const sgn = makeSign(label, 0x1a3a6a, 0xffe8a0);
+    sgn.scale.set(0.32, 0.32, 1);
+    sgn.position.set(0, 3.05, -0.7);
+    st.add(sgn);
+    st.position.set(x, 0, z);
+    st.rotation.y = rotY;
+    st.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    mallInt.add(st);
+  };
+  mkStall(cx - 6.5, cz - 5.2, 0, 'ЕДА');
+  mkStall(cx + 6.5, cz - 5.2, 0, 'ЭЛЕКТРОНИКА');
+  mkStall(cx - 7, cz + 1, Math.PI / 2, 'ОДЕЖДА');
+  // касса у выхода
+  const cashM = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 0.8), shopWoodM);
+  cashM.position.set(cx + 4.5, 0.5, cz + 6);
+  const reg = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.4), new THREE.MeshStandardMaterial({ color: 0x2a2e34, roughness: 0.5 }));
+  reg.position.set(cx + 4.5, 1.18, cz + 6);
+  mallInt.add(cashM, reg);
+  // лавочки и растения
+  const benchM = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.9 });
+  for (const [bx, bz] of [[cx - 1.5, cz + 3.5], [cx + 2.5, cz - 1]]) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.6), benchM);
+    bench.position.set(bx, 0.25, bz);
+    mallInt.add(bench);
+  }
+  for (const [px2, pz2] of [[cx - 8, cz + 8], [cx + 8, cz + 8], [cx - 8, cz - 7.5]]) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.7, 8), new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.9 }));
+    pot.position.set(px2, 0.35, pz2);
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 8), new THREE.MeshStandardMaterial({ color: 0x2a7a3a, roughness: 1 }));
+    bush.position.set(px2, 1.3, pz2);
+    mallInt.add(pot, bush);
+  }
+  // свет торгового зала: панели + тёплые лампы
+  const lampPanelM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2dc, emissiveIntensity: 1.1 });
+  for (const py of [cz - 3, cz + 3]) {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(6, 0.15, 2), lampPanelM);
+    panel.position.set(cx, 4.45, py);
+    mallInt.add(panel);
+  }
+  const mallLights = [];
+  for (const [lx, lz] of [[cx - 5, cz - 3], [cx + 5, cz - 3], [cx, cz + 4.5]]) {
+    const pl = new THREE.PointLight(0xffe8c8, 9, 17, 1.5);
+    pl.position.set(lx, 4.2, lz);
+    mallInt.add(pl);
+    mallLights.push(pl);
+  }
+  mall.add(wN, wS1, wS2, wSHead, wE, wW, roofMall, skylight, mallFloor, glassBand, glassBand2, mallInt);
+  mall.position.set(0, 0, 0);
+  mall.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const signMall = makeSign('ТЦ ПЁТР', 0x1a3a6a, 0xffd870);
-  signMall.position.set(cx, 10.2, cz + 1.5 * TILE + 0.15);
-  worldGroup.add(mall, glassBand, signMall);
+  signMall.position.set(cx, 10.4, cz + halfD + 0.15);
+  worldGroup.add(mall, signMall);
   kupinoLand = { mall, glassBand, signMall };
-  // фонтан у ТЦ
-  const fz = cz + 3.4 * TILE;
+  // коллизия ТЦ: периметр (2) = стены, интерьер (0) = зал, вход с юга
+  for (let i = 7; i <= 12; i++) for (let j = 24; j <= 28; j++) {
+    const edge = i === 7 || i === 12 || j === 24 || j === 28;
+    grid[idx(i, j)] = edge ? 2 : 0;
+  }
+  grid[idx(9, 28)] = 0;  // вход (левая створка)
+  grid[idx(10, 28)] = 0; // вход (правая створка)
+  // фонтан у ТЦ (передвинут за фасад)
+  const fz = cz + 4.6 * TILE;
   const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, 0.8, 16), new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.9 }));
   basin.position.set(cx, 0.4, fz);
   const water = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.5, 16), new THREE.MeshStandardMaterial({ color: 0x2a6a8a, roughness: 0.1, metalness: 0.4, transparent: true, opacity: 0.85 }));
@@ -1622,78 +1751,7 @@ function buildGirovsk() {
   ]);
 }
 function buildHighwayProps() {
-  // заброшенная станция
-  const stG = new THREE.Group();
-  const conc = new THREE.MeshStandardMaterial({ color: 0x5a5a54, roughness: 1, side: THREE.DoubleSide });
-  const main = new THREE.Mesh(new THREE.BoxGeometry(11.6, 4.5, 11.6), conc);
-  main.position.y = 2.25;
-  const rustM = new THREE.MeshStandardMaterial({ color: 0x6a3a1a, roughness: 1, metalness: 0.3 });
-  const roofS = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.3, 12.4), rustM);
-  roofS.position.y = 4.6;
-  const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 5, 8), rustM);
-  pipe1.position.set(3.4, 6.2, -1.5);
-  const pipe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 4, 8), rustM);
-  pipe2.position.set(-3, 5.9, 1);
-  const sign120 = makeSign('120-Й ГЕНЕРАТОР', 0x3a3a30, 0xd8c860);
-  sign120.position.set(0, 6.1, 5.6);
-  stG.add(main, roofS, pipe1, pipe2, sign120);
-  // вход с севера (со стороны трассы): рамка + тёмный проём
-  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.0, 0.25), rustM);
-  doorFrame.position.set(0, 1.5, -5.82);
-  const doorHole = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.6),
-    new THREE.MeshBasicMaterial({ color: 0x050505 }));
-  doorHole.position.set(0, 1.3, -5.97);
-  doorHole.rotation.y = Math.PI;
-  stG.add(doorFrame, doorHole);
-  // интерьер: ядро генератора, пульт с лампочками, рычаг перегрузки
-  genBlinkMats.length = 0;
-  const coreM = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.5, metalness: 0.6 });
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 3.2, 10), coreM);
-  core.position.set(0, 1.6, -0.8);
-  const coreLampM = new THREE.MeshStandardMaterial({ color: 0x300808, emissive: 0xff3020, emissiveIntensity: 1.5 });
-  genBlinkMats.push(coreLampM);
-  const coreLamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), coreLampM);
-  coreLamp.position.set(0, 3.5, -0.8);
-  const consoleM = new THREE.MeshStandardMaterial({ color: 0x2a2e34, roughness: 0.6, metalness: 0.4 });
-  const cnsl = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.05, 0.7), consoleM);
-  cnsl.position.set(0, 0.55, 1.2);
-  const scrM = new THREE.MeshStandardMaterial({ color: 0x04140a, emissive: 0x2adf70, emissiveIntensity: 1.2 });
-  genBlinkMats.push(scrM);
-  const cnslScr = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.55, 0.08), scrM);
-  cnslScr.position.set(0, 1.32, 1.02);
-  cnslScr.rotation.x = -0.25;
-  const lampCols = [0xff3020, 0xffc020, 0x2adf70];
-  for (let li = 0; li < 3; li++) {
-    const lm = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: lampCols[li], emissiveIntensity: 1.5 });
-    genBlinkMats.push(lm);
-    const lb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), lm);
-    lb.position.set(-1.3 + li * 0.35, 1.14, 0.95);
-    stG.add(lb);
-  }
-  const levBase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.55, 0.34), consoleM);
-  levBase.position.set(1.5, 0.28, 0.6);
-  const levHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6),
-    new THREE.MeshStandardMaterial({ color: 0xc02010, roughness: 0.4 }));
-  levHandle.position.set(1.5, 0.85, 0.48);
-  levHandle.rotation.x = -0.55;
-  const innerLight = new THREE.PointLight(0xff5030, 1.3, 13, 1.4);
-  innerLight.position.set(0, 3.8, 0);
-  stG.add(core, coreLamp, cnsl, cnslScr, levBase, levHandle, innerLight);
-  stG.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  stG.position.set(12.5 * TILE, 0, 23.5 * TILE);
-  stG.rotation.y = 0.12;
-  genStation = stG;
-  genLeverPos = new THREE.Vector3(1.5, 0, -0.5)
-    .applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.12)
-    .add(new THREE.Vector3(12.5 * TILE, 0, 23.5 * TILE));
-  worldGroup.add(stG);
-  // коллизия: периметр станции (2), интерьер (0), дверной проём с севера
-  for (let i = 11; i <= 13; i++) for (let j = 22; j <= 24; j++) {
-    const edge = i === 11 || i === 13 || j === 22 || j === 24;
-    grid[idx(i, j)] = edge ? 2 : 0;
-  }
-  grid[idx(12, 22)] = 0; // дверной проём
-  grid[idx(11, 21)] = 0; grid[idx(12, 21)] = 0; grid[idx(13, 21)] = 0; // подход ко входу
+  // (120-й генератор демонтирован — на трассе теперь пусто)
   // старый полузакопанный дом
   const bg2 = new THREE.Group();
   const wallM2 = new THREE.MeshStandardMaterial({ color: 0x6a5a42, roughness: 1 });
@@ -1764,9 +1822,7 @@ function armGeneratorEvent() {
   citySmoke.length = 0;
   burnLights.length = 0;
   fallTasks.length = 0;
-  if (genStation) genStation.rotation.z = 0.12;
-  // Событие срабатывает с 1 января 2027 (по часам устройства)
-  if (Date.now() >= GEN_DATE.getTime()) genEventT = rand(8, 14);
+  // (120-й генератор снесён — перегрузка больше не срабатывает)
 }
 
 function doGeneratorBoom() {
@@ -1870,14 +1926,15 @@ try {
 } catch (e) { window.generator_boom = explodeGeneratorNow; }
 
 function updateGeneratorEvent(dt) {
-  if (!genStation || S.map !== 'world') return;
-  if (genBlinkMats.length) {
-    const bl = genBoomed ? 0.06 : 1.5 + Math.sin(performance.now() * 0.006) * 1.1;
-    for (const bm of genBlinkMats) bm.emissiveIntensity = Math.max(0.06, bl);
-  }
+  if (S.map !== 'world') return;
   if (hackT > 0) {
     hackT -= dt;
     if (hackT <= 0) { hackT = -1; hackTSGESLocal(); }
+  }
+  if (!genStation) return;
+  if (genBlinkMats.length) {
+    const bl = genBoomed ? 0.06 : 1.5 + Math.sin(performance.now() * 0.006) * 1.1;
+    for (const bm of genBlinkMats) bm.emissiveIntensity = Math.max(0.06, bl);
   }
   if (genEventT > 0 && !genBoomed) {
     const before = genEventT;
@@ -2697,7 +2754,7 @@ function startCityFires() {
       });
     }
     if (kupinoLand.signMall) kupinoLand.signMall.rotation.x = 0.45;
-    const cx = 9.5 * TILE, cz = 26.5 * TILE;
+    const cx = 10 * TILE, cz = 26.5 * TILE;
     flamePts.push({ x: cx - 2, z: cz, ph: 0, sp: 7, base: 4.5, t: 0 });
     flamePts.push({ x: cx + 2, z: cz + 1, ph: 2, sp: 8, base: 4, t: 1 });
     const fl = new THREE.PointLight(0xff6020, 7, 22, 1.5);
@@ -2970,7 +3027,7 @@ function runCommand(raw) {
     tlog('  god — вызвать божью кару');
     tlog('  cop — вызвать полицию');
     tlog('  tsges — вызвать службы TSGES (скорая + пожарные)');
-    tlog('  overload — запустить перегрузку 120-го (взрыв через 6 с)');
+    tlog('  fire — пожар в Купино (120-й генератор снесён)');
     tlog('  hack — взломать TSGES (14 декабря)');
     tlog('  kill — погибнуть');
     tlog('  close — закрыть терминал');
@@ -3019,10 +3076,12 @@ function runCommand(raw) {
     closeTerminal();
     dispatchTSGES();
     tlog('\ud83d\udea8 TSGES \u0432\u044b\u0435\u0445\u0430\u043b\u0438', 'tinfo');
-  } else if (c === 'overload' || c === 'lever') {
+  } else if (c === 'fire') {
     closeTerminal();
-    if (genBoomed) tlog('120-\u0439 \u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0443\u0436\u0435 \u0432\u0437\u043e\u0440\u0432\u0430\u043b\u0441\u044f', 'terr');
-    else { genEventT = 6; playWhistle(); tlog('\u26a0 \u041f\u0415\u0420\u0415\u0413\u0420\u0423\u0417\u041a\u0410 \u0417\u0410\u041f\u0423\u0429\u0415\u041d\u0410. 6 \u0441\u0435\u043a \u0434\u043e \u0432\u0437\u0440\u044b\u0432\u0430', 'tinfo'); }
+    startCityFires();
+    tlog('\ud83d\udd25 \u041f\u041e\u0416\u0410\u0420 \u0412 \u041a\u0423\u041f\u0418\u041d\u041e \u0417\u0410\u041f\u0423\u0429\u0415\u041d (\u0440\u0443\u0447\u043d\u043e\u0439 \u0440\u0435\u0436\u0438\u043c)', 'tinfo');
+  } else if (c === 'overload' || c === 'lever') {
+    tlog('120-\u0439 \u0433\u0435\u043d\u0435\u0440\u0430\u0442\u043e\u0440 \u0441\u043d\u0435\u0441\u0451\u043d. \u041a\u043e\u043c\u0430\u043d\u0434\u044b: tsges, fire, hack', 'terr');
   } else if (c === 'hack' || c === 'tsghack') {
     closeTerminal();
     hackTSGES();
@@ -3244,7 +3303,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(); if (c) enterCar(c); else tryGenLever(); } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(); if (c) enterCar(c); } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -5724,13 +5783,13 @@ const NEWS_ITEMS = [
   'В КУПИНО ОТКРЫЛСЯ ТЦ «ПЁТР». ФОНТАН УЖЕ ВКЛЮЧИЛИ!',
   'СНЕГ В СТЕКЛЯННОМ НЕ ПРЕКРАЩАЕТСЯ ТРЕТИЙ ГОД. КУРЫ ДОВОЛЬНЫ.',
   'ДОМ РАЗРАБОТЧИКА: КОТ СНОВА ЗАСПАЛ НА КЛАВИАТУРЕ. СБОРКА СОРВАНА.',
-  '120-Й ГЕНЕРАТОР НА ТРАССЕ ОПЯТЬ НЕ ЗАПУСТИЛСЯ. ЭНЕРГЕТИКИ МОЛЧАТ.',
+  'НА МЕСТЕ 120-ГО ГЕНЕРАТОРА ТЕПЕРЬ ПУСТО. СТАРИКИ СТЕКЛЯННОГО ВСПОМИНАЮТ.',
   'ФИЛЕКАРЛ: ЦЕРКОВЬ ЗОВЁТ НА СУББОТНИК. КЛАДБИЩЕ ПЕРЕПОЛНЕНО... ОПЯТЬ.',
   'ПРЕЗИДЕНТ ВЫШЕЛ НА БАЛКОН И ПОМАХАЛ. ОХРАНА НЕ ВЫШЛА.',
   'МУСОРОЗ ГОТОВИТ ПЕРЕВОРОТ. ПОКУПАЙТЕ КОМБО В МАГАЗИНЕ (M)!',
   'ЯДЕРКА УНИЧТОЖАЕТ КАРТУ ЦЕЛИКОМ. ПОЛИЦИЯ ПРОВЕРЯЕТ УБЫТКИ.',
   'КРИКНИ (G) - И ВСЕ ВОКРУГ ЗАКУДАХТАЮТ НА 10 СЕКУНД!',
-  '1 ЯНВАРЯ 2027: 120-Й ГЕНЕРАТОР ВЗОРВАЛСЯ! СРОБ РАССЛЕДУЕТ.',
+  '120-Й ГЕНЕРАТОР ДЕМОНТИРОВАН. НА ЕГО МЕСТЕ ОБЕЩАЮТ ПАРКОВКУ.',
   'TSGES ПЕРЕОСНАЩЕНЫ: СКОРАЯ И ПОЖАРНЫЕ НА СЛУЧАЙ ВЗРЫВА ГЕНЕРАТОРА.',
   'ПОЛОВИНА КУПИНО ГОРИТ. ТЦ «ПЁТР» ЗАКРЫТ НА РЕМОНТ... НАВСЕГДА.',
   '14 ДЕКАБРЯ: СИСТЕМУ TSGES ВЗЛОМАЛИ. МАШИНЫ ЕЗДЯТ САМИ. НЕ СТОЙТЕ НА ДОРОГЕ.',
@@ -5953,7 +6012,6 @@ btnTvWatch.addEventListener('touchstart', (e) => {
   e.preventDefault();
   e.stopPropagation();
   if (S.sitting) { sleepNow(); return; }
-  if (nearGenLever()) { tryGenLever(); return; }
   const o = findAimed();
   if (o && o.seat) { sitOn(o); return; }
   if (o && o.tv) watchTv(o);
@@ -7023,6 +7081,7 @@ function loop(now) {
   }
 
   updateSnow(dt);
+  skyDome.position.copy(camera.position);
   if (S.started) updateGeneratorEvent(dt);
   if (S.started) updateTSGES(dt);
   if (S.started) updateCityFires(dt);
