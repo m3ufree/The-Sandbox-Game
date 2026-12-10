@@ -973,6 +973,7 @@ function spawnCivAt(x, z) {
   const mesh = buildHumanoid({
     shirt: [0x8a3a3a, 0x3a6a8a, 0x6a8a3a, 0x8a7a3a, 0x7a4a8a][randInt(5)],
     pants: [0x2c2c34, 0x3a3a2c, 0x25303a][randInt(3)],
+    hair: [0x1a1410, 0x4a2c14, 0x8a6a2c, 0x2c2c2c, 0x9a9a90, 0x6a2c1a][randInt(6)],
   });
   mesh.position.set(x, 0, z);
   mesh.rotation.y = rand(0, Math.PI * 2);
@@ -2108,6 +2109,7 @@ function phoneShow(view) {
   if (view === 'tsm') { tsmUnread = 0; updatePhoneBadge(); tsmRender(); }
   if (view === 'net') renderNet();
   if (view === 'browser') renderBrowser();
+  if (view === 'bank') renderBank();
   if (view === 'cam') startCam(); else stopCam();
 }
 
@@ -2163,6 +2165,7 @@ const AVTO_CARS = [
   { id: 'car-fedralil', name: 'Fedralil', price: 200 },
   { id: 'car-lariri', name: 'Lariri', price: 350 },
   { id: 'car-titro', name: 'Титро пикап (после наводнения)', price: 90 },
+  { id: 'car-pitbike', name: 'Питбайк (быстрый)', price: 150 },
   { id: 'car-moto', name: 'Мотоцикл', price: 0 },
 ];
 function buyAvtoCar(car) {
@@ -2231,6 +2234,71 @@ function renderBrowser() {
     home.addEventListener('click', (e) => { e.stopPropagation(); brPage = 'home.tsg'; renderBrowser(); });
     bc.appendChild(home);
   }
+}
+
+// ----- TSGBank (v1.5.0-beta) -----
+let bank = { debt: 0, dep: 0, last: Date.now() };
+try { bank = Object.assign(bank, JSON.parse(localStorage.getItem('tsg-bank') || '{}')); } catch (e) {}
+function saveBank() {
+  bank.last = Date.now();
+  try { localStorage.setItem('tsg-bank', JSON.stringify(bank)); } catch (e) {}
+}
+function bankInterest() {
+  const mins = Math.floor((Date.now() - (bank.last || Date.now())) / 60000);
+  if (mins > 0) {
+    if (bank.dep > 0) bank.dep = Math.round(bank.dep * (1 + 0.01 * Math.min(mins, 120)));
+    if (bank.debt > 0) bank.debt = Math.round(bank.debt * (1 + 0.005 * Math.min(mins, 120)));
+    saveBank();
+  }
+}
+function renderBank() {
+  const bb = document.getElementById('bank-body');
+  if (!bb) return;
+  bankInterest();
+  bb.innerHTML = '';
+  const add = (html) => {
+    const div = document.createElement('p');
+    div.innerHTML = html;
+    bb.appendChild(div);
+    return div;
+  };
+  const btn = (parent, text, fn) => {
+    const b = document.createElement('span');
+    b.className = 'bank-btn';
+    b.textContent = text;
+    b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+    parent.appendChild(b);
+  };
+  add('<b>🏦 TSGBANK</b> · отделение: ТЦ «Пётр», Купино');
+  const p1 = add('💳 Карта TSG · баланс: ' + coins + ' монет');
+  const p2 = add('💸 Кредит: ' + bank.debt + ' (лимит 1500) · ставка 0.5%/мин');
+  if (bank.debt >= 1500) p2.appendChild(document.createTextNode(' лимит исчерпан'));
+  else btn(p2, 'ВЗЯТЬ 500', () => {
+    if (bank.debt + 500 > 1500) { showMsg('🏦 TSGBank: кредитный лимит исчерпан!'); return; }
+    coins += 500; bank.debt += 500;
+    saveCoins(); updateCoinsHud(); saveBank(); renderBank(); playPop();
+    showMsg('🏦 Кредит 500 выдан! На счету: ' + coins + '. Не забудь: долг ' + bank.debt + '.');
+  });
+  if (bank.debt > 0) btn(p2, 'ПОГАСИТЬ', () => {
+    const pay = Math.min(coins, bank.debt);
+    if (pay <= 0) { showMsg('🏦 TSGBank: нет монет на погашение!'); return; }
+    coins -= pay; bank.debt -= pay;
+    saveCoins(); updateCoinsHud(); saveBank(); renderBank(); playPop();
+    showMsg('🏦 Погашено ' + pay + '. Остаток долга: ' + bank.debt + '.');
+  });
+  const p3 = add('💰 Вклад: ' + bank.dep + ' · ставка +1%/мин');
+  btn(p3, 'ПОЛОЖИТЬ 100', () => {
+    if (coins < 100) { showMsg('🏦 TSGBank: нужно 100 монет, у тебя ' + coins); return; }
+    coins -= 100; bank.dep += 100;
+    saveCoins(); updateCoinsHud(); saveBank(); renderBank(); playPop();
+  });
+  if (bank.dep > 0) btn(p3, 'СНЯТЬ ВСЁ', () => {
+    coins += bank.dep;
+    showMsg('🏦 Снято ' + bank.dep + ' монет со вклада.');
+    bank.dep = 0;
+    saveCoins(); updateCoinsHud(); saveBank(); renderBank(); playPop();
+  });
+  add('<small style="color:#8a847a">Проценты капают, пока игра запущена. TSGBank не несёт ответственности за ваши долги.</small>');
 }
 
 // ----- камера -----
@@ -3255,7 +3323,16 @@ function updatePlayer(dt) {
   const strafe = joyActive ? touchInput.moveX : ((keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0));
   const wantSprint = (keys['ShiftLeft'] || keys['ShiftRight'] || (joyActive && Math.hypot(touchInput.moveX, touchInput.moveZ) > 0.95))
     && (Math.abs(fwd) > 0.01 || Math.abs(strafe) > 0.01);
-  const speed = wantSprint ? PLAYER_SPRINT : PLAYER_WALK;
+  if (comaT > 0) {
+    comaT -= dt;
+    S.shakeT = 0.25;
+    if (comaT <= 0) die('coma');
+    return;
+  }
+  if (buffSpeedT > 0) buffSpeedT -= dt;
+  if (slowT > 0) slowT -= dt;
+  const buffMul = (buffSpeedT > 0 ? buffSpeedMul : 1) * (slowT > 0 ? 0.65 : 1);
+  const speed = (wantSprint ? PLAYER_SPRINT : PLAYER_WALK) * buffMul;
 
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   let vx = (-sin * fwd + cos * strafe);
@@ -3406,6 +3483,19 @@ function buildMoto() {
   pipe.rotation.x = Math.PI / 2 - 0.12;
   pipe.position.set(0.14, 0.4, -0.55);
   g.add(w1, w2, tank, seat, bar, fork, hl, pipe);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
+function buildPitbike() {
+  const g = buildMoto();
+  g.scale.setScalar(0.78);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.02), new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5 }));
+  plate.position.set(0, 0.98, 0.66);
+  plate.rotation.x = -0.25;
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.5), new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5 }));
+  stripe.position.set(0.13, 0.55, -0.2);
+  g.add(plate, stripe);
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
@@ -4038,6 +4128,7 @@ const CATALOG = [
   { id: 'car-lariri', name: 'LARIRI', icon: '🚙', build: () => buildCar('lariri'), drive: true },
   { id: 'car-titro', name: 'ТИТРО ПИКАП', icon: '🛻', build: () => buildCar('titro'), drive: true },
   { id: 'car-moto', name: 'МОТОЦИКЛ', icon: '🏍️', build: buildMoto, drive: true },
+  { id: 'car-pitbike', name: 'ПИТБАЙК', icon: '🏍️', build: buildPitbike, drive: true },
   { id: 'tree', name: 'ДЕРЕВО', icon: '🌳', build: buildTree },
   { id: 'lamp', name: 'ФОНАРЬ', icon: '🏮', build: buildLamp },
   { id: 'hay', name: 'СТОГ', icon: '🌾', build: buildHay },
@@ -4375,13 +4466,14 @@ function updateCar(dt) {
   let latSpeed = obj.vel.x * rx + obj.vel.z * rz;
 
   if (grounded) {
-    const acc = Math.abs(fwdSpeed) < 16 ? 14 : 8;
+    const pit = obj.id === 'car-pitbike';
+    const acc = Math.abs(fwdSpeed) < (pit ? 12 : 16) ? (pit ? 20 : 14) : (pit ? 13 : 8);
     fwdSpeed += throttle * acc * dt;
     fwdSpeed *= (1 - (throttle !== 0 ? 0.4 : 2.2) * dt);
     latSpeed *= (1 - 6 * dt);
     carState.heading += steer * dt * 2.1 * clamp(Math.abs(fwdSpeed) / 6, 0, 1) * (fwdSpeed < 0 ? -1 : 1);
   }
-  fwdSpeed = clamp(fwdSpeed, -9, 28);
+  fwdSpeed = clamp(fwdSpeed, -9, obj.id === 'car-pitbike' ? 31 : 28);
   obj.vel.x = fx * fwdSpeed + rx * latSpeed;
   obj.vel.z = fz * fwdSpeed + rz * latSpeed;
 
@@ -4705,7 +4797,36 @@ function buildHumanoid(opts) {
   armR.position.set(0.28, 1.0, 0);
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.24), skinMat);
   head.position.y = 1.2;
-  g.add(legL, legR, torso, armL, armR, head);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), skinMat);
+  neck.position.y = 1.04;
+  const hairMat = new THREE.MeshStandardMaterial({ color: opts.hair === undefined ? 0x2a1e14 : opts.hair, roughness: 0.95 });
+  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.09, 0.26), hairMat);
+  hair.position.set(0, 1.37, -0.01);
+  const handGeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+  const handL = new THREE.Mesh(handGeo, skinMat);
+  handL.position.set(0, -0.42, 0);
+  const handR = new THREE.Mesh(handGeo, skinMat);
+  handR.position.set(0, -0.42, 0);
+  armL.add(handL);
+  armR.add(handR);
+  const shoeGeo = new THREE.BoxGeometry(0.16, 0.08, 0.24);
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: 0.9 });
+  const shoeL = new THREE.Mesh(shoeGeo, shoeMat);
+  shoeL.position.set(0, -0.5, 0.04);
+  const shoeR = new THREE.Mesh(shoeGeo, shoeMat);
+  shoeR.position.set(0, -0.5, 0.04);
+  legL.add(shoeL);
+  legR.add(shoeR);
+  if (!opts.noShoulders) {
+    const shGeo = new THREE.BoxGeometry(0.08, 0.1, 0.2);
+    const shL = new THREE.Mesh(shGeo, shirtMat);
+    shL.position.set(-0.25, 1.0, 0);
+    const shR = new THREE.Mesh(shGeo, shirtMat);
+    shR.position.set(0.25, 1.0, 0);
+    g.add(shL, shR);
+  }
+  g.add(legL, legR, torso, armL, armR, head, neck);
+  if (!opts.cap || opts.hair !== undefined) g.add(hair);
   if (opts.cap) {
     const capMat = new THREE.MeshStandardMaterial({ color: opts.cap, roughness: 0.9 });
     const cap = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.32), capMat);
@@ -5613,6 +5734,12 @@ const NEWS_ITEMS = [
   'TSGES ПЕРЕОСНАЩЕНЫ: СКОРАЯ И ПОЖАРНЫЕ НА СЛУЧАЙ ВЗРЫВА ГЕНЕРАТОРА.',
   'ПОЛОВИНА КУПИНО ГОРИТ. ТЦ «ПЁТР» ЗАКРЫТ НА РЕМОНТ... НАВСЕГДА.',
   '14 ДЕКАБРЯ: СИСТЕМУ TSGES ВЗЛОМАЛИ. МАШИНЫ ЕЗДЯТ САМИ. НЕ СТОЙТЕ НА ДОРОГЕ.',
+  'АВАРИЯ 15: ЖОПА. ТАК ЗАПИСАНО В ЖУРНАЛЕ TSGES. РУКОПИСЬ НЕ РАЗОБРАТЬ.',
+  'ПИТБАЙК ИЗ АВТОРЫНКА ОБГОНАЛ FEDRALIL НА ТРАССЕ. ВЛАДЕЛЕЦ FEDRALIL В ШОКЕ.',
+  'МУЖИК ВЫПИЛ 39 БАНОК MONSTER И УСНУЛ НА УЛИЦЕ. ВРАЧИ: «ПАЦАН ПРОСТО СПИТ».',
+  'TSGBANK ОТКРЫЛСЯ В ТЦ «ПЁТР». КРЕДИТЫ ПОД 0%... ПОТОМ ПОД 100%.',
+  'ХРУМКИ ИЗЪЯТЫ ИЗ ТРЁХ МАГАЗИНОВ. ПОЛИЦИЯ: «СЛИШКОМ ХРУСТЯТ».',
+  'ГРЕЧКА ПОВЫШАЕТ HP, ДОКАЗАНО. БАБУШКИ СТЕКЛЯННОГО УЖЕ ЗНАЛИ.',
 ];
 
 const newsCanvas = document.createElement('canvas');
@@ -5915,6 +6042,14 @@ document.getElementById('bag-btn').addEventListener('click', (e) => {
   openBag();
 });
 
+function openDiscord() {
+  try { window.open('https://discord.gg/FMuHhddR', '_blank'); } catch (e) {}
+  showMsg('💬 Сообщество TSG Official — ссылка открыта в новой вкладке!');
+}
+document.getElementById('discord-btn').addEventListener('click', (e) => { e.stopPropagation(); openDiscord(); });
+const dbtn2 = document.getElementById('discord-btn2');
+if (dbtn2) dbtn2.addEventListener('click', (e) => { e.stopPropagation(); openDiscord(); });
+
 document.getElementById('shop-btn').addEventListener('click', (e) => {
   e.stopPropagation();
   playClick();
@@ -5998,6 +6133,7 @@ const DEATH_REASONS = {
   boom: '💥 Тебя взорвало',
   nuke: '☢️ Ядерка накрыла всё живое',
   god: '⚡ Божья кара покарала тебя',
+  coma: '🫠 Кома: 39 банок Monster Drink',
 };
 
 function updateHpBar() {
@@ -6281,6 +6417,13 @@ function updateProjectiles(dt) {
     let gone = p.t <= 0 || p.mesh.position.y < 0.05;
     if (!gone) {
       for (const n of npcs) {
+        if (n.dead || n.downT > 0 || n.cluckT > 0) continue;
+        if (n.state === 'flee') continue;
+        if (n.mesh.position.distanceTo(p.mesh.position) < 5) fleeFrom(n, p.mesh.position.x, p.mesh.position.z);
+      }
+    }
+    if (!gone) {
+      for (const n of npcs) {
         if (n.dead) continue;
         _pj.copy(n.mesh.position);
         _pj.y += 1;
@@ -6311,6 +6454,12 @@ const SHOP = [
   { id: 'kuku', name: 'КОМБО «КУКУШНИК»', desc: 'костюм курицы + пистолет «Я дебил» (стреляет курицами)', price: 2000 },
   { id: 'police', name: 'КОМБО «ПОЛИЦИЯ»', desc: 'форма + пистолет + наручники (копы не трогают)', price: 3400 },
   { id: 'gerda', name: 'ГЕРДА ГОМБГУМ', desc: 'скин + дробовик + 1000 монет', price: 100, once: true },
+  { id: 'monster', name: '🥤 MONSTER DRINK', desc: 'ускорение 30 сек (39 банок = кома?)', price: 25, food: true },
+  { id: 'lime', name: '🍋 LIME JUICE', desc: 'восстанавливает 50 HP', price: 15, food: true },
+  { id: 'limonad', name: '🍾 ЛИМОНАД', desc: 'лёгкий бафф скорости 60 сек', price: 10, food: true },
+  { id: 'grechka', name: '🍚 ГРЕЧКА', desc: 'восстановление +40 HP', price: 12, food: true },
+  { id: 'rak', name: '🦀 РАК', desc: 'сытость +25 HP, но замедление 45 сек', price: 30, food: true },
+  { id: 'hrumki', name: '🥔 ХРУМКИ', desc: 'чипсы. ХРУСТ привлекает полицию!', price: 8, food: true },
 ];
 function giveItem(id) {
   const i = CATALOG.findIndex(d => d.id === id);
@@ -6318,6 +6467,7 @@ function giveItem(id) {
 }
 function saveOwned() { try { localStorage.setItem('tsg-owned', JSON.stringify(OWNED)); } catch (e) {} }
 function buyCombo(item) {
+  if (item.food) { buyFood(item); return; }
   if (item.once && OWNED.gerda) { showMsg('🧴 Герда уже была. Одноразово!'); return; }
   if (OWNED[item.id]) { showMsg('Уже куплено!'); return; }
   if (coins < item.price) { showMsg('🪙 Не хватает монет: нужно ' + item.price + ', у тебя ' + coins); return; }
@@ -6333,6 +6483,45 @@ function buyCombo(item) {
   if (item.id === 'police') { giveItem('gun-pistol'); showMsg('👮 ПОЛИЦИЯ! Копы считают тебя своим. Пистолет в рюкзаке.'); }
   if (item.id === 'gerda') { addCoins(1000); giveItem('gun-shotgun'); showMsg('🧴 ГЕРДА ГОМБГУМ! +1000 монет и дробовик в рюкзаке!'); }
 }
+// ---------- Еда, напитки и эффекты (v1.5.0-beta) ----------
+let monsterCans = 0;
+try { monsterCans = parseInt(localStorage.getItem('tsg-monster')) || 0; } catch (e) {}
+let buffSpeedT = 0, buffSpeedMul = 1, slowT = 0, comaT = 0;
+function saveMonster() { try { localStorage.setItem('tsg-monster', String(monsterCans)); } catch (e) {} }
+function buyFood(item) {
+  if (coins < item.price) { showMsg('🧅 Недостаточно монет: нужно ' + item.price + ', у тебя ' + coins); return; }
+  coins -= item.price;
+  saveCoins();
+  updateCoinsHud();
+  playPop();
+  if (item.id === 'monster') {
+    monsterCans++;
+    saveMonster();
+    buffSpeedT = 30;
+    buffSpeedMul = 1.55;
+    if (monsterCans >= 39) {
+      monsterCans = 0;
+      saveMonster();
+      comaT = 6;
+      showMsg('🫠 39 БАНОК MONSTER... МИР ПЛАВИТСЯ. ТЫ ПАДАЕШЬ БЕЗ СОЗНАНИЯ.');
+      tsmAlert('crit', 'СКОРАЯ TSGES', '🫠 КОМА', 'Пациент выпил 39 банок Monster Drink. Зафиксирована кома.', false);
+    } else {
+      showMsg('🥤 Monster Drink! Ускорение 30 сек. Банок выпито: ' + monsterCans + '/39' + (monsterCans >= 30 ? ' ⚠️ сердце колотится...' : ''));
+    }
+  }
+  if (item.id === 'lime') { S.hp = Math.min(100, S.hp + 50); updateHpBar(); showMsg('🍋 Lime Juice! +50 HP. Кисленько.'); }
+  if (item.id === 'limonad') { buffSpeedT = 60; buffSpeedMul = 1.2; showMsg('🍾 Лимонад! Лёгкий бафф скорости на 60 сек.'); }
+  if (item.id === 'grechka') { S.hp = Math.min(100, S.hp + 40); updateHpBar(); showMsg('🍚 Гречка! +40 HP. Сыт и доволен.'); }
+  if (item.id === 'rak') { S.hp = Math.min(100, S.hp + 25); slowT = 45; updateHpBar(); showMsg('🦀 Рак! Сытость +25 HP, но ползёшь как черепаха (45 сек).'); }
+  if (item.id === 'hrumki') {
+    S.hp = Math.min(100, S.hp + 10);
+    updateHpBar();
+    commitCrime();
+    showMsg('🥔 ХРУМ-ХРУМ-ХРУМ!!! Хруст было слышно на всю улицу...');
+    tsmAlert('info', 'ПОЛИЦИЯ КУПИНО', '📢 ЖАЛОБА НА ШУМ', 'Датчики зафиксировали хруст чипсов. Патруль выехал на вызов.', false);
+  }
+  renderShop();
+}
 function renderShop() {
   const list = document.getElementById('shop-list');
   if (!list) return;
@@ -6340,7 +6529,7 @@ function renderShop() {
   for (const item of SHOP) {
     const row = document.createElement('div');
     row.className = 'bag-row';
-    const owned = OWNED[item.id] || (item.once && OWNED.gerda);
+    const owned = !item.food && (OWNED[item.id] || (item.once && OWNED.gerda));
     row.innerHTML = '<span>' + (item.id === 'maniac' ? '💀' : item.id === 'kuku' ? '🐔' : item.id === 'police' ? '👮' : '🧴') + '</span>' +
       '<span>' + item.name + '<br><small style="color:#8a847a;font-size:10px;">' + item.desc + '</small></span>' +
       '<span class="cnt">' + (owned ? '✅' : '🪙' + item.price) + '</span>' +
