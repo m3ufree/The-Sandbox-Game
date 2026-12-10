@@ -6067,6 +6067,31 @@ function renderBag() {
     });
     bagList.appendChild(row);
   });
+  const FOOD_ICONS = { monster: '\ud83e\udd64', lime: '\ud83c\udf4b', limonad: '\ud83c\udf7e', grechka: '\ud83c\udf5a', rak: '\ud83e\udd80', hrumki: '\ud83e\udd54', energetic: '\u26a1' };
+  if (typeof SHOP !== 'undefined') {
+    const hdr = document.createElement('div');
+    hdr.className = 'bag-row';
+    hdr.style.cssText = 'justify-content:center;color:#8a847a;font-size:10px;letter-spacing:.2em;cursor:default;';
+    hdr.innerHTML = '<span>\u2014 \u0415\u0414\u0410 \u0418 \u041d\u0410\u041f\u0418\u0422\u041a\u0418 \u2014</span>';
+    bagList.appendChild(hdr);
+    SHOP.filter(it => it.food).forEach(item => {
+      const n = foodBag[item.id] || 0;
+      const row = document.createElement('div');
+      row.className = 'bag-row';
+      const verb = (item.id === 'grechka' || item.id === 'rak' || item.id === 'hrumki') ? '\ud83c\udf2d \u0421\u042a\u0415\u0421\u0422\u0418' : '\ud83e\udd64 \u0412\u042b\u041f\u0418\u0422\u042c';
+      row.innerHTML = '<span>' + (FOOD_ICONS[item.id] || '\u26a1') + '</span>' +
+        '<span>' + item.name + '<br><small style="color:#8a847a;font-size:10px;">' + item.desc + '</small></span>' +
+        '<span class="cnt">' + (n ? '\u00d7' + n : '\u2014') + '</span>' +
+        '<span class="add">' + (n ? verb : '\ud83d\uded2 \u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d\u0435') + '</span>';
+      row.querySelector('.add').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if ((foodBag[item.id] || 0) > 0) consumeFood(item);
+        else showMsg('\ud83d\uded2 \u041a\u0443\u043f\u0438 \u0432 \u043c\u0430\u0433\u0430\u0437\u0438\u043d\u0435 \u0422\u0426 \u00ab\u041f\u0451\u0442\u0440\u00bb (\u043a\u043d\u043e\u043f\u043a\u0430 \u041c\u0410\u0413\u0410\u0417\u0418\u041d).');
+        renderBag();
+      });
+      bagList.appendChild(row);
+    });
+  }
 }
 
 function openBag() {
@@ -6507,6 +6532,9 @@ function updateCoinsHud() {
   const el = document.getElementById('coins');
   if (el) el.textContent = '🪙 ' + coins;
 }
+let foodBag = {};
+try { foodBag = JSON.parse(localStorage.getItem('tsg-foodbag')) || {}; } catch (e) {}
+function saveFoodBag() { try { localStorage.setItem('tsg-foodbag', JSON.stringify(foodBag)); } catch (e) {} }
 const SHOP = [
   { id: 'maniac', name: 'КОМБО «МАНЬЯК»', desc: 'маска + мачете + NPC в страхе', price: 1000 },
   { id: 'kuku', name: 'КОМБО «КУКУШНИК»', desc: 'костюм курицы + пистолет «Я дебил» (стреляет курицами)', price: 2000 },
@@ -6518,6 +6546,7 @@ const SHOP = [
   { id: 'grechka', name: '🍚 ГРЕЧКА', desc: 'восстановление +40 HP', price: 12, food: true },
   { id: 'rak', name: '🦀 РАК', desc: 'сытость +25 HP, но замедление 45 сек', price: 30, food: true },
   { id: 'hrumki', name: '🥔 ХРУМКИ', desc: 'чипсы. ХРУСТ привлекает полицию!', price: 8, food: true },
+  { id: 'energetic', name: '\u26a1 \u042d\u041d\u0415\u0420\u0413\u0415\u0422\u0418\u041a', desc: '\u0441\u043a\u043e\u0440\u043e\u0441\u0442\u044c 45 \u0441\u0435\u043a + 10 HP', price: 20, food: true },
 ];
 function giveItem(id) {
   const i = CATALOG.findIndex(d => d.id === id);
@@ -6552,6 +6581,21 @@ function buyFood(item) {
   saveCoins();
   updateCoinsHud();
   playPop();
+  foodBag[item.id] = (foodBag[item.id] || 0) + 1;
+  saveFoodBag();
+  showMsg('\ud83d\uded2 ' + item.name + ' \u2014 \u0432 \u0440\u044e\u043a\u0437\u0430\u043a\u0435! \u041e\u0442\u043a\u0440\u043e\u0439 \u0440\u044e\u043a\u0437\u0430\u043a (B), \u0447\u0442\u043e\u0431\u044b \u0443\u043f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u044c.');
+  renderShop();
+}
+function consumeFood(item) {
+  if (!foodBag[item.id]) { showMsg('\u26a0\ufe0f \u042d\u0442\u043e\u0433\u043e \u043d\u0435\u0442 \u0432 \u0440\u044e\u043a\u0437\u0430\u043a\u0435.'); return; }
+  foodBag[item.id]--;
+  if (foodBag[item.id] <= 0) delete foodBag[item.id];
+  saveFoodBag();
+  if (item.id === 'energetic') {
+    buffSpeedT = 45; buffSpeedMul = 1.4;
+    S.hp = Math.min(100, S.hp + 10); updateHpBar();
+    showMsg('\u26a1 \u042d\u041d\u0415\u0420\u0413\u0415\u0422\u0418\u041a! +10 HP \u0438 \u0431\u043e\u0434\u0440\u043e\u0441\u0442\u044c \u043d\u0430 45 \u0441\u0435\u043a. \u0421\u0435\u0440\u0434\u0446\u0435 \u0441\u0442\u0443\u0447\u0438\u0442!');
+  }
   if (item.id === 'monster') {
     monsterCans++;
     saveMonster();
