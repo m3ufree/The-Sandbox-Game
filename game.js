@@ -57,20 +57,20 @@ try {
     throw e2;
   }
 }
-renderer.setPixelRatio(IS_TOUCH ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(IS_TOUCH ? Math.min(window.devicePixelRatio, 1.42) : Math.min(window.devicePixelRatio, 1.9));
 if (IS_TOUCH) document.body.classList.add('touch');
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.22;
 
 // ---------- Settings ----------
 const SET_KEY = 'tsg-settings-v1';
 const SET = { sound: 70, gfx: 'high', police: true, staticFx: true };
 try { Object.assign(SET, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) {}
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (e) {} }
-const GFX_PR = { high: IS_TOUCH ? 1.5 : 2, med: 1, low: 0.66, calc: 0.4 };
+const GFX_PR = { high: IS_TOUCH ? 1.42 : 1.9, med: 1, low: 0.66, calc: 0.4 };
 const GFX_FAR = { high: 150, med: 150, low: 110, calc: 80 };
 function applySettings() {
   if (renderer) renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, GFX_PR[SET.gfx] || 2));
@@ -101,9 +101,23 @@ scene.add(hemi);
 const skyDome = new THREE.Mesh(
   new THREE.SphereGeometry(140, 24, 14),
   new THREE.ShaderMaterial({
-    uniforms: { topC: { value: new THREE.Color(0x3f83d9) }, botC: { value: new THREE.Color(0xdce9f2) } },
+    uniforms: { topC: { value: new THREE.Color(0x3f83d9) }, botC: { value: new THREE.Color(0xdce9f2) }, sunDir: { value: new THREE.Vector3(0.4, 0.6, 0.2) }, night: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 topC; uniform vec3 botC; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y, 0.0, 1.0); gl_FragColor = vec4(mix(botC, topC, pow(h, 0.55)), 1.0); }',
+    fragmentShader: [
+      'uniform vec3 topC; uniform vec3 botC; uniform vec3 sunDir; uniform float night; varying vec3 vP;',
+      'float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }',
+      'void main(){',
+      '  vec3 d = normalize(vP);',
+      '  float h = clamp(d.y, 0.0, 1.0);',
+      '  vec3 col = mix(botC, topC, pow(h, 0.55));',
+      '  float sd = max(dot(d, normalize(sunDir)), 0.0);',
+      '  col += vec3(1.0, 0.82, 0.55) * pow(sd, 24.0) * 0.6 * (1.0 - night);',
+      '  col += vec3(1.0, 0.9, 0.7) * pow(sd, 4.0) * 0.13 * (1.0 - night);',
+      '  float star = step(0.9992, hash(floor(d * 230.0))) * smoothstep(0.04, 0.3, d.y);',
+      '  col += vec3(star) * night;',
+      '  gl_FragColor = vec4(col, 1.0);',
+      '}'
+    ].join('\n'),
     side: THREE.BackSide, depthWrite: false, fog: false
   })
 );
@@ -122,7 +136,7 @@ scene.add(flashlight.target);
 const sun = new THREE.DirectionalLight(0xfff2dc, 1.3);
 sun.castShadow = SET.gfx === 'high' || SET.gfx === 'med';
 if (sun.castShadow) {
-  const shRes = SET.gfx === 'high' ? (IS_TOUCH ? 1024 : 2048) : 1024;
+  const shRes = SET.gfx === 'high' ? (IS_TOUCH ? 960 : 1920) : 1024;
   sun.shadow.mapSize.set(shRes, shRes);
   sun.shadow.camera.left = -60;
   sun.shadow.camera.right = 60;
@@ -554,6 +568,8 @@ function applyAtmosphere() {
   }
   sun.color.setHex(S.night ? 0x9db4dd : 0xfff2dc);
   sun.intensity = S.night ? 0.22 : 1.35;
+  skyDome.material.uniforms.night.value = S.night ? 1 : 0;
+  skyDome.material.uniforms.sunDir.value.copy(sun.position).normalize();
   if (S.night) {
     skyDome.material.uniforms.topC.value.setHex(0x070a14);
     skyDome.material.uniforms.botC.value.setHex(0x151b2a);
@@ -7126,6 +7142,7 @@ function loop(now) {
 
   updateSnow(dt);
   skyDome.position.copy(camera.position);
+  if (skyDome.material.uniforms) skyDome.material.uniforms.sunDir.value.copy(sun.position).normalize();
   if (S.started) updateGeneratorEvent(dt);
   if (S.started) updateTSGES(dt);
   if (S.started) updateCityFires(dt);
