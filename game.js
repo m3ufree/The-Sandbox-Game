@@ -14,6 +14,7 @@ const PLAYER_RADIUS = 0.55;
 const EYE_HEIGHT = 1.7;
 
 const IS_TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+const IS_SWITCH = /NintendoBrowser|Nintendo Switch|NintendoSwitch|\(SWITCH/i.test(navigator.userAgent || '');
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -57,8 +58,8 @@ try {
     throw e2;
   }
 }
-renderer.setPixelRatio(IS_TOUCH ? Math.min(window.devicePixelRatio, 1.42) : Math.min(window.devicePixelRatio, 1.9));
-if (IS_TOUCH) document.body.classList.add('touch');
+renderer.setPixelRatio(IS_SWITCH ? 0.66 : IS_TOUCH ? Math.min(window.devicePixelRatio, 1.42) : Math.min(window.devicePixelRatio, 1.9));
+if (IS_TOUCH || IS_SWITCH) document.body.classList.add('touch');
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -70,6 +71,7 @@ const SET_KEY = 'tsg-settings-v1';
 const SET = { sound: 70, gfx: 'high', police: true, staticFx: true };
 try { Object.assign(SET, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) {}
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (e) {} }
+if (IS_SWITCH) { SET.gfx = 'low'; }
 const GFX_PR = { high: IS_TOUCH ? 1.42 : 1.9, med: 1, low: 0.66, calc: 0.4 };
 const GFX_FAR = { high: 150, med: 150, low: 110, calc: 80 };
 function applySettings() {
@@ -3300,6 +3302,33 @@ function checkOrientation() {
 
 // ---------- Keyboard / mouse ----------
 const keys = {};
+
+// ---------- Геймпад (джойконы Switch / любой Gamepad API) ----------
+const padState = { active: false, moveX: 0, moveZ: 0, lookX: 0, lookY: 0, gas: false, brake: false, jump: false };
+let padXPrev = false;
+function pollGamepad() {
+  padState.active = false;
+  try {
+    const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+    let gp = null;
+    for (const g of gps) if (g && g.connected) { gp = g; break; }
+    if (!gp) return padState;
+    const dz = (v) => (Math.abs(v) > 0.18 ? v : 0);
+    padState.active = true;
+    padState.moveX = dz(gp.axes[0] || 0);
+    padState.moveZ = dz(gp.axes[1] || 0);
+    padState.lookX = dz(gp.axes[2] || 0);
+    padState.lookY = dz(gp.axes[3] || 0);
+    const b = gp.buttons || [];
+    padState.gas = !!(b[0] && b[0].pressed);   // A
+    padState.brake = !!(b[1] && b[1].pressed); // B
+    padState.jump = padState.gas;
+    const x = !!(b[2] && b[2].pressed);        // X
+    if (x && !padXPrev && S.started && S.playing && !S.driving) ozoz();
+    padXPrev = x;
+    return padState;
+  } catch (e) { return padState; }
+}
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   ozBuf = ((ozBuf || '') + (e.key || '')).toUpperCase().slice(-8);
@@ -3394,9 +3423,10 @@ function updatePlayer(dt) {
     }
   }
   const joyActive = touchInput.moveId !== null;
-  const fwd = joyActive ? -touchInput.moveZ : ((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0));
-  const strafe = joyActive ? touchInput.moveX : ((keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0));
-  const wantSprint = (keys['ShiftLeft'] || keys['ShiftRight'] || (joyActive && Math.hypot(touchInput.moveX, touchInput.moveZ) > 0.95))
+  const padMove = padState.active && (Math.abs(padState.moveX) > 0.01 || Math.abs(padState.moveZ) > 0.01);
+  const fwd = joyActive ? -touchInput.moveZ : (padMove ? -padState.moveZ : ((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0)));
+  const strafe = joyActive ? touchInput.moveX : (padMove ? padState.moveX : ((keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0)));
+  const wantSprint = (keys['ShiftLeft'] || keys['ShiftRight'] || (joyActive && Math.hypot(touchInput.moveX, touchInput.moveZ) > 0.95) || (padMove && Math.hypot(padState.moveX, padState.moveZ) > 0.95))
     && (Math.abs(fwd) > 0.01 || Math.abs(strafe) > 0.01);
   if (comaT > 0) {
     comaT -= dt;
@@ -3430,7 +3460,7 @@ function updatePlayer(dt) {
     if (player.stepT <= 0) { player.stepT = 0.55; playFootstep(); }
   }
 
-  if (keys['Space'] && player.onGround) {
+  if ((keys['Space'] || padState.jump) && player.onGround) {
     player.vy = 5.4;
     player.onGround = false;
     playPoof();
@@ -4530,8 +4560,8 @@ function updateCar(dt) {
   const joy = touchInput.moveId !== null;
   const carThr = (carBtn.up ? 1 : 0) - (carBtn.down ? 1 : 0);
   const carStr = (carBtn.left ? 1 : 0) - (carBtn.right ? 1 : 0);
-  const kThr = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
-  const kStr = (keys['KeyA'] ? 1 : 0) - (keys['KeyD'] ? 1 : 0);
+  const kThr = ((keys['KeyW'] || padState.gas) ? 1 : 0) - ((keys['KeyS'] || padState.brake) ? 1 : 0);
+  const kStr = (keys['KeyA'] ? 1 : 0) - (keys['KeyD'] ? 1 : 0) - (padState.active ? padState.moveX : 0);
   const throttle = grounded ? (carThr !== 0 ? carThr : (joy ? -touchInput.moveZ : kThr)) : 0;
   const steer = grounded ? (carStr !== 0 ? carStr : (joy ? touchInput.moveX : kStr)) : 0;
 
@@ -6141,6 +6171,11 @@ document.getElementById('bag-btn').addEventListener('click', (e) => {
   openBag();
 });
 
+document.getElementById('exit-page-btn').addEventListener('click', () => {
+  window.open('', '_self');
+  window.close();
+  setTimeout(() => location.reload(), 150);
+});
 function openDiscord() {
   try { window.open('https://discord.gg/FMuHhddR', '_blank'); } catch (e) {}
   showMsg('💬 Сообщество TSG Official — ссылка открыта в новой вкладке!');
@@ -7057,10 +7092,12 @@ document.getElementById('settings-btn2').addEventListener('click', (e) => { e.st
 
 // ---------- Main loop ----------
 let lastT = performance.now();
+let fpsAcc = 0, fpsN = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min((now - lastT) / 1000, 0.05);
   lastT = now;
+  pollGamepad();
 
   if (S.started) {
     if (S.playing) {
@@ -7143,6 +7180,18 @@ function loop(now) {
   updateSnow(dt);
   skyDome.position.copy(camera.position);
   if (skyDome.material.uniforms) skyDome.material.uniforms.sunDir.value.copy(sun.position).normalize();
+  if (padState.active && S.started && S.playing && !S.bagOpen) {
+    player.yaw -= padState.lookX * 2.6 * dt;
+    player.pitch = clamp(player.pitch - padState.lookY * 2.0 * dt, -1.45, 1.45);
+  }
+  fpsAcc += dt; fpsN++;
+  if (fpsAcc >= 5) {
+    const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+    if (S.started && fps < 26 && SET.gfx !== 'low' && SET.gfx !== 'calc') {
+      SET.gfx = 'low'; applySettings();
+      showMsg('\ud83d\udda5 \u0410\u0432\u0442\u043e\u043f\u043e\u043d\u0438\u0436\u0435\u043d\u0438\u0435 \u0433\u0440\u0430\u0444\u0438\u043a\u0438 \u0434\u043e \u043d\u0438\u0437\u043a\u043e\u0439 (30+ FPS)');
+    }
+  }
   if (S.started) updateGeneratorEvent(dt);
   if (S.started) updateTSGES(dt);
   if (S.started) updateCityFires(dt);
@@ -7156,11 +7205,42 @@ function loop(now) {
     if (phoneView === 'net' && Math.random() < 0.02) renderNet();
   }
   if (towerLampM) towerLampM.emissiveIntensity = Math.sin(performance.now() * 0.004) > 0 ? 2.2 : 0.15;
-  renderer.render(scene, camera);
+  if (!S.started && menuScene && menuSpin) {
+    menuSpin.rotation.y += dt * 0.45;
+    renderer.render(menuScene, menuCam);
+  } else {
+    renderer.render(scene, camera);
+  }
   updateTvCss();
 }
 
 buildWorld('world');
+
+// ---------- 3D-фон главного меню ----------
+let menuScene = null, menuCam = null, menuSpin = null;
+(function buildMenuBg() {
+  try {
+    menuScene = new THREE.Scene();
+    menuScene.background = new THREE.Color(0x0b0e14);
+    menuScene.fog = new THREE.Fog(0x0b0e14, 12, 38);
+    menuCam = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+    menuCam.position.set(5.4, 2.8, 5.4);
+    menuCam.lookAt(0, 0.9, 0);
+    menuScene.add(new THREE.AmbientLight(0x8899bb, 1.0));
+    const keyL = new THREE.DirectionalLight(0xffe8c8, 1.7); keyL.position.set(6, 9, 4); menuScene.add(keyL);
+    const rimL = new THREE.DirectionalLight(0x4466ff, 1.2); rimL.position.set(-7, 4, -6); menuScene.add(rimL);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 40), new THREE.MeshStandardMaterial({ color: 0x14171f, roughness: 0.9 }));
+    floor.rotation.x = -Math.PI / 2; menuScene.add(floor);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.05, 8, 60), new THREE.MeshBasicMaterial({ color: 0x33d17a }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; menuScene.add(ring);
+    menuSpin = new THREE.Group();
+    const mcar = buildCar(randKind());
+    mcar.position.y = 0.1;
+    menuSpin.add(mcar);
+    menuSpin.position.y = 0.4;
+    menuScene.add(menuSpin);
+  } catch (e) { menuScene = null; }
+})();
 selectSlot(0);
 updateCoinsHud();
 
@@ -7175,6 +7255,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  if (menuCam) { menuCam.aspect = window.innerWidth / window.innerHeight; menuCam.updateProjectionMatrix(); }
 });
 window.addEventListener('orientationchange', () => setTimeout(checkOrientation, 120));
 
