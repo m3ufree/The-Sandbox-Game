@@ -1017,6 +1017,7 @@ function buildWorld(map) {
 
   if (map === 'world') spawnWorldCivs();
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
+  spawnBreadMonster();
 }
 
 // ---------- Regional NPC spawn for the open world ----------
@@ -1378,6 +1379,231 @@ function updateChickens(dt) {
       legs[0].rotation.x = sw;
       legs[1].rotation.x = -sw;
     }
+  }
+}
+
+// ============================================================
+//  ХЛЕБНЫЙ МОНСТР 🍞 (v1.7.0-BREAD)
+// ============================================================
+function buildBreadMonster() {
+  const g = new THREE.Group();
+  const crustM = new THREE.MeshStandardMaterial({ color: 0xc9873c, roughness: 0.9 });
+  const crumbM = new THREE.MeshStandardMaterial({ color: 0xe8c48a, roughness: 1 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), crustM);
+  body.scale.set(1.55, 1.15, 1.05);
+  body.position.y = 1.25;
+  const flour = new THREE.Mesh(new THREE.SphereGeometry(0.98, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), crumbM);
+  flour.scale.set(1.55, 1.15, 1.05);
+  flour.position.y = 1.3;
+  const eyeM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+  const pupM = new THREE.MeshStandardMaterial({ color: 0x181410, roughness: 0.35 });
+  const cheekM = new THREE.MeshStandardMaterial({ color: 0xe89aa4, roughness: 1 });
+  const darkM = new THREE.MeshStandardMaterial({ color: 0x3a2410, roughness: 1 });
+  for (const ex of [-0.45, 0.45]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), eyeM);
+    eye.position.set(ex, 1.78, 0.95);
+    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), pupM);
+    pup.position.set(ex, 1.78, 1.09);
+    g.add(eye, pup);
+  }
+  for (const chx of [-0.82, 0.82]) {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), cheekM);
+    cheek.scale.set(1, 0.8, 0.5);
+    cheek.position.set(chx, 1.42, 0.92);
+    g.add(cheek);
+  }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.07, 8, 20, Math.PI), darkM);
+  smile.rotation.z = Math.PI;
+  smile.position.set(0, 1.55, 1.0);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.55, 0.3), crumbM);
+  legL.position.set(-0.5, 0.27, 0);
+  const legR = legL.clone();
+  legR.position.x = 0.5;
+  g.add(body, flour, smile, legL, legR);
+  g.userData.legs = [legL, legR];
+  return g;
+}
+
+function spawnBreadMonster() {
+  if (npcs.some(n => n.type === 'bread')) { showMsg('🍞 Он уже где-то здесь...'); return; }
+  let c = null;
+  if (S.map === 'world') {
+    for (let tries = 0; tries < 60 && !c; tries++) {
+      const i = 13 + randInt(7), j = 22 + randInt(8);
+      if (isWall(i, j)) continue;
+      const t = tileCenter(i, j);
+      if (Math.hypot(t.x - player.pos.x, t.z - player.pos.z) < 10) continue;
+      c = t;
+    }
+  }
+  if (!c) c = randomSpawnPoint(8);
+  if (!c) return;
+  const mesh = buildBreadMonster();
+  mesh.position.set(c.x, 0, c.z);
+  mesh.rotation.y = rand(0, Math.PI * 2);
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'bread', state: 'wander', dir: mesh.rotation.y, t: rand(1, 3), animT: 0, downT: 0, tripT: 0, rage: 0, booCd: 0, pieces: null, phrase: '' });
+  showMsg('🍞 ХЛЕБНЫЙ МОНСТР ВЫШЕЛ НА ПРОГУЛКУ ПО КУПИНО!');
+}
+
+function breadBreak(n, phrase) {
+  if (n.downT > 0) return;
+  n.downT = 5;
+  n.phrase = phrase || 'Я дебил, но я сильный';
+  n.mesh.visible = false;
+  playPoof();
+  S.shakeT = Math.max(S.shakeT || 0, 0.15);
+  const crustM = new THREE.MeshStandardMaterial({ color: 0xc9873c, roughness: 1 });
+  const crumbM = new THREE.MeshStandardMaterial({ color: 0xe8c48a, roughness: 1 });
+  n.pieces = [];
+  for (let k = 0; k < 7; k++) {
+    const s = rand(0.25, 0.55);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), k % 2 ? crustM : crumbM);
+    m.position.copy(n.mesh.position);
+    m.position.y = 1 + rand(0, 0.8);
+    m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
+    m.castShadow = true;
+    scene.add(m);
+    n.pieces.push({ mesh: m, vel: new THREE.Vector3(rand(-4, 4), rand(3, 7), rand(-4, 4)) });
+  }
+}
+
+function breadReassemble(n) {
+  for (const p of n.pieces || []) {
+    scene.remove(p.mesh);
+    p.mesh.geometry.dispose();
+    p.mesh.material.dispose();
+  }
+  n.pieces = null;
+  n.mesh.visible = true;
+  n.mesh.rotation.x = 0;
+  n.mesh.rotation.z = 0;
+  n.mesh.position.y = 0;
+  n.t = rand(1, 2);
+  playPop();
+  showMsg('🍞 ...монстр собрался обратно: «' + n.phrase + '»');
+}
+
+function breadBake(n) {
+  removeNPC(n);
+  foodBag.hrumki = (foodBag.hrumki || 0) + 3;
+  saveFoodBag();
+  playPoof();
+  renderShop();
+  showMsg('🔥🍞 ХЛЕБНЫЙ МОНСТР ЗАПЁКСЯ! Хрумки (×3) в рюкзаке — съешь или продай на Купи-Продай!');
+  tsmAlert('info', 'КУПИ-ПРОДАЙ · КУПИНО', '🍞 Новый товар', 'Хлебный Монстр запёкся у огня. 3 пачки Хрумки уже в рюкзаке. Продавай на kupiprodai.tsg!', false);
+}
+
+function breadRage() {
+  let n = npcs.find(nn => nn.type === 'bread');
+  if (!n) { spawnBreadMonster(); n = npcs.find(nn => nn.type === 'bread'); }
+  if (!n) return;
+  if (n.downT > 0) return;
+  n.rage = 12;
+  n.tripT = 0;
+  playBoo();
+  playThunder();
+  S.shakeT = Math.max(S.shakeT || 0, 0.4);
+  showMsg('🍞 HAAAAAAAAAAOJCOP!!! Монстр услышал... ОН ПОШЁЛ');
+  tsmAlert('crit', '🍞 ХЛЕБНЫЙ МОНСТР', '⚠️ КОД ПРИНЯТ', 'HAAAAAAAAAAOJCOP. Монстр потерял контроль. Держитесь подальше от стен и хлеба.', true);
+}
+
+function playBoo() {
+  if (!AC) return;
+  const t = AC.currentTime;
+  const o = AC.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(130, t);
+  o.frequency.exponentialRampToValueAtTime(55, t + 0.28);
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.3, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + 0.34);
+}
+
+function updateBreadMonster(n, dt) {
+  n.booCd = Math.max(0, n.booCd - dt);
+  if (n.downT > 0) {
+    n.downT -= dt;
+    for (const p of n.pieces || []) {
+      p.vel.y -= 12 * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.rotation.x += dt * 6;
+      p.mesh.rotation.z += dt * 4;
+      if (p.mesh.position.y < 0.2) {
+        p.mesh.position.y = 0.2;
+        p.vel.y *= -0.35;
+        p.vel.x *= 0.6;
+        p.vel.z *= 0.6;
+      }
+    }
+    if (n.downT <= 0) breadReassemble(n);
+    return;
+  }
+  if (n.tripT > 0) {
+    n.tripT -= dt;
+    if (n.tripT <= 0) { n.mesh.rotation.z = 0; n.mesh.position.y = 0; }
+    return;
+  }
+  if (flamePts.length) {
+    for (const f of flamePts) {
+      if (Math.hypot(f.x - n.mesh.position.x, f.z - n.mesh.position.z) < 2.6) { breadBake(n); return; }
+    }
+  }
+  const pdx = player.pos.x - n.mesh.position.x, pdz = player.pos.z - n.mesh.position.z;
+  const pd = Math.hypot(pdx, pdz);
+  let speed = 3.2;
+  if (n.rage > 0) {
+    n.rage -= dt;
+    n.dir += dt * 9;
+    speed = 8.5;
+    if (n.rage <= 0) { n.t = 1; showMsg('🍞 Монстр выдохся. Пока что.'); }
+  } else if (pd < 9 && Math.random() < dt * 0.8) {
+    n.dir = Math.atan2(pdx, pdz);
+  } else {
+    n.t -= dt;
+    if (n.t <= 0) {
+      n.dir = rand(0, Math.PI * 2);
+      n.t = rand(1.5, 3);
+      if (Math.random() < 0.3) {
+        n.tripT = rand(0.9, 1.4);
+        n.mesh.rotation.z = Math.PI / 2 * 0.85;
+        n.mesh.position.y = 0.55;
+        if (Math.random() < 0.4) showMsg('🍞 Хлеб споткнулся. Сам.');
+        return;
+      }
+    }
+  }
+  const step = speed * dt;
+  const nx = n.mesh.position.x + Math.sin(n.dir) * step;
+  const nz = n.mesh.position.z + Math.cos(n.dir) * step;
+  if (!collides(nx, nz)) {
+    n.mesh.position.x = nx;
+    n.mesh.position.z = nz;
+  } else {
+    if (n.rage > 0) { breadBreak(n, 'А? Что это было?'); return; }
+    n.dir += rand(1.2, 2.4) * (Math.random() < 0.5 ? 1 : -1);
+  }
+  n.animT += dt * (5 + speed);
+  n.mesh.position.y = Math.abs(Math.sin(n.animT * 1.4)) * 0.18;
+  n.mesh.rotation.z = Math.sin(n.animT * 0.8) * 0.1;
+  n.mesh.rotation.y = n.dir;
+  const legs = n.mesh.userData.legs;
+  if (legs) {
+    legs[0].rotation.x = Math.sin(n.animT) * 0.7;
+    legs[1].rotation.x = -Math.sin(n.animT) * 0.7;
+  }
+  if (pd < 1.9 && n.booCd <= 0 && !S.dead) {
+    n.booCd = 1.6;
+    playBoo();
+    S.shakeT = Math.max(S.shakeT || 0, 0.25);
+    if (!S.driving) {
+      const px = player.pos.x + (pdx / (pd || 1)) * 2.2;
+      const pz = player.pos.z + (pdz / (pd || 1)) * 2.2;
+      if (!collides(px, pz)) { player.pos.x = px; player.pos.z = pz; }
+    }
+    if (Math.random() < 0.5) showMsg('🍞 «БУ!» (это было бодание)');
   }
 }
 
@@ -2230,7 +2456,8 @@ function renderNet() {
 
 // ----- браузер -----
 const BR_PAGES = {
-  'home.tsg': { title: 'TSG-ПОИСК', text: 'Всё интернет-пространство региона — 3 сайта:', links: ['news.kupino.tsg', 'avto.filekarl.tsg', '5g.tsg'] },
+  'home.tsg': { title: 'TSG-ПОИСК', text: 'Всё интернет-пространство региона — 4 сайта:', links: ['news.kupino.tsg', 'avto.filekarl.tsg', '5g.tsg', 'kupiprodai.tsg'] },
+  'kupiprodai.tsg': { title: 'КУПИ-ПРОДАЙ · КУПИНО', text: 'Продавай всё, что нашёл. Монеты сразу на карту TSG. (подсказка: 🔥 + 🍞 = 💰)' },
   'news.kupino.tsg': { title: 'НОВОСТИ КУПИНО 12.0', text: '120-й генератор снова не запустился. ТЦ «Пётр» объявил распродажу обгоревших товаров. Куры Стеклянного потребовали 5G-роутер.' },
   'avto.filekarl.tsg': { title: 'АВТОРЫНОК ФИЛЕКАРЛ', text: 'Доставка по региону за 5 секунд — машина приедет на парковку рядом с тобой. Оплата монетами.' },
   '5g.tsg': { title: 'ПОКРЫТИЕ 5G', text: 'Единственная вышка региона: Филекарл-1. 3G отключён в 2021. 4G отключён в 2024 (но в Стеклянном до сих пор ловит — провайдер туда не доехал). Кто не успел — тот опоздал.' },
@@ -2263,6 +2490,19 @@ function buyAvtoCar(car) {
   playPop();
   mpBroadcast({ t: 'spawn', id: car.id, x, y: 0, z, ry: o.mesh.rotation.y, uid: o.uid });
   showMsg('🚗 ' + car.name + ' куплен! Он на парковке рядом с тобой. −' + car.price + ' 💳');
+  renderBrowser();
+}
+function sellKupiItem(id) {
+  const item = SHOP.find(s => s.id === id);
+  if (!item || !foodBag[id]) return;
+  foodBag[id]--;
+  if (foodBag[id] <= 0) delete foodBag[id];
+  saveFoodBag();
+  const price = Math.max(5, Math.ceil(item.price * 1.6));
+  addCoins(price);
+  playPop();
+  showMsg('🛒 Продано: ' + item.name + ' (+' + price + ' 🪙)');
+  renderShop();
   renderBrowser();
 }
 function renderBrowser() {
@@ -2298,6 +2538,29 @@ function renderBrowser() {
       btn.className = 'br-link';
       btn.textContent = '🛒 КУПИТЬ';
       btn.addEventListener('click', (e) => { e.stopPropagation(); buyAvtoCar(car); });
+      row.appendChild(btn);
+      bc.appendChild(row);
+    }
+  }
+  if (brPage === 'kupiprodai.tsg') {
+    const bal = document.createElement('p');
+    bal.textContent = 'На счету: 💳 ' + coins;
+    bc.appendChild(bal);
+    const foods = Object.keys(foodBag).filter(id => foodBag[id] > 0 && SHOP.some(s => s.id === id));
+    if (!foods.length) {
+      const p = document.createElement('p');
+      p.textContent = 'Лотов нет — рюкзак пуст. Иди добывай товар.';
+      bc.appendChild(p);
+    }
+    for (const id of foods) {
+      const item = SHOP.find(s => s.id === id);
+      const price = Math.max(5, Math.ceil(item.price * 1.6));
+      const row = document.createElement('p');
+      row.textContent = item.name + ' ×' + foodBag[id] + ' — продажа по ' + price + ' 🪙 ';
+      const btn = document.createElement('span');
+      btn.className = 'br-link';
+      btn.textContent = '💰 ПРОДАТЬ';
+      btn.addEventListener('click', (e) => { e.stopPropagation(); sellKupiItem(id); });
       row.appendChild(btn);
       bc.appendChild(row);
     }
@@ -3025,6 +3288,11 @@ function closeTerminal() {
 function runCommand(raw) {
   const cmd = raw.trim();
   if (!cmd) return;
+  if (cmd.toUpperCase().replace(/\s+/g, '') === 'HAAAAAAAAAAOJCOP') {
+    closeTerminal();
+    breadRage();
+    return;
+  }
   tlog('> ' + cmd, 'tin');
   termHistory.push(cmd);
   termHistPos = -1;
@@ -3048,6 +3316,7 @@ function runCommand(raw) {
     tlog('  fire — пожар в Купино (120-й генератор снесён)');
     tlog('  hack — взломать TSGES (14 декабря)');
     tlog('  kill — погибнуть');
+    tlog('  bread — 🍞 призвать Хлебного Монстра');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
     closeTerminal();
@@ -3103,6 +3372,10 @@ function runCommand(raw) {
   } else if (c === 'hack' || c === 'tsghack') {
     closeTerminal();
     hackTSGES();
+  } else if (c === 'bread') {
+    closeTerminal();
+    spawnBreadMonster();
+    tlog('🍞 Хлебный Монстр призван', 'tinfo');
   } else if (c === 'god') {
     closeTerminal();
     spawnGod();
@@ -5235,6 +5508,7 @@ function updateNPCs(dt) {
     }
     if (n.type === 'god') updateGod(n, dt);
     else if (n.type === 'cop') updateCop(n, dt);
+    else if (n.type === 'bread') updateBreadMonster(n, dt);
     else updateCiv(n, dt);
   }
   if (copCount > 0 && sirenT <= 0) { playSiren(); sirenT = 1.6; }
@@ -6409,6 +6683,11 @@ function playShot(kind) {
 }
 
 function hitNPC(n, dmg) {
+  if (n.type === 'bread') {
+    if (n.downT > 0 || n.tripT > 0) return;
+    breadBreak(n, 'Я дебил, но я сильный');
+    return;
+  }
   if (n.type === 'god') {
     showMsg('⚡ БОЖЬЯ КАРА НЕУБИВАЕМА!');
     playWhistle();
