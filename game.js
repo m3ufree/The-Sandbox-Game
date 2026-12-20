@@ -1017,6 +1017,7 @@ function buildWorld(map) {
 
   if (map === 'world') spawnWorldCivs();
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
+  clearKbRain();
   spawnBreadMonster();
 }
 
@@ -1605,6 +1606,142 @@ function updateBreadMonster(n, dt) {
     }
     if (Math.random() < 0.5) showMsg('🍞 «БУ!» (это было бодание)');
   }
+}
+
+// ============================================================
+//  💀 АБСОЛЮТНЫЙ КЛАВИАТУРНЫЙ АПОКАЛИПСИС (v1.8.0)
+// ============================================================
+const kbRain = [];
+const KB_LETTERS = 'ЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮQWERTYUIOPASDFGHJKLZXCVBNM';
+
+function clearKbRain() {
+  for (const k of kbRain) {
+    scene.remove(k.mesh);
+    k.mesh.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { if (mt.map) mt.map.dispose(); mt.dispose(); });
+    });
+  }
+  kbRain.length = 0;
+}
+
+function kbTexture(ch) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1c1c22';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.strokeStyle = '#3a3a44';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 56, 56);
+  ctx.fillStyle = '#e8e8f0';
+  ctx.font = '900 38px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ch, 32, 36);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function buildKeycap(ch) {
+  const tex = kbTexture(ch);
+  const sideM = new THREE.MeshStandardMaterial({ color: 0x2a2a32, roughness: 0.6 });
+  const topM = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 });
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.24, 0.55), [sideM, sideM, topM, sideM, sideM, sideM]);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.18, 6), sideM);
+  stem.position.y = -0.2;
+  const g = new THREE.Group();
+  g.add(cap, stem);
+  return g;
+}
+
+function playClack() {
+  if (!AC) return;
+  const t = AC.currentTime;
+  const o = AC.createOscillator();
+  o.type = 'square';
+  o.frequency.setValueAtTime(rand(700, 1400), t);
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.12, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + 0.06);
+}
+
+function playApocalypseClacks() {
+  if (!AC) return;
+  const t0 = AC.currentTime;
+  for (let k = 0; k < 24; k++) {
+    const t = t0 + rand(0, 2.2);
+    const o = AC.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(rand(600, 1600), t);
+    const g = AC.createGain();
+    g.gain.setValueAtTime(0.1, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + 0.06);
+  }
+}
+
+function keyboardApocalypse() {
+  if (!scene) return;
+  playThunder();
+  playApocalypseClacks();
+  S.shakeT = Math.max(S.shakeT || 0, 0.6);
+  flashScreen();
+  showMsg('💀💀💀 ПРИВЕТ В АБСОЛЮТНЫЙ КЛАВИАТУРНЫЙ АПОКАЛИПСИС 💀💀💀');
+  tsmAlert('crit', 'КЛАВИАТУРА 120-ГЕНЕРАТОРА', '💀 АПОКАЛИПСИС', 'ПРИВЕТ В АБСОЛЮТНЫЙ КЛАВИАТУРНЫЙ АПОКАЛИПСИС 💀💀💀. Клавиатура вышла из-под контроля. Над регионом дождь из клавиш.', true);
+  panicPos.copy(player.pos);
+  panicT = 6;
+  for (let k = 0; k < 56; k++) {
+    const ch = KB_LETTERS[randInt(KB_LETTERS.length)];
+    const m = buildKeycap(ch);
+    const ang = rand(0, Math.PI * 2), r = rand(0, 11);
+    m.position.set(player.pos.x + Math.cos(ang) * r, rand(9, 22), player.pos.z + Math.sin(ang) * r);
+    m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
+    scene.add(m);
+    kbRain.push({ mesh: m, vel: new THREE.Vector3(rand(-1.5, 1.5), rand(-2, 0), rand(-1.5, 1.5)), spin: rand(1, 5), life: rand(14, 22) });
+  }
+}
+
+function updateKbRain(dt) {
+  for (const k of [...kbRain]) {
+    k.life -= dt;
+    k.vel.y -= 9 * dt;
+    k.mesh.position.addScaledVector(k.vel, dt);
+    k.mesh.rotation.x += k.spin * dt;
+    k.mesh.rotation.z += k.spin * 0.7 * dt;
+    if (k.mesh.position.y < 0.14) {
+      k.mesh.position.y = 0.14;
+      if (Math.abs(k.vel.y) > 1.2 && Math.random() < 0.5) playClack();
+      k.vel.y *= -0.3;
+      k.vel.x *= 0.7;
+      k.vel.z *= 0.7;
+      k.spin *= 0.6;
+    }
+    if (k.life <= 0) {
+      scene.remove(k.mesh);
+      k.mesh.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { if (mt.map) mt.map.dispose(); mt.dispose(); });
+      });
+      kbRain.splice(kbRain.indexOf(k), 1);
+    }
+  }
+}
+
+function isKeyboardGibberish(s) {
+  const w = s.trim();
+  if (w.length < 9 || /\s/.test(w)) return false;
+  if (/[0-9_<>./-]/.test(w)) return false;
+  const vowels = (w.match(/[аеёиоуыэюяaeiouy]/gi) || []).length;
+  const ratio = vowels / w.length;
+  if (ratio < 0.15) return true;
+  if (/(.)\1{2,}/.test(w)) return true;
+  if (ratio < 0.5 && /[бвгджзклмнпрстфхцчшщbcdfghjklmnpqrstvwxz]{3,}/i.test(w)) return true;
+  return false;
 }
 
 // ---------- Снег в Стеклянном ----------
@@ -3317,6 +3454,7 @@ function runCommand(raw) {
     tlog('  hack — взломать TSGES (14 декабря)');
     tlog('  kill — погибнуть');
     tlog('  bread — 🍞 призвать Хлебного Монстра');
+    tlog('  apocalypse — 💀 абсолютный клавиатурный апокалипсис');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
     closeTerminal();
@@ -3372,6 +3510,9 @@ function runCommand(raw) {
   } else if (c === 'hack' || c === 'tsghack') {
     closeTerminal();
     hackTSGES();
+  } else if (c === 'apocalypse' || c === 'клавиатурный_апокалипсис') {
+    closeTerminal();
+    keyboardApocalypse();
   } else if (c === 'bread') {
     closeTerminal();
     spawnBreadMonster();
@@ -3388,6 +3529,11 @@ function runCommand(raw) {
   } else if (c === 'close' || c === 'exit') {
     closeTerminal();
   } else {
+    if (isKeyboardGibberish(cmd)) {
+      closeTerminal();
+      keyboardApocalypse();
+      return;
+    }
     tlog('неизвестная команда: ' + c + ' (смотри help)', 'terr');
   }
 }
@@ -7435,6 +7581,7 @@ function loop(now) {
       updateNPCs(dt);
       updateChickens(dt);
       updateProjectiles(dt);
+      updateKbRain(dt);
       updateFX(dt);
       ozCd = Math.max(0, ozCd - dt);
       if (S.gameOn && S.tvObj) updateTvGame(dt);
