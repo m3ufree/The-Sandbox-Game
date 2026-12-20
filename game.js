@@ -499,6 +499,18 @@ function generateGrid(map) {
       const edge = i === 40 || i === 47 || j === 50 || j === 56;
       if (edge && grid[idx(i, j)] === 0) grid[idx(i, j)] = 3;
     }
+    // АЭРОПОРТ TSGA (восток Купино): открытая зона, ВПП, терминал, вышка
+    for (let j = 22; j <= 38; j++) for (let i = 50; i <= 58; i++) grid[idx(i, j)] = 0;
+    for (let j = 22; j <= 24; j++) for (let i = 51; i <= 54; i++) grid[idx(i, j)] = 2; // терминал (стены)
+    grid[idx(57, 23)] = 2; // диспетчерская вышка
+    // ПРИПОЛЬША (юго-восток, отдельная страна): чистое поле
+    for (let j = 42; j <= 59; j++) for (let i = 49; i <= 59; i++) grid[idx(i, j)] = 0;
+    placeHouse(51, 46, 4, 4);
+    placeHouse(55, 54, 4, 4);
+    placeHouse(50, 55, 3, 3);
+    // ГРАНИЦА ЗАКРЫТА — двойной сплошной забор вокруг Припольши (вход только самолётом TSGA)
+    for (let j = 42; j <= 59; j++) { grid[idx(47, j)] = 3; grid[idx(48, j)] = 3; }
+    for (let i = 48; i <= 59; i++) { grid[idx(i, 42)] = 3; grid[idx(i, 43)] = 3; }
     // Дом Разработчика (Стеклянное) + деревенские дома
     for (let j = 5; j <= 15; j++) for (let i = 5; i <= 17; i++) grid[idx(i, j)] = 0;
     placeHouse(7, 7, 7, 6);
@@ -1115,6 +1127,7 @@ function buildWorld(map) {
     buildFilekarl();
     buildGirovsk();
     buildHighwayProps();
+    buildTSGA();
     armGeneratorEvent();
     spawnChickens();
     initSnow();
@@ -1878,6 +1891,264 @@ function isKeyboardGibberish(s) {
   if (/(.)\1{2,}/.test(w)) return true;
   if (ratio < 0.5 && /[бвгджзклмнпрстфхцчшщbcdfghjklmnpqrstvwxz]{3,}/i.test(w)) return true;
   return false;
+}
+
+// ---------- TSGA: авиация и страна Припольша ----------
+const TSGA_SPOTS = {
+  kupino:    { x: 55 * TILE,    z: 33 * TILE, rotY: Math.PI, name: 'КУПИНО' },
+  pripolsha: { x: 54.5 * TILE,  z: 51 * TILE, rotY: 0,       name: 'ПРИПОЛЬША' },
+};
+let tsgaPlanes = [];
+let flightEngine = null;
+
+function buildTSGAPlane() {
+  const g = new THREE.Group();
+  const whiteM = new THREE.MeshStandardMaterial({ color: 0xf2f4f8, roughness: 0.35, metalness: 0.25 });
+  const blueM = new THREE.MeshStandardMaterial({ color: 0x1a3a8a, roughness: 0.4, metalness: 0.3 });
+  const darkM = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.8 });
+  // фюзеляж: нос смотрит в -Z
+  const fus = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 11, 12), whiteM);
+  fus.rotation.x = Math.PI / 2;
+  g.add(fus);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(1.05, 12, 10), whiteM);
+  nose.position.z = -5.5; nose.scale.set(1, 1, 1.6);
+  g.add(nose);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.7, 2.2), darkM);
+  cab.position.set(0, 0.85, -4.2);
+  g.add(cab);
+  for (const s of [-1, 1]) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 8), darkM);
+    win.position.set(s * 1.02, 0.35, 0.4);
+    g.add(win);
+  }
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(15, 0.22, 2.6), whiteM);
+  wing.position.set(0, -0.25, 0.6);
+  g.add(wing);
+  const tailW = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.18, 1.6), whiteM);
+  tailW.position.set(0, 0.4, 5.2);
+  g.add(tailW);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.8, 2.0), blueM);
+  fin.position.set(0, 1.7, 5.3);
+  g.add(fin);
+  for (const s of [-1, 1]) {
+    const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, 2.0, 10), darkM);
+    eng.rotation.x = Math.PI / 2;
+    eng.position.set(s * 4.4, -0.65, -0.4);
+    g.add(eng);
+  }
+  for (const s of [-1, 1]) {
+    const lv = makeSign('TSGA', 0x1a3a8a, 0xffffff);
+    lv.scale.set(0.28, 0.28, 1);
+    lv.position.set(s * 1.06, 0.05, 0.4);
+    lv.rotation.y = s === 1 ? Math.PI / 2 : -Math.PI / 2;
+    g.add(lv);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+function spawnTSGAPlane(spotKey) {
+  const spot = TSGA_SPOTS[spotKey];
+  const mesh = buildTSGAPlane();
+  mesh.position.set(spot.x, 1.25, spot.z);
+  mesh.rotation.y = spot.rotY;
+  worldGroup.add(mesh);
+  tsgaPlanes.push({ mesh, spot: spotKey });
+}
+
+function mountSign(text, bg, fg, x, z, rotY, h) {
+  const g = new THREE.Group();
+  const postM = new THREE.MeshStandardMaterial({ color: 0x4a4a50, roughness: 0.9 });
+  for (const s of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, h, 6), postM);
+    post.position.set(s * 2.4, h / 2, 0);
+    g.add(post);
+  }
+  const sg = makeSign(text, bg, fg);
+  sg.position.set(0, h - 0.2, 0);
+  g.add(sg);
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  worldGroup.add(g);
+}
+
+function buildTSGA() {
+  tsgaPlanes = [];
+  stopFlightEngine(flightEngine);
+  flightEngine = null;
+  S.flying = null;
+  // ===== АЭРОПОРТ TSGA · КУПИНО =====
+  const rw1 = new THREE.Mesh(new THREE.PlaneGeometry(3 * TILE, 14 * TILE), new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: 1 }));
+  rw1.rotation.x = -Math.PI / 2;
+  rw1.position.set(55 * TILE, 0.03, 31.5 * TILE);
+  worldGroup.add(rw1);
+  const dashM = new THREE.MeshStandardMaterial({ color: 0xd8d8c8, roughness: 0.9 });
+  for (let k = 0; k < 10; k++) {
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 2.2), dashM);
+    dash.rotation.x = -Math.PI / 2;
+    dash.position.set(55 * TILE, 0.04, (25.5 + k * 1.3) * TILE);
+    worldGroup.add(dash);
+  }
+  // терминал (стены уже в гриде: i 51..54, j 22..24)
+  const term = new THREE.Group();
+  const bM = new THREE.MeshStandardMaterial({ color: 0xd8dce4, roughness: 0.8 });
+  const tbody = new THREE.Mesh(new THREE.BoxGeometry(4 * TILE, 5, 3 * TILE), bM);
+  tbody.position.y = 2.5;
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x8ac4e8, emissive: 0x3a6a8a, emissiveIntensity: 0.3, roughness: 0.2, metalness: 0.6 });
+  const tglass = new THREE.Mesh(new THREE.BoxGeometry(4 * TILE + 0.1, 1.9, 3 * TILE - 1.6), glassM);
+  tglass.position.y = 2.2;
+  const troof = new THREE.Mesh(new THREE.BoxGeometry(4 * TILE + 0.6, 0.4, 3 * TILE + 0.6), new THREE.MeshStandardMaterial({ color: 0x2a2e38, roughness: 1 }));
+  troof.position.y = 5.2;
+  const tsign = makeSign('АЭРОПОРТ TSGA', 0x1a3a8a, 0xffffff);
+  tsign.position.set(0, 6.2, 0);
+  term.add(tbody, tglass, troof, tsign);
+  term.position.set(53 * TILE, 0, 23.5 * TILE);
+  worldGroup.add(term);
+  // диспетчерская вышка (грид: 57,23)
+  const twr = new THREE.Group();
+  const tbase = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 9, 10), bM);
+  tbase.position.y = 4.5;
+  const ttop = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.2, 1.6, 10), glassM);
+  ttop.position.y = 9.8;
+  const tcap = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.3, 10), new THREE.MeshStandardMaterial({ color: 0x2a2e38, roughness: 1 }));
+  tcap.position.y = 10.7;
+  twr.add(tbase, ttop, tcap);
+  twr.position.set(57.5 * TILE, 0, 23.5 * TILE);
+  worldGroup.add(twr);
+  spawnTSGAPlane('kupino');
+  // ===== ПРИПОЛЬША =====
+  const meadow = new THREE.Mesh(new THREE.CircleGeometry(27, 24), new THREE.MeshStandardMaterial({ color: 0x4a7a3a, roughness: 1 }));
+  meadow.rotation.x = -Math.PI / 2;
+  meadow.position.set(54.5 * TILE, 0.02, 51 * TILE);
+  worldGroup.add(meadow);
+  const rw2 = new THREE.Mesh(new THREE.PlaneGeometry(3 * TILE, 12 * TILE), new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: 1 }));
+  rw2.rotation.x = -Math.PI / 2;
+  rw2.position.set(54.5 * TILE, 0.03, 53.5 * TILE);
+  worldGroup.add(rw2);
+  // флагшток с флагом Припольши
+  const fp = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 12, 6), new THREE.MeshStandardMaterial({ color: 0xc8c8cc, roughness: 0.6, metalness: 0.5 }));
+  fp.position.set(50.5 * TILE, 6, 50 * TILE);
+  worldGroup.add(fp);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.1), new THREE.MeshStandardMaterial({ color: 0xb02030, emissive: 0x5a1018, emissiveIntensity: 0.25, side: THREE.DoubleSide, roughness: 0.8 }));
+  flag.position.set(50.5 * TILE + 1.8, 10.8, 50 * TILE);
+  worldGroup.add(flag);
+  mountSign('ДОБРО ПОЖАЛОВАТЬ В ПРИПОЛЬША', 0x1a5a2a, 0xffee88, 56.5 * TILE, 47.5 * TILE, Math.PI, 3.4);
+  // таблички на границе (лицом наружу)
+  mountSign('ГРАНИЦА ЗАКРЫТА', 0x7a1a1a, 0xffffff, 48 * TILE, 49 * TILE, -Math.PI / 2, 3.2);
+  mountSign('ГРАНИЦА ЗАКРЫТА', 0x7a1a1a, 0xffffff, 52 * TILE, 42 * TILE + 1.5, Math.PI, 3.2);
+  spawnTSGAPlane('pripolsha');
+}
+
+function nearestPlane() {
+  if (S.flying) return null;
+  let best = null, bestD = 5;
+  for (const p of tsgaPlanes) {
+    const d = Math.hypot(p.mesh.position.x - player.pos.x, p.mesh.position.z - player.pos.z);
+    if (d < bestD) { bestD = d; best = p; }
+  }
+  return best;
+}
+
+function startFlightEngine() {
+  if (!AC) return null;
+  const o1 = AC.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 52;
+  const o2 = AC.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 79;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
+  const g = AC.createGain(); g.gain.value = 0;
+  o1.connect(f); o2.connect(f); f.connect(g); g.connect(master || AC.destination);
+  o1.start(); o2.start();
+  g.gain.setTargetAtTime(0.12, AC.currentTime, 0.6);
+  return { o1, o2, g };
+}
+
+function stopFlightEngine(e) {
+  if (!e || !AC) return;
+  e.g.gain.setTargetAtTime(0, AC.currentTime, 0.35);
+  setTimeout(() => { try { e.o1.stop(); e.o2.stop(); } catch (_) {} }, 1500);
+}
+
+function enterPlane(p) {
+  if (S.flying || S.driving) return;
+  const from = TSGA_SPOTS[p.spot];
+  const toKey = p.spot === 'kupino' ? 'pripolsha' : 'kupino';
+  const to = TSGA_SPOTS[toKey];
+  S.flying = { plane: p, t: 0, from, to, toKey, dir: null };
+  flightEngine = startFlightEngine();
+  playClick();
+  showMsg('✈️ TSGA ' + from.name + ' → ' + to.name + ': взлёт через 3… 2… 1…');
+}
+
+const _fsm = (t) => t * t * (3 - 2 * t);
+
+function updateFlight(dt) {
+  const F = S.flying;
+  if (!F) return;
+  F.t += dt;
+  const t = F.t;
+  const dx = F.to.x - F.from.x, dz = F.to.z - F.from.z;
+  const len = Math.hypot(dx, dz);
+  const dxn = dx / len, dzn = dz / len;
+  if (!F.dir) {
+    F.dir = { x: dxn, z: dzn };
+    F.yaw = Math.atan2(-dxn, -dzn);
+    F.p0 = { x: F.from.x, z: F.from.z };
+    F.p1 = { x: F.from.x + dxn * 14, z: F.from.z + dzn * 14 };
+    F.p2 = { x: F.to.x - dxn * 14, z: F.to.z - dzn * 14 };
+  }
+  let x, z, y, roll = 0;
+  if (t < 1.6) {              // разбег по ВПП
+    const k = t / 1.6;
+    x = F.p0.x + (F.p1.x - F.p0.x) * k;
+    z = F.p0.z + (F.p1.z - F.p0.z) * k;
+    y = EYE_HEIGHT + 1.25;
+  } else if (t < 3.0) {       // набор высоты
+    const k = (t - 1.6) / 1.4;
+    x = F.p1.x + F.dir.x * (t - 1.6) * 9;
+    z = F.p1.z + F.dir.z * (t - 1.6) * 9;
+    y = EYE_HEIGHT + 1.25 + _fsm(k) * 24;
+  } else if (t < 5.6) {       // крейсер
+    const k = (t - 3.0) / 2.6;
+    const ax = F.p1.x + F.dir.x * 12.6, az = F.p1.z + F.dir.z * 12.6;
+    x = ax + (F.p2.x - ax) * k;
+    z = az + (F.p2.z - az) * k;
+    y = EYE_HEIGHT + 25.25;
+    roll = Math.sin(t * 1.4) * 0.05;
+  } else if (t < 7.2) {       // посадка
+    const k = (t - 5.6) / 1.6;
+    x = F.p2.x + (F.to.x - F.p2.x) * _fsm(k);
+    z = F.p2.z + (F.to.z - F.p2.z) * _fsm(k);
+    y = EYE_HEIGHT + 1.25 + (1 - _fsm(k)) * 24;
+  } else {                    // прибытие
+    const spot = F.to;
+    F.plane.spot = F.toKey;
+    F.plane.mesh.position.set(spot.x, 1.25, spot.z);
+    F.plane.mesh.rotation.y = spot.rotY;
+    player.pos.set(spot.x + 3.4, EYE_HEIGHT, spot.z);
+    player.yaw = F.yaw + Math.PI / 2; // лицом к трапу самолёта
+    player.pitch = 0;
+    player.onGround = true; player.vy = 0;
+    camera.position.set(player.pos.x, player.pos.y, player.pos.z);
+    camera.rotation.set(0, player.yaw, 0);
+    S.flying = null;
+    stopFlightEngine(flightEngine);
+    flightEngine = null;
+    flashScreen();
+    showMsg('🛬 Прибытие: ' + spot.name + '. Спасибо за выбор TSGA!');
+    return;
+  }
+  player.pos.set(x, y, z);
+  player.yaw = F.yaw;
+  player.pitch = t > 3 && t < 5.6 ? -0.14 : -0.05;
+  player.onGround = false; player.vy = 0;
+  F.plane.mesh.position.set(x, y - 1.25, z);
+  F.plane.mesh.rotation.y = F.yaw;
+  if (flightEngine) {
+    const climb = t < 1.6 ? 0 : (t < 3 ? (t - 1.6) / 1.4 : (t < 5.6 ? 1 : Math.max(0, 1 - (t - 5.6) / 1.6)));
+    flightEngine.o1.frequency.value = 52 + climb * 46;
+    flightEngine.o2.frequency.value = 79 + climb * 58;
+  }
+  camera.position.set(x, y, z);
+  camera.rotation.set(player.pitch, player.yaw, roll);
 }
 
 // ---------- Снег в Стеклянном ----------
@@ -2648,6 +2919,7 @@ function netRegion() {
   if (S.map !== 'world') return 'city';
   if (player.pos.z < 22 * TILE) return 'glass';   // Стеклянное
   if (player.pos.z < 42 * TILE) return 'kupino';  // Купино
+  if (player.pos.x > 48 * TILE) return 'pripolsha'; // Припольша (за закрытой границей)
   return 'filekarl';                               // Филекарл
 }
 
@@ -2670,6 +2942,7 @@ function netName() {
   if (!s) return 'НЕТ СЕТИ';
   if (r === 'glass') return 'TSG 4G';
   if (r === 'kupino') return s > 3 ? 'TSG 5G' : 'TSG 4G+5G';
+  if (r === 'pripolsha') return 'PPH ROAMING';
   return 'TSG 5G';
 }
 
@@ -3591,6 +3864,7 @@ function runCommand(raw) {
     tlog('  kill — погибнуть');
     tlog('  bread — 🍞 призвать Хлебного Монстра');
     tlog('  weather — 🌧 сменить погоду (ясно → дождь → гроза)');
+    tlog('  tsga — ✈️ рейсы TSGA в Припольшу (граница закрыта — только самолёт)');
     tlog('  apocalypse — 💀 абсолютный клавиатурный апокалипсис');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
@@ -3650,6 +3924,11 @@ function runCommand(raw) {
   } else if (c === 'apocalypse' || c === 'клавиатурный_апокалипсис') {
     closeTerminal();
     keyboardApocalypse();
+  } else if (c === 'tsga' || c === 'припольша' || c === 'pripolsha') {
+    tlog('✈️ TSGA — национальный перевозчик', 'tinfo');
+    tlog('  АЭРОПОРТ КУПИНО (восток города) ⇄ АЭРОПОРТ ПРИПОЛЬША', 'tinfo');
+    tlog('  ⚠️ Граница закрыта — самолёт единственный путь в Припольшу', 'tinfo');
+    tlog('  Подойди к самолёту TSGA и нажми E (или кнопку машины на телефоне)', 'tinfo');
   } else if (c === 'weather' || c === 'погода') {
     const order = ['clear', 'rain', 'storm'];
     setWeather(order[(order.indexOf(weather) + 1) % 3], true);
@@ -3824,7 +4103,7 @@ btnCar.addEventListener('touchstart', (e) => {
   e.preventDefault();
   if (!S.playing) return;
   if (S.driving) exitCar();
-  else { const c = nearestCar(); if (c) enterCar(c); }
+  else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } }
 }, { passive: false });
 
 // Стрелки вождения (телефон)
@@ -3908,7 +4187,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(); if (c) enterCar(c); } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -3982,6 +4261,7 @@ function updatePlayer(dt) {
       return;
     }
   }
+  if (S.flying) { updateFlight(dt); return; }
   const joyActive = touchInput.moveId !== null;
   const padMove = padState.active && (Math.abs(padState.moveX) > 0.01 || Math.abs(padState.moveZ) > 0.01);
   const fwd = joyActive ? -touchInput.moveZ : (padMove ? -padState.moveZ : ((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0)));
