@@ -1685,17 +1685,24 @@ function playApocalypseClacks() {
   }
 }
 
+let termPoopCount = 0;
+try { termPoopCount = parseInt(localStorage.getItem('tsg-term-pooped')) || 0; } catch (e) {}
+function saveTermPoop() { try { localStorage.setItem('tsg-term-pooped', String(termPoopCount)); } catch (e) {} }
+
 function keyboardApocalypse() {
   if (!scene) return;
+  termPoopCount++;
+  saveTermPoop();
+  const extra = Math.min(144, (termPoopCount - 1) * 14);
   playThunder();
   playApocalypseClacks();
-  S.shakeT = Math.max(S.shakeT || 0, 0.6);
+  S.shakeT = Math.max(S.shakeT || 0, 0.6 + Math.min(0.6, termPoopCount * 0.1));
   flashScreen();
-  showMsg('💀💀💀 ПРИВЕТ В АБСОЛЮТНЫЙ КЛАВИАТУРНЫЙ АПОКАЛИПСИС 💀💀💀');
-  tsmAlert('crit', 'КЛАВИАТУРА 120-ГЕНЕРАТОРА', '💀 АПОКАЛИПСИС', 'ПРИВЕТ В АБСОЛЮТНЫЙ КЛАВИАТУРНЫЙ АПОКАЛИПСИС 💀💀💀. Клавиатура вышла из-под контроля. Над регионом дождь из клавиш.', true);
+  showMsg('💀💀💀 ПРИВЕТ В АБСОЛЮТНЫЙ КЛАВИАТУРНЫЙ АПОКАЛИПСИС 💀💀💀 (насрано в терминал: ' + termPoopCount + ' раз)');
+  tsmAlert('crit', 'КЛАВИАТУРА 120-ГЕНЕРАТОРА', '💀 АПОКАЛИПСИС ×' + termPoopCount, 'ПРИВЕТ В АБСОЛЮТНЫЙ КЛАВИАТУРНЫЙ АПОКАЛИПСИС 💀💀💀. В терминал насрано уже ' + termPoopCount + ' раз. Клавиатура выходит из-под контроля всё сильнее.', true);
   panicPos.copy(player.pos);
   panicT = 6;
-  for (let k = 0; k < 56; k++) {
+  for (let k = 0; k < 56 + extra; k++) {
     const ch = KB_LETTERS[randInt(KB_LETTERS.length)];
     const m = buildKeycap(ch);
     const ang = rand(0, Math.PI * 2), r = rand(0, 11);
