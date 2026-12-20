@@ -553,6 +553,127 @@ function disposeWorld() {
   worldGroup = null;
 }
 
+// ============================================================
+//  ПОГОДА v2.0.0-STORM: ясно / дождь / гроза
+// ============================================================
+let weather = 'clear';
+let weatherT = rand(70, 130);
+let weatherMul = 1, weatherFogMul = 1;
+let sunBase = 1, ambientBase = 1;
+let rainPts = null;
+let lightningT = 5, lightningFlash = 0;
+let rainSrc = null, rainGain = null;
+
+function ensureRain() {
+  if (rainPts) return;
+  const n = 1000;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = rand(-40, 40);
+    pos[i * 3 + 1] = rand(0, 26);
+    pos[i * 3 + 2] = rand(-40, 40);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  rainPts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xa8c0e0, size: 0.13, transparent: true, opacity: 0.65 }));
+  rainPts.frustumCulled = false;
+  rainPts.visible = false;
+  scene.add(rainPts);
+}
+
+function setRainVolume(v) {
+  if (!AC) return;
+  if (v <= 0) {
+    if (rainGain) rainGain.gain.setTargetAtTime(0, AC.currentTime, 0.6);
+    return;
+  }
+  if (!rainSrc) {
+    const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    rainSrc = AC.createBufferSource();
+    rainSrc.buffer = buf;
+    rainSrc.loop = true;
+    const f = AC.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 900;
+    rainGain = AC.createGain();
+    rainGain.gain.value = 0;
+    rainSrc.connect(f); f.connect(rainGain); rainGain.connect(master);
+    rainSrc.start();
+  }
+  rainGain.gain.setTargetAtTime(v, AC.currentTime, 0.8);
+}
+
+function setWeather(w, announce) {
+  weather = w;
+  weatherT = rand(80, 150);
+  if (w === 'clear') {
+    weatherMul = 1; weatherFogMul = 1;
+    if (rainPts) rainPts.visible = false;
+    setRainVolume(0);
+    if (announce) showMsg('☀ Прояснилось');
+  } else if (w === 'rain') {
+    weatherMul = 0.72; weatherFogMul = 1.6;
+    ensureRain();
+    rainPts.visible = true;
+    setRainVolume(0.1);
+    if (announce) showMsg('🌧 Дождь начался...');
+  } else if (w === 'storm') {
+    weatherMul = 0.5; weatherFogMul = 2.1;
+    ensureRain();
+    rainPts.visible = true;
+    lightningT = rand(2, 5);
+    setRainVolume(0.18);
+    if (announce) {
+      showMsg('⛈ ГРОЗА! Не стой под деревьями');
+      tsmAlert('info', 'ПОГОДА КУПИНО', '⛈ ГРОЗА', 'МЧС Купино: над регионом гроза. Молнии бьют без предупреждения. 120-й генератор притягивает разряды.', false);
+    }
+  }
+  applyAtmosphere();
+}
+
+function updateWeather(dt) {
+  if (!scene) return;
+  weatherT -= dt;
+  if (weatherT <= 0) {
+    const roll = Math.random();
+    let next = 'clear';
+    if (weather === 'clear') next = roll < 0.55 ? 'rain' : roll < 0.8 ? 'storm' : 'clear';
+    else if (weather === 'rain') next = roll < 0.4 ? 'storm' : roll < 0.75 ? 'clear' : 'rain';
+    else next = roll < 0.55 ? 'rain' : 'clear';
+    setWeather(next, true);
+  }
+  if (rainPts && rainPts.visible) {
+    rainPts.position.set(camera.position.x, 0, camera.position.z);
+    const arr = rainPts.geometry.attributes.position.array;
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i + 1] -= dt * 26;
+      arr[i] -= dt * 5;
+      if (arr[i + 1] < 0) {
+        arr[i + 1] = rand(18, 26);
+        arr[i] = rand(-40, 40);
+        arr[i + 2] = rand(-40, 40);
+      }
+    }
+    rainPts.geometry.attributes.position.needsUpdate = true;
+  }
+  if (weather === 'storm') {
+    lightningT -= dt;
+    if (lightningT <= 0) {
+      lightningT = rand(4, 11);
+      lightningFlash = 0.16;
+      flashScreen();
+      if (AC) setTimeout(() => playBoom(), rand(250, 1100));
+    }
+  }
+  if (lightningFlash > 0) {
+    lightningFlash -= dt;
+    sun.intensity = 5;
+    if (lightningFlash <= 0) sun.intensity = sunBase * weatherMul;
+  }
+}
+
 function applyAtmosphere() {
   const cfg = MAPS[S.map];
   if (S.night) {
@@ -570,6 +691,9 @@ function applyAtmosphere() {
   }
   sun.color.setHex(S.night ? 0x9db4dd : 0xfff2dc);
   sun.intensity = S.night ? 0.22 : 1.35;
+  // v2.0.0-STORM: погода накладывается поверх базовой атмосферы
+  sunBase = sun.intensity;
+  ambientBase = ambient.intensity;
   skyDome.material.uniforms.night.value = S.night ? 1 : 0;
   skyDome.material.uniforms.sunDir.value.copy(sun.position).normalize();
   if (S.night) {
@@ -587,6 +711,11 @@ function applyAtmosphere() {
   }
   const glow = S.night ? 1.0 : 0.12;
   for (const m of windowMats) m.emissiveIntensity = glow;
+  // v2.0.0-STORM: применяем погодную модуляцию
+  sun.intensity *= weatherMul;
+  ambient.intensity *= weatherMul;
+  hemi.intensity *= weatherMul;
+  scene.fog.density *= weatherFogMul;
 }
 
 function buildWalls(cfg, map) {
@@ -3461,6 +3590,7 @@ function runCommand(raw) {
     tlog('  hack — взломать TSGES (14 декабря)');
     tlog('  kill — погибнуть');
     tlog('  bread — 🍞 призвать Хлебного Монстра');
+    tlog('  weather — 🌧 сменить погоду (ясно → дождь → гроза)');
     tlog('  apocalypse — 💀 абсолютный клавиатурный апокалипсис');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
@@ -3520,6 +3650,10 @@ function runCommand(raw) {
   } else if (c === 'apocalypse' || c === 'клавиатурный_апокалипсис') {
     closeTerminal();
     keyboardApocalypse();
+  } else if (c === 'weather' || c === 'погода') {
+    const order = ['clear', 'rain', 'storm'];
+    setWeather(order[(order.indexOf(weather) + 1) % 3], true);
+    tlog('🌤 погода: ' + weather, 'tinfo');
   } else if (c === 'bread') {
     closeTerminal();
     spawnBreadMonster();
@@ -7611,6 +7745,7 @@ function loop(now) {
   }
 
   updateSnow(dt);
+  updateWeather(dt);
   skyDome.position.copy(camera.position);
   if (skyDome.material.uniforms) skyDome.material.uniforms.sunDir.value.copy(sun.position).normalize();
   if (padState.active && S.started && S.playing && !S.bagOpen) {
