@@ -4837,6 +4837,7 @@ function runCommand(raw) {
     tlog('  god — вызвать божью кару');
     tlog('  cop — вызвать полицию');
     tlog('  dolphin-reset — восстановить сервера Dolphin (сброс миссии)');
+    tlog('  dolphin_is_dead — запустить ракету по серверам Dolphin (из любого места)');
     tlog('  tsges — вызвать службы TSGES (скорая + пожарные)');
     tlog('  fire — пожар в Купино (120-й генератор снесён)');
     tlog('  hack — взломать TSGES (14 декабря)');
@@ -4908,6 +4909,16 @@ function runCommand(raw) {
     tlog('  АЭРОПОРТ КУПИНО (восток города) ⇄ АЭРОПОРТ ПРИПОЛЬША', 'tinfo');
     tlog('  ⚠️ Граница закрыта — самолёт единственный путь в Припольшу', 'tinfo');
     tlog('  Подойди к самолёту TSGA и нажми E (или кнопку машины на телефоне)', 'tinfo');
+  } else if (c === 'dolphin_is_dead' || c === 'dolphin is dead') {
+    if (dolphinDead()) {
+      tlog('🐬 Dolphin уже мёртв. Введи dolphin-reset, чтобы воскресить сервера.', 'terr');
+    } else if (dolMissile) {
+      tlog('🚀 Ракета уже в воздухе. Жди…', 'tinfo');
+    } else {
+      tlog('🚀 ЗАПУСК РАКЕТЫ ПО СЕРВЕРАМ DOLPHIN (Стеклянное)…', 'terr');
+      tlog('  цель: dol-fg-1337 · подлёт 2.4 с', 'tinfo');
+      launchDolphinRocket();
+    }
   } else if (c === 'dolphin-reset' || c === 'воскресить dolphin') {
     tlog('🐬 Восстановление серверов Dolphin… (сброс миссии)', 'tinfo');
     tlog('  мир будет перезагружен через секунду', 'tinfo');
