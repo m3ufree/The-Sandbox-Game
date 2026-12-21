@@ -1477,8 +1477,8 @@ function buildBoss3Floor() {
 }
 function nearLiftPad() {
   if (!S.started || S.map !== 'world' || S.flying || S.driving || S.dead) return false;
-  return Math.hypot(player.pos.x - LIFT_LOBBY.x, player.pos.z - LIFT_LOBBY.z) < 2.6
-    || Math.hypot(player.pos.x - LIFT_FLOOR4.x, player.pos.z - LIFT_FLOOR4.z) < 2.6;
+  return Math.hypot(player.pos.x - LIFT_LOBBY.x, player.pos.z - LIFT_LOBBY.z) < 3.5
+    || Math.hypot(player.pos.x - LIFT_FLOOR4.x, player.pos.z - LIFT_FLOOR4.z) < 3.5;
 }
 function useLift() {
   const inLobby = Math.hypot(player.pos.x - LIFT_LOBBY.x, player.pos.z - LIFT_LOBBY.z) < 2.6;
@@ -4061,6 +4061,17 @@ function updatePortalPickup(dt) {
       showMsg('🏗 Отель стал на 12 этажей выше! Лифт в холле — [E] рядом с ним. Третий босс на 4 этаже.');
     }
   }
+  // ---- подсказка у лифта (работает всегда) ----
+  bossHintT += 1;
+  const dLift1 = Math.hypot(player.pos.x - LIFT_LOBBY.x, player.pos.z - LIFT_LOBBY.z);
+  const dLift4 = Math.hypot(player.pos.x - LIFT_FLOOR4.x, player.pos.z - LIFT_FLOOR4.z);
+  if (dLift1 < 5 && bossHintT > 5) {
+    bossHintT = 0;
+    showMsg('🛗 ЛИФТ рядом — жми [E], чтобы подняться на 4 этаж');
+  } else if (dLift4 < 5 && bossHintT > 5) {
+    bossHintT = 0;
+    showMsg('🛗 ЛИФТ рядом — жми [E], чтобы спуститься на 1 этаж');
+  }
   if (p.passport !== 'ready' || p.passportTaken) return;
   const d = Math.hypot(player.pos.x - PRES_POS.x, player.pos.z - PRES_POS.z);
   // подсказка у кнопки ракеты
@@ -4396,21 +4407,21 @@ function renderPortal() {
     html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: НАПАДИ НА БОССА</b><br>';
     if (p.bossDone) html += '<span class="pt-ok">Выполнено ✅</span> Босс ликвидирован в отеле «Третьякова». Государство довольно.';
     else if (p.bossMission) html += 'Статус: в работе ⏳<br>Босс в отпуске 🍹 — отель на ул. Третьякова (север Купино), номер 1. КПП пропустит: ты работаешь с государством. Дробовик и нож — в рюкзаке [B].';
-    else if (dolphinDead()) html += 'Новый заказ! Босс серверов ушёл в отпуск 🍹<button class="pt-btn" id="pt-boss-btn">Принять миссию</button>';
+    else if (dolphinDead()) html += 'Новый заказ! Босс серверов ушёл в отпуск 🍹 <b>Гос. сбор: 1 трлн</b><button class="pt-btn" id="pt-boss-btn">Принять миссию</button>';
     else html += 'Статус: закрыт (сначала — захват серверов Dolphin)';
     html += '</div>';
     // ГОСЗАКАЗ: Второй Босс
     html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: ВТОРОЙ БОСС</b><br>';
     if (p.boss2Done) html += '<span class="pt-ok">Выполнено ✅</span> Второй босс ликвидирован в Припольше. Наследство: 1 трлн монет.';
     else if (p.boss2Mission) html += 'Статус: в работе ⏳<br>Второй босс отдыхает в Припольше (юго-восток, только самолётом TSGA), дом №4. Лежит на кровати. Охрана уже боится тебя — можно стрелять и в неё, государство не против. Жена и сын не в счёт.';
-    else if (p.bossDone) html += 'Второй босс в Припольше, дом №4 🏖 У него жена, триллион монет и сын, который свалил в Стеклянное. Охрана уже боится тебя.<button class="pt-btn" id="pt-boss2-btn">Принять миссию</button>';
+    else if (p.bossDone) html += 'Второй босс в Припольше, дом №4 🏖 У него жена, триллион монет и сын, который свалил в Стеклянное. Охрана уже боится тебя. <b>Гос. сбор: 1 трлн</b><button class="pt-btn" id="pt-boss2-btn">Принять миссию</button>';
     else html += 'Статус: закрыт (сначала — первый босс в отеле)';
     html += '</div>';
     // ГОСЗАКАЗ: Резня на 3 босса
     html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА</b><br>';
     if (p.boss3Done) html += '<span class="pt-ok">Выполнено ✅</span> Резня на 3 босса завершена. Наследство: 3 трлн монет.';
     else if (p.boss3Mission) html += 'Статус: в работе ⏳<br>Отель «Третьякова» надстроили на 12 этажей! Лифт в холле → жми [E] → 4 этаж. Там третий босс спит, охрана с оружием (стреляет, но не туда) и жена.';
-    else if (p.boss2Done) html += 'Отель «Третьякова» надстроили на 12 этажей 🏗 Третий босс на 4 этаже с охраной. Лифт в холле.<button class="pt-btn" id="pt-boss3-btn">Принять миссию</button>';
+    else if (p.boss2Done) html += 'Отель «Третьякова» надстроили на 12 этажей 🏗 Третий босс на 4 этаже с охраной. Лифт в холле. <b>Гос. сбор: 1 трлн</b><button class="pt-btn" id="pt-boss3-btn">Принять миссию</button>';
     else html += 'Статус: закрыт (сначала — второй босс в Припольше)';
     html += '</div>';
     // Справка о прогулах
@@ -4446,6 +4457,8 @@ function renderPortal() {
   const bb = document.getElementById('pt-boss-btn');
   if (bb) bb.addEventListener('click', () => {
     const pp = portalLoad(); pp.bossMission = true; portalSave(pp);
+    addCoins(-1e12);
+    showMsg('🏛 Гос. сбор за принятие миссии: −1 000 000 000 000 монет');
     giveItem('gun-shotgun');
     giveItem('machete');
     playPop();
@@ -4455,6 +4468,8 @@ function renderPortal() {
   const b2 = document.getElementById('pt-boss2-btn');
   if (b2) b2.addEventListener('click', () => {
     const pp = portalLoad(); pp.boss2Mission = true; portalSave(pp);
+    addCoins(-1e12);
+    showMsg('🏛 Гос. сбор за принятие миссии: −1 000 000 000 000 монет');
     giveItem('gun-rifle');
     playPop();
     tsmAlert('crit', 'ПРЕЗИДЕНТ TSG', '🎯 ГОСЗАКАЗ: ВТОРОЙ БОСС', 'Второй босс отдыхает в Припольше (юго-восток, граница закрыта — только самолётом TSGA с аэропорта). Дом №4: он лежит на кровати, рядом жена и триллион монет. Его сын свалил в Стеклянное в 19 лет — папа был злой каждый день. Охрана уже боится тебя: стреляй в охрану и в босса, государство одобряет ✅. Автомат в рюкзаке [B].', true);
@@ -4463,6 +4478,8 @@ function renderPortal() {
   const b3 = document.getElementById('pt-boss3-btn');
   if (b3) b3.addEventListener('click', () => {
     const pp = portalLoad(); pp.boss3Mission = true; portalSave(pp);
+    addCoins(-1e12);
+    showMsg('🏛 Гос. сбор за принятие миссии: −1 000 000 000 000 монет');
     playPop();
     tsmAlert('crit', 'ПРЕЗИДЕНТ TSG', '🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА', 'Отель «Третьякова» надстроили на 12 этажей — там прячется третий босс, 4 этаж. В холле отеля теперь ЛИФТ: подойди и жми [E]. Охрана с оружием (стреляет, но не туда), жена может не понять. Государство одобряет всё ✅.', true);
     renderPortal();
