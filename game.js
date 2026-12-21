@@ -3323,6 +3323,7 @@ const DIK_VIDEOS = [
   { id: 'dk6', author: '@pripolsha_life', cap: 'Вайб Припольши, граница закрыта 🚧 #припольша', dance: '🚧😎', grad: 'linear-gradient(160deg,#3a1a6a,#d83ab0)', song: 'Dik Dat · «PPH ROAMING beat»', likes: 58300 },
 ];
 let dikIdx = 0;
+const DIK_VID_VER = 2; // для кэша видео
 function dikData() { try { return JSON.parse(localStorage.getItem('tsg-dikdat') || '{}'); } catch (e) { return {}; } }
 function dikSave(d) { try { localStorage.setItem('tsg-dikdat', JSON.stringify(d)); } catch (e) {} }
 function fmtViews(n) { return n >= 1000 ? (Math.round(n / 100) / 10) + 'K' : '' + n; }
@@ -3335,10 +3336,9 @@ function renderDikDat() {
   const likes = v.likes + (liked ? 1 : 0);
   feed.innerHTML =
     '<div class="dik-video" style="background:' + v.grad + '">' +
+      '<video class="dik-video-el" src="videos/' + v.id + '.mp4?v=' + DIK_VID_VER + '" autoplay muted loop playsinline></video>' +
       '<div class="dik-views">👀 ' + fmtViews(v.likes * 37) + ' · ' + ((dikIdx % DIK_VIDEOS.length) + 1) + '/' + DIK_VIDEOS.length + '</div>' +
       '<div class="dik-eq"><i></i><i></i><i></i><i></i><i></i></div>' +
-      '<div class="dik-dance">' + v.dance + '</div>' +
-      '<div class="dik-author">' + v.author + '</div>' +
       '<div class="dik-cap">' + v.cap + '</div>' +
       '<div class="dik-song">🎵 ' + v.song + '</div>' +
     '</div>';
