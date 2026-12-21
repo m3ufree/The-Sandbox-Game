@@ -3317,6 +3317,27 @@ function gptSend() {
   }, 600 + Math.random() * 500);
 }
 
+// ----- выдача паспорта у здания Президента -----
+const PRES_POS = { x: 47 * TILE, z: 28.5 * TILE }; // вход со стороны флага
+let presT = 0;
+function updatePortalPickup(dt) {
+  if (!S.started || S.map !== 'world' || S.flying) return;
+  presT = (presT || 0) + dt;
+  if (presT < 1) return;
+  presT = 0;
+  const p = portalLoad();
+  if (p.passport !== 'ready' || p.passportTaken) return;
+  const d = Math.hypot(player.pos.x - PRES_POS.x, player.pos.z - PRES_POS.z);
+  if (d < 14) {
+    p.passportTaken = true;
+    portalSave(p);
+    playPop();
+    flashScreen();
+    showMsg('🪪 ПАСПОРТ ПОЛУЧЕН! Ты теперь официальный гражданин TSG');
+    tsmAlert('ok', 'ГОСПОРТАЛ TSG', '🪪 Паспорт выдан', 'Здание Президента, окно №1. Проверь данные: гражданин ' + (p.name || 'неизвестен') + '. Паспорт настоящей кожи (хлебной).', false);
+  }
+}
+
 // ----- Dik Dat (аналог тиктока) -----
 const DIK_VIDEOS = [
   { id: 'dk1', author: '@kuponich_official', cap: 'Директор ловит за прогулом 😱 #школа #НСО', dance: '🕺🏫', grad: 'linear-gradient(160deg,#1a3a6a,#7a1a3a)', song: 'Dik Dat · «Звонок на урок (remix)»', likes: 15200 },
@@ -3606,8 +3627,9 @@ function renderPortal() {
     html += '</div>';
     // Паспорт
     html += '<div class="pt-card"><b>🪪 ПАСПОРТ ГРАЖДАНИНА TSG</b><br>';
-    if (p.passport === 'ready') html += '<span class="pt-ok">Готов! ✅</span> Забрать в здании Президента (Купино).<br>Серия: ' + (66 + (p.name.length % 3)) + ' №' + (100000 + (p.name.length * 977) % 899999);
-    else if (p.passport && Date.now() > p.passport) { p.passport = 'ready'; portalSave(p); html += '<span class="pt-ok">Готов! ✅</span> Забрать в здании Президента (Купино).'; }
+    if (p.passportTaken) html += '<span class="pt-ok">Получен ✅</span> Ты официальный гражданин TSG!<br>Серия: ' + (66 + (p.name.length % 3)) + ' №' + (100000 + (p.name.length * 977) % 899999);
+    else if (p.passport === 'ready') html += '<span class="pt-ok">Готов! ✅</span> Забери лично в здании Президента (Купино, северо-восток, у флага).<br>Серия: ' + (66 + (p.name.length % 3)) + ' №' + (100000 + (p.name.length * 977) % 899999);
+    else if (p.passport && Date.now() > p.passport) { p.passport = 'ready'; portalSave(p); html += '<span class="pt-ok">Готов! ✅</span> Забери лично в здании Президента (северо-восток Купино).'; }
     else if (p.passport) html += 'Оформляется… ⏳ (обычно 5 секунд, это рекорд региона)';
     else html += 'Статус: не заказан<button class="pt-btn" id="pt-pass-btn">Заказать паспорт</button>';
     html += '</div>';
@@ -8807,6 +8829,7 @@ function loop(now) {
   if (S.started) updateGeneratorEvent(dt);
   if (S.started) updateTSGES(dt);
   if (S.started) updateSchool(dt);
+  if (S.started) updatePortalPickup(dt);
   if (S.started) updateCityFires(dt);
   if (S.started) updateHackUnits(dt);
   if (tsmOpenFlag) {
