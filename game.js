@@ -1124,6 +1124,7 @@ function buildWorld(map) {
     addVillageProps('village');
     buildRoadsAndWinter();
     buildKupinoLandmarks();
+    buildSchool();
     buildFilekarl();
     buildGirovsk();
     buildHighwayProps();
@@ -1214,6 +1215,7 @@ const LANDMARK_RECTS = [
   [33, 24, 39, 29],   // больница
   [22, 24, 26, 27],   // магазин
   [28, 48, 35, 53],   // церковь (Филекарл)
+  [36, 33, 42, 38],   // школа №1 (Купино)
 ];
 
 function makeSign(text, bg, fg) {
@@ -2203,6 +2205,142 @@ function spawnCopAt(x, z) {
   scene.add(shadowify(mesh));
   npcs.push({ mesh, type: 'cop', dir: 0, t: 0, animT: 0, downT: 0, guard: true, homeX: x, homeZ: z });
 }
+// ---------- ШКОЛА №1 (Купино) ----------
+const SCHOOL_RECT = [36, 33, 42, 38]; // тайлы i0,j0,i1,j1 (та же система, что LANDMARK_RECTS)
+const SCHOOL_POS = new THREE.Vector3((39 + 0.5) * TILE, 0, (35.5 + 0.5) * TILE);
+
+function buildSchool() {
+  const g = new THREE.Group();
+  const cx = SCHOOL_POS.x, cz = SCHOOL_POS.z;
+  const wallM = new THREE.MeshStandardMaterial({ color: 0xc9b48a, roughness: 0.7 });
+  const roofM = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.8 });
+  // корпус: 3 этажа, 24 м x 14 м
+  const body = new THREE.Mesh(new THREE.BoxGeometry(24, 11, 14), wallM);
+  body.position.set(cx, 5.5, cz);
+  g.add(body);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(25, 0.6, 15), roofM);
+  roof.position.set(cx, 11.3, cz);
+  g.add(roof);
+  // окна (3 ряда, светятся ночью от applyAtmosphere не зависят — просто тёплый свет)
+  const winM = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x8fc8f0, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.5 });
+  for (let fl = 0; fl < 3; fl++) {
+    for (let wi = 0; wi < 7; wi++) {
+      const wx = cx - 9.6 + wi * 3.2;
+      const w1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.8, 0.2), winM);
+      w1.position.set(wx, 2.4 + fl * 3.3, cz + 7.05);
+      const w2 = w1.clone(); w2.position.z = cz - 7.05;
+      g.add(w1, w2);
+    }
+  }
+  // вход: крыльцо + дверь
+  const porch = new THREE.Mesh(new THREE.BoxGeometry(6, 0.4, 3), new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.6 }));
+  porch.position.set(cx, 0.2, cz + 8.5);
+  const doorM = new THREE.MeshStandardMaterial({ color: 0x27405e, roughness: 0.4, metalness: 0.3 });
+  const door = new THREE.Mesh(new THREE.BoxGeometry(3, 2.6, 0.3), doorM);
+  door.position.set(cx, 1.5, cz + 7.05);
+  g.add(porch, door);
+  // табличка «ШКОЛА №1» на фасаде
+  const sgn = makeSign('ШКОЛА №1', 0x1a3a6a, 0xffe8a0);
+  sgn.scale.set(0.045, 0.045, 1);
+  sgn.position.set(cx, 9.8, cz + 7.25);
+  g.add(sgn);
+  // флагшток во дворе
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 8, 8), new THREE.MeshStandardMaterial({ color: 0xbbbbbb, metalness: 0.7, roughness: 0.3 }));
+  pole.position.set(cx - 14, 4, cz + 10);
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 0.05), new THREE.MeshStandardMaterial({ color: 0xd83a3a, roughness: 0.7 }));
+  flag.position.set(cx - 12.8, 7.2, cz + 10);
+  g.add(pole, flag);
+  // забор школьного двора (вход с юга)
+  const fenceM = new THREE.MeshStandardMaterial({ color: 0x4a5560, roughness: 0.8, metalness: 0.3 });
+  const i0 = SCHOOL_RECT[0] - 1, j0 = SCHOOL_RECT[1] - 1, i1 = SCHOOL_RECT[2] + 1, j1 = SCHOOL_RECT[3] + 1;
+  const seg = (x, z, w, d) => {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(w, 1.4, d), fenceM);
+    f.position.set(x, 0.7, z);
+    g.add(f);
+  };
+  seg(cx - 12, (j0 + 0.5) * TILE, 26, 0.25); // север
+  seg(cx - 12, (j1 + 0.5) * TILE, 26, 0.25); // юг (западнее входа)
+  seg((i0 + 0.5) * TILE, cz, 0.25, 16);      // запад
+  seg((i1 + 0.5) * TILE, cz, 0.25, 16);      // восток
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  worldGroup.add(g);
+}
+
+// ---------- Уроки (реальное время) ----------
+const LESSONS = [
+  { s: 8 * 60 + 30,  e: 9 * 60 + 15,  subj: 'Математика' },
+  { s: 9 * 60 + 25,  e: 10 * 60 + 10, subj: 'Русский язык' },
+  { s: 10 * 60 + 25, e: 11 * 60 + 10, subj: 'Физкультура' },
+  { s: 11 * 60 + 20, e: 12 * 60 + 5,  subj: 'Физика' },
+  { s: 12 * 60 + 35, e: 13 * 60 + 20, subj: 'Информатика' },
+  { s: 13 * 60 + 30, e: 14 * 60 + 15, subj: 'История Припольша' },
+];
+function lessonNowMin() { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+function lessonIndexAt(mins) { for (let i = 0; i < LESSONS.length; i++) if (mins >= LESSONS[i].s && mins < LESSONS[i].e) return i; return -1; }
+function diaryDayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function diaryLoad() {
+  let m = {};
+  try { m = JSON.parse(localStorage.getItem('tsg-diary') || '{}'); } catch (e) {}
+  if (m.day !== diaryDayKey()) m = { day: diaryDayKey(), marks: {}, graded: {} };
+  if (!m.marks) m.marks = {};
+  if (!m.graded) m.graded = {};
+  return m;
+}
+function diarySave(m) { try { localStorage.setItem('tsg-diary', JSON.stringify(m)); } catch (e) {} }
+function playSchoolBell() {
+  if (!AC) return;
+  for (let k = 0; k < 3; k++) {
+    const t = AC.currentTime + k * 0.45;
+    const o = AC.createOscillator();
+    o.type = 'sine'; o.frequency.value = 880;
+    const g = AC.createGain();
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + 0.42);
+  }
+}
+const SCHOOL_MSGS_SKIPOK = [
+  'Директор тебя видел 👀',
+  'Учитель физры уже бежит за тобой 🏃',
+  'Классная ругается в TSM 📱',
+  'За стеной слышно как идёт урок…',
+];
+let schoolBellIdx = -2; // -2 = не звонил ещё
+let schoolT = 0;
+function updateSchool(dt) {
+  if (!S.started || S.map !== 'world' || S.flying) return;
+  schoolT = (schoolT || 0) + dt;
+  if (schoolT < 1) return;
+  schoolT = 0;
+  const mins = lessonNowMin();
+  const li = lessonIndexAt(mins);
+  // звонок на урок
+  if (li !== schoolBellIdx) {
+    schoolBellIdx = li;
+    if (li >= 0) { playSchoolBell(); showMsg('🔔 Звонок! Урок: ' + LESSONS[li].subj + ' (Школа №1, Купино)'); }
+  }
+  if (li < 0) return;
+  const m = diaryLoad();
+  const dist = Math.hypot(player.pos.x - SCHOOL_POS.x, player.pos.z - SCHOOL_POS.z);
+  let mark = m.marks[li];
+  if (dist < 9) mark = 'ok';
+  else if (dist < 40) { if (mark !== 'ok') mark = 'sm'; if (Math.random() < 0.12) showMsg('🏫 ' + SCHOOL_MSGS_SKIPOK[Math.floor(Math.random() * SCHOOL_MSGS_SKIPOK.length)]); }
+  else { if (mark !== 'ok' && mark !== 'sm') mark = 'n'; }
+  if (mark !== m.marks[li]) {
+    if (mark === 'n' && !m.marks[li]) tsmAlert('warn', 'ШКОЛА №1', 'Прогул', 'Урок «' + LESSONS[li].subj + '»: в дневнике «Н». Куда ты смотрел?!', true);
+    if (mark === 'sm' && !m.marks[li]) showMsg('📓 Дневник НСО: пометка «СМ» (смотрено) за «' + LESSONS[li].subj + '»');
+    m.marks[li] = mark;
+    diarySave(m);
+  }
+  // оценка в конце урока, если был
+  if (mins >= LESSONS[li].e - 1 && !m.graded[li] && m.marks[li] === 'ok') {
+    m.graded[li] = 3 + Math.floor(Math.random() * 3); // 3..5
+    diarySave(m);
+    tsmAlert('ok', 'ШКОЛА №1', 'Оценка!', LESSONS[li].subj + ': ' + m.graded[li] + '. Молодец, но домашку всё равно надо 📚', false);
+  }
+}
+
 function buildKupinoLandmarks() {
   // ТЦ "Пётр" — настоящий торговый центр: стены, вход, интерьер с магазинами
   const cx = 10 * TILE, cz = 26.5 * TILE;
@@ -2957,6 +3095,9 @@ function phoneShow(view) {
   if (view === 'net') renderNet();
   if (view === 'browser') renderBrowser();
   if (view === 'bank') renderBank();
+  if (view === 'diary') renderDiary();
+  if (view === 'vpn') renderVpn();
+  if (view === 'gpt') renderGpt();
   if (view === 'cam') startCam(); else stopCam();
 }
 
@@ -2998,6 +3139,176 @@ function renderNet() {
     add('5G — единственная сеть региона');
     add('<b>PING:</b> ' + (s ? (5 + Math.floor(rand(2, 26))) + ' ms' : '—'));
   }
+}
+
+// ----- дневник НСО -----
+const HOMEWORK = [
+  { id: 'hw1', subj: 'Математика', text: 'Задачи 120–125 (про куриц Стеклянного)' },
+  { id: 'hw2', subj: 'История Припольша', text: 'Доклад: почему граница закрыта' },
+  { id: 'hw3', subj: 'Физика', text: 'Рассчитать мощность 120-го генератора' },
+  { id: 'hw4', subj: 'Русский язык', text: 'Сочинение «Мой хлебный монстр»' },
+  { id: 'hw5', subj: 'Информатика', text: 'Написать игру в TSG Code (минимум 1 строчка)' },
+];
+function hwLoad() { try { return JSON.parse(localStorage.getItem('tsg-diary-hw') || '{}'); } catch (e) { return {}; } }
+function gradesLoad() { try { return JSON.parse(localStorage.getItem('tsg-diary-grades') || '{}'); } catch (e) { return {}; } }
+function gradesSave(g) { try { localStorage.setItem('tsg-diary-grades', JSON.stringify(g)); } catch (e) {} }
+function renderDiary() {
+  const b = document.getElementById('diary-body');
+  if (!b) return;
+  const m = diaryLoad();
+  const mins = lessonNowMin();
+  const cur = lessonIndexAt(mins);
+  const grades = gradesLoad();
+  const hw = hwLoad();
+  const markTxt = (v) => v === 'ok' ? '✅' : v === 'sm' ? 'СМ' : v === 'n' ? 'Н' : '—';
+  let html = '<div class="diary-h">📓 ДНЕВНИК НСО · ' + diaryDayKey() + '</div>';
+  html += '<div class="diary-sec">РАСПИСАНИЕ</div>';
+  for (let i = 0; i < LESSONS.length; i++) {
+    const L = LESSONS[i];
+    const cls = i === cur ? ' di-now' : '';
+    const t = (x) => tsmFmtTime(new Date(2000, 0, 1, Math.floor(x / 60), x % 60));
+    html += '<div class="di-row' + cls + '"><span class="di-time">' + t(L.s) + '–' + t(L.e) + '</span><span class="di-subj">' + L.subj + '</span><b class="di-mark">' + markTxt(m.marks[i]) + '</b></div>';
+  }
+  html += '<div class="diary-sec">ОЦЕНКИ</div>';
+  let anyG = false, sum = 0, cnt = 0;
+  for (let i = 0; i < LESSONS.length; i++) {
+    const gr = m.graded[i];
+    if (gr) { anyG = true; sum += gr; cnt++; html += '<div class="di-row"><span class="di-subj">' + LESSONS[i].subj + '</span><b class="di-mark di-gr">' + gr + '</b></div>'; }
+  }
+  html += anyG
+    ? '<div class="di-note">Средний балл: <b>' + (Math.round(sum / cnt * 100) / 100) + '</b></div>'
+    : '<div class="di-note">Оценок пока нет. Приходи на уроки — поставят 3–5 👍</div>';
+  html += '<div class="diary-sec">ДОМАШКА</div>';
+  for (const h of HOMEWORK) {
+    html += '<div class="di-row di-hw"><span>' + (hw[h.id] ? '✔ ' : '☐ ') + h.subj + ': ' + h.text + '</span><button class="di-btn" data-hw="' + h.id + '">' + (hw[h.id] ? 'вернуть' : 'сделано') + '</button></div>';
+  }
+  html += '<div class="di-note">Прогулы: ' + Object.values(m.marks).filter(v => v === 'n').length + ' · СМ: ' + Object.values(m.marks).filter(v => v === 'sm').length + '</div>';
+  html += '<div class="di-note">Школа №1 — Купино, восточнее больницы. Уроки идут по реальным часам!</div>';
+  b.innerHTML = html;
+}
+// клики по домашке (делегирование)
+document.getElementById('phone-app').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-hw]');
+  if (!btn) return;
+  e.stopPropagation();
+  const hw = hwLoad();
+  hw[btn.dataset.hw] = !hw[btn.dataset.hw];
+  try { localStorage.setItem('tsg-diary-hw', JSON.stringify(hw)); } catch (err) {}
+  playClick();
+  renderDiary();
+});
+
+// ----- VPN Fg -----
+function vpnOn() { return localStorage.getItem('tsg-vpnfg') === '1'; }
+function renderVpn() {
+  const b = document.getElementById('vpn-body');
+  if (!b) return;
+  const on = vpnOn();
+  b.innerHTML =
+    '<div class="diary-h">🛡 VPN Fg</div>' +
+    '<div class="vpn-status">СТАТУС: <b>' + (on ? 'ПОДКЛЮЧЕНО 🟢' : 'ОТКЛЮЧЕНО 🔴') + '</b></div>' +
+    '<div class="di-note">Fg-сервер: fg-kupino-1.tsg · Пинг: ' + (on ? '13 ms' : '—') + '</div>' +
+    '<div class="di-note">VPN нужен для доступа к ChatGPT (в регионе его заблокировали вместе с 3G и 4G)</div>' +
+    '<button id="vpn-toggle">' + (on ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬСЯ') + '</button>' +
+    '<div id="vpn-log"></div>';
+  const t = document.getElementById('vpn-toggle');
+  if (t) t.addEventListener('click', toggleVpnFg);
+}
+function toggleVpnFg() {
+  playClick();
+  const log = document.getElementById('vpn-log');
+  if (vpnOn()) {
+    localStorage.removeItem('tsg-vpnfg');
+    tsmAlert('warn', 'VPN Fg', 'VPN отключён', 'ChatGPT снова недоступен в регионе НСО', false);
+    renderVpn();
+    return;
+  }
+  const steps = ['Поиск Fg-сервера…', 'Подключение к fg-kupino-1.tsg…', 'Туннель установлен ✅', 'Обход блокировки ChatGPT… готово!'];
+  let i = 0;
+  const next = () => {
+    if (log && i < steps.length) {
+      const d = document.createElement('div');
+      d.textContent = '› ' + steps[i++];
+      log.appendChild(d);
+      setTimeout(next, 420);
+    } else {
+      localStorage.setItem('tsg-vpnfg', '1');
+      playPop();
+      tsmAlert('ok', 'VPN Fg', 'VPN подключён 🟢', 'ChatGPT теперь доступен в приложениях', false);
+      renderVpn();
+    }
+  };
+  next();
+}
+
+// ----- ChatGPT (работает только с VPN Fg) -----
+const GPT_FALLBACK = [
+  'Я всего лишь GPT из Купино, но звучу увереннее 🤖',
+  'Ошибка 120: генератор знаний не запущен. Спроси иначе.',
+  'Мой обучающий датасет закончился на «если насрать в терминал».',
+  'Думаю… думаю… всё, устал. Спроси что-нибудь попроще.',
+  'Ответ есть, но он в Припольше, а граница закрыта.',
+];
+let gptFallbackIdx = 0;
+function gptReply(q) {
+  const s = q.toLowerCase();
+  if (/привет|здоров|hi|hello|хай/.test(s)) return 'Привет! Я ChatGPT (Купино-регион). Через VPN Fg работаю без лагов 🟢';
+  if (/как дела|как ты/.test(s)) return 'Отлично! Работаю на 5G из Филекарла, пинг 12 ms. А у тебя как?';
+  if (/хлеб|монстр/.test(s)) return 'Хлебный Монстр — легенда Стеклянного. Не приноси хлеб в печку 🔥🍞';
+  if (/припольш/.test(s)) return 'Припольша — страна на юго-востоке. Граница закрыта, но TSGA летает ✈️';
+  if (/школ|урок|дневник/.test(s)) return 'Школа №1 в Купино. Прогуляешь — получишь «Н» в Дневнике НСО. Проверено 📓';
+  if (/погод|дожд|гроз/.test(s)) return 'Прогноз: дождь, гроза, туман. Классика региона. Зонт не выдаю, у меня VPN 🛡';
+  if (/vpn/.test(s)) return 'VPN Fg — лучший VPN региона. Даже без интернета работает (магия Fg).';
+  if (/кто ты|ты кто|chatgpt|гпт/.test(s)) return 'Я ChatGPT, региональная сборка. Обучен на сайтах home.tsg и курицах Стеклянного.';
+  if (/игр|sandbox/.test(s)) return 'The Sandbox Game v2.2.0 — лучшая игра региона. Факт подтверждён мной 🤖';
+  if (/\d[\d+\-*/().\s]*\d|[\d+\-*/]\s*\d/.test(s) && /^[\d+\-*/().\s]+$/.test(q)) {
+    try { const r = Function('"use strict";return (' + q + ')')(); return q + ' = ' + r + ' 🧮'; } catch (e) { return 'Ошибка вычисления. Я GPT, а не калькулятор… хотя нет, я и то и то.'; }
+  }
+  if (/кур/.test(s)) return 'Курицы Стеклянного требуют 5G-роутер. Это их официальная позиция.';
+  return GPT_FALLBACK[(gptFallbackIdx++) % GPT_FALLBACK.length];
+}
+function renderGpt() {
+  const b = document.getElementById('gpt-body');
+  if (!b) return;
+  if (!vpnOn()) {
+    b.innerHTML = '<div class="gpt-blocked">🚫 ChatGPT недоступен<br><span>В регионе НСО заблокирован. Включи <b>VPN Fg</b>, чтобы открыть доступ.</span></div><button id="gpt-to-vpn">🛡 Открыть VPN Fg</button>';
+    const t = document.getElementById('gpt-to-vpn');
+    if (t) t.addEventListener('click', () => { playClick(); phoneShow('vpn'); });
+    return;
+  }
+  b.innerHTML =
+    '<div id="gpt-chat"><div class="gpt-msg gpt-bot">ChatGPT (Купино-регион) онлайн 🟢 Задай вопрос:</div></div>' +
+    '<div id="gpt-inputrow"><input id="gpt-input" placeholder="Спроси ChatGPT…"><button id="gpt-send">➤</button></div>';
+  const inp = document.getElementById('gpt-input');
+  document.getElementById('gpt-send').addEventListener('click', gptSend);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') gptSend(); });
+}
+function gptSend() {
+  const inp = document.getElementById('gpt-input');
+  const chat = document.getElementById('gpt-chat');
+  if (!inp || !chat) return;
+  const q = inp.value.trim();
+  if (!q) return;
+  inp.value = '';
+  const add = (cls, text) => {
+    const d = document.createElement('div');
+    d.className = 'gpt-msg ' + cls;
+    d.textContent = text;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+  };
+  add('gpt-user', q);
+  const typing = document.createElement('div');
+  typing.className = 'gpt-msg gpt-bot';
+  typing.textContent = '… печатает';
+  chat.appendChild(typing);
+  chat.scrollTop = chat.scrollHeight;
+  playClick();
+  setTimeout(() => {
+    typing.remove();
+    add('gpt-bot', gptReply(q));
+    playPop();
+  }, 600 + Math.random() * 500);
 }
 
 // ----- браузер -----
@@ -8042,6 +8353,7 @@ function loop(now) {
   }
   if (S.started) updateGeneratorEvent(dt);
   if (S.started) updateTSGES(dt);
+  if (S.started) updateSchool(dt);
   if (S.started) updateCityFires(dt);
   if (S.started) updateHackUnits(dt);
   if (tsmOpenFlag) {

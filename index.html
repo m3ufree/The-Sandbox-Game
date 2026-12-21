@@ -263,6 +263,34 @@
   #net-body { flex: 1; overflow-y: auto; padding: 12px; color: #d8d4c8; font-size: 12px; line-height: 1.7; font-family: 'Courier New', monospace; }
   #net-body b { color: #ffd870; }
   #net-body .n-off { color: #777766; }
+  #diary-body { flex: 1; overflow-y: auto; padding: 10px; color: #d8d4c8; font-size: 12px; line-height: 1.5; }
+  .diary-h { font-weight: 900; color: #ffd870; text-align: center; padding: 6px 0; letter-spacing: 1px; }
+  .diary-sec { color: #7ab8ff; font-size: 10px; font-weight: 900; letter-spacing: 2px; margin: 10px 0 4px; border-bottom: 1px solid #2a2e34; padding-bottom: 3px; }
+  .di-row { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; }
+  .di-row.di-now { background: #1a3a2a; outline: 1px solid #2a5a3a; }
+  .di-time { color: #9aa890; font-size: 10px; font-family: monospace; white-space: nowrap; }
+  .di-subj { flex: 1; }
+  .di-mark { min-width: 22px; text-align: center; }
+  .di-mark.di-gr { color: #ffd870; font-size: 16px; }
+  .di-note { color: #8a947e; font-size: 11px; padding: 4px 6px; }
+  .di-hw { font-size: 11px; }
+  .di-btn { background: #1a3a6a; color: #cfe0ff; border: none; border-radius: 8px; padding: 3px 10px; font-size: 10px; cursor: pointer; }
+  #vpn-body { flex: 1; overflow-y: auto; padding: 12px; color: #d8d4c8; font-size: 12px; line-height: 1.6; }
+  .vpn-status { font-size: 14px; font-weight: 900; padding: 8px 0; }
+  #vpn-toggle, #gpt-to-vpn { display: block; width: 80%; margin: 14px auto; padding: 10px; font-size: 13px; font-weight: 900; border: none; border-radius: 10px; background: #1a6a3a; color: #d8ffd8; cursor: pointer; }
+  #gpt-to-vpn { background: #1a3a6a; color: #cfe0ff; }
+  #vpn-log { font-family: 'Courier New', monospace; color: #7ab8ff; font-size: 11px; padding: 6px; }
+  #gpt-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .gpt-blocked { text-align: center; font-size: 16px; font-weight: 900; color: #ff7070; padding: 30px 10px 6px; }
+  .gpt-blocked span { display: block; font-size: 11px; font-weight: 400; color: #9aa890; margin-top: 8px; }
+  #gpt-chat { flex: 1; overflow-y: auto; padding: 10px; min-height: 0; }
+  .gpt-msg { max-width: 85%; padding: 7px 10px; border-radius: 12px; font-size: 12px; margin: 4px 0; line-height: 1.4; }
+  .gpt-bot { background: #1e242c; color: #d8d4c8; align-self: flex-start; }
+  .gpt-user { background: #1a4a2a; color: #c8f0c8; margin-left: auto; }
+  #gpt-chat { display: flex; flex-direction: column; }
+  #gpt-inputrow { display: flex; gap: 6px; padding: 8px; background: #111; }
+  #gpt-input { flex: 1; background: #1c2026; color: #e8e4d8; border: 1px solid #2a2e34; border-radius: 16px; padding: 8px 12px; font-size: 12px; }
+  #gpt-send { background: #1a6a3a; color: #fff; border: none; border-radius: 50%; width: 34px; height: 34px; cursor: pointer; font-size: 14px; }
   #phone-tv { width: 100%; background: #000; image-rendering: pixelated; }
   #terminal-overlay {
     background: rgba(0, 6, 0, 0.96);
@@ -367,7 +395,7 @@
 <div id="menu-overlay" class="overlay">
   <h1 class="title">THE SANDBOX GAME</h1>
   <div class="subtitle">ПОСТРОЙ СВОЙ МИР</div>
-  <div class="verline">ВЕРСИЯ 2.1.0-FLY (КРОСС-ПЛАТФОРМА)</div>
+  <div class="verline">ВЕРСИЯ 2.2.0-SCHOOL (КРОСС-ПЛАТФОРМА)</div>
   <div class="map-row">
     <div class="map-card selected" data-map="world">
       <div class="map-icon">🌍</div>
@@ -449,6 +477,9 @@
         <div class="ph-app" data-app="net">📶<span>Статус сети</span></div>
         <div class="ph-app" data-app="tv">📺<span>Live TV</span></div>
         <div class="ph-app" data-app="bank">🏦<span>TSGBank</span></div>
+        <div class="ph-app" data-app="diary">📓<span>Дневник НСО</span></div>
+        <div class="ph-app" data-app="vpn">🛡<span>VPN Fg</span></div>
+        <div class="ph-app" data-app="gpt">🤖<span>ChatGPT</span></div>
       </div>
       <div id="view-tsm" class="phview hidden">
         <div id="phone-apphead">📟 СООБЩЕНИЯ TSGES (TSM) <span id="phone-unread"></span></div>
@@ -465,6 +496,9 @@
       <div id="view-net" class="phview hidden"><div id="net-body"></div></div>
       <div id="view-tv" class="phview hidden"><canvas id="phone-tv" width="256" height="192"></canvas></div>
       <div id="view-bank" class="phview hidden"><div id="bank-body"></div></div>
+      <div id="view-diary" class="phview hidden"><div id="diary-body"></div></div>
+      <div id="view-vpn" class="phview hidden"><div id="vpn-body"></div></div>
+      <div id="view-gpt" class="phview hidden"><div id="gpt-body"></div></div>
       <div id="phone-foot">экстренный канал TSGES · сеть: только 5G (3G/4G отключены)</div>
     </div>
   </div>
@@ -474,7 +508,7 @@
 
 <div id="terminal-overlay" class="overlay hidden">
   <div id="terminal-box">
-    <div id="terminal-title"><span>TSG TERMINAL v2.1.0</span><span>120-GEN LINK: OK</span></div>
+    <div id="terminal-title"><span>TSG TERMINAL v2.2.0</span><span>120-GEN LINK: OK</span></div>
     <div id="terminal-log"></div>
     <div id="terminal-input-row"><b>&gt;</b><input id="terminal-input" autocomplete="off" spellcheck="false" placeholder="введи help"></div>
   </div>
