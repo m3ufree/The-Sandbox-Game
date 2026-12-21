@@ -3099,6 +3099,7 @@ function phoneShow(view) {
   if (view === 'vpn') renderVpn();
   if (view === 'gpt') renderGpt();
   if (view === 'dikdat') renderDikDat();
+  if (view === 'kengeamm') renderKengeamm();
   if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
 }
@@ -3415,6 +3416,91 @@ function dikBeatStart() {
   }, 250);
 }
 function dikBeatStop() { if (dikBeatT) { clearInterval(dikBeatT); dikBeatT = null; } }
+
+// ----- Kengeamm (аналог Инстаграма, работает только с VPN Fg) -----
+const KG_SERVERS = [
+  { id: 'kupino', name: 'Fg-kupino', ping: 8, note: 'столица' },
+  { id: 'pripolsha', name: 'fg-Pripolsha', ping: 134, note: 'roaming PPH' },
+  { id: 'selo', name: 'fg-Selo', ping: 42, note: '4G Стеклянное' },
+];
+const KG_POSTS = {
+  kupino: [
+    { id: 'kgk1', ava: '🏙', author: '@kuponich_official', loc: 'Купино, центр', bg: 'linear-gradient(150deg,#1a3a6a,#3a7ad8)', pic: '🏙', cap: 'Наш город лучше всех. Факт.', likes: 15200, cmt: 'купинский патриотизм на максимуме' },
+    { id: 'kgk2', ava: '🏥', author: '@bolnica_kupino', loc: 'Купино, больница', bg: 'linear-gradient(150deg,#2a5a3a,#7ad8a0)', pic: '💉', cap: 'График прививок от хлебной аллергии 🍞❌', likes: 8421, cmt: 'а от СМ прививки есть?' },
+    { id: 'kgk3', ava: '🏫', author: '@shkola_1_kupino', loc: 'Школа №1', bg: 'linear-gradient(150deg,#6a5a1a,#d8b23a)', pic: '📓', cap: 'Напоминаем: за прогул — Н. Мы всё видим.', likes: 23100, cmt: 'директор опять в треде' },
+  ],
+  pripolsha: [
+    { id: 'kgp1', ava: '🌅', author: '@pripolsha_life', loc: 'Припольша, море', bg: 'linear-gradient(150deg,#3a1a6a,#d83ab0)', pic: '🌅', cap: 'Закат, который вы никогда не увидите (граница закрыта)', likes: 58300, cmt: 'а я увидел, я на самолёте TSGA' },
+    { id: 'kgp2', ava: '✈️', author: '@tsga_pilot', loc: 'ВПП Купино', bg: 'linear-gradient(150deg,#1a2a5a,#7ab8ff)', pic: '✈️', cap: '7.2 секунды — и ты в другой стране', likes: 233000, cmt: 'рекорд региона' },
+    { id: 'kgp3', ava: '🚧', author: '@pph_border', loc: 'Граница', bg: 'linear-gradient(150deg,#5a2a1a,#d87a3a)', pic: '🚧', cap: 'ГРАНИЦА ЗАКРЫТА. Спасибо за понимание.', likes: 9840, cmt: 'уже двойным забором' },
+  ],
+  selo: [
+    { id: 'kgs1', ava: '🐔', author: '@kuritsa_5g', loc: 'Стеклянное, двор', bg: 'linear-gradient(150deg,#1a5a2a,#3ad86a)', pic: '🐔', cap: '5G так и не дали. Публикуем через VPN Fg.', likes: 44100, cmt: 'курицы знают про VPN' },
+    { id: 'kgs2', ava: '🍞', author: '@hlebushek_glass', loc: 'Стеклянное, печка', bg: 'linear-gradient(150deg,#6a3a1a,#d8b23a)', pic: '🍞', cap: 'Не приносите хлеб к печке. Пожалуйста.', likes: 98400, cmt: 'слишком поздно' },
+    { id: 'kgs3', ava: '❄️', author: '@steklyannoe_4g', loc: 'Стеклянное', bg: 'linear-gradient(150deg,#2a3a5a,#a0c8f0)', pic: '❄️', cap: '4G до сих пор работает. Провайдер, мы вас ждём с 2021.', likes: 7600, cmt: 'он не доедет' },
+  ],
+};
+function kgServer() {
+  let id = localStorage.getItem('tsg-kg-server');
+  if (!KG_SERVERS.find(s => s.id === id)) id = 'kupino';
+  return KG_SERVERS.find(s => s.id === id);
+}
+function kgData() { try { return JSON.parse(localStorage.getItem('tsg-kengeamm') || '{}'); } catch (e) { return {}; } }
+function kgSave(d) { try { localStorage.setItem('tsg-kengeamm', JSON.stringify(d)); } catch (e) {} }
+function renderKengeamm() {
+  const b = document.getElementById('kg-body');
+  if (!b) return;
+  if (!vpnOn()) {
+    b.innerHTML = '<div class="kg-blocked">🚫 Kengeamm недоступен<br><span>Соцсеть региона заблокирована. Включи <b>VPN Fg</b> и выбери один из 3 серверов Fg.</span></div><button id="kg-to-vpn">🛡 Открыть VPN Fg</button>';
+    const t = document.getElementById('kg-to-vpn');
+    if (t) t.addEventListener('click', () => { playClick(); phoneShow('vpn'); });
+    return;
+  }
+  const srv = kgServer();
+  const d = kgData();
+  if (!d.liked) d.liked = {};
+  let html = '<div class="kg-head"><div class="kg-title">📸 Kengeamm</div><div class="kg-servers">';
+  for (const s of KG_SERVERS) {
+    html += '<div class="kg-srv' + (s.id === srv.id ? ' on' : '') + '" data-kg-srv="' + s.id + '">' + s.name + '<span class="kg-ping">' + s.ping + ' ms</span></div>';
+  }
+  html += '</div></div>';
+  html += '<div class="kg-stories">';
+  for (const st of [{ e: '🍞', n: 'hleb' }, { e: '🐔', n: 'kuritsa' }, { e: '✈️', n: 'tsga' }, { e: '📓', n: 'shkola1' }, { e: '🌅', n: 'pph' }]) {
+    html += '<div class="kg-story" data-kg-story="' + st.n + '"><div class="kg-ring">' + st.e + '</div>' + st.n + '</div>';
+  }
+  html += '</div>';
+  for (const p of KG_POSTS[srv.id]) {
+    const liked = !!d.liked[p.id];
+    html += '<div class="kg-post">' +
+      '<div class="kg-posthead"><div class="kg-ava">' + p.ava + '</div><div>' + p.author + '<span class="kg-loc">📍 ' + p.loc + ' · ' + srv.name + '</span></div></div>' +
+      '<div class="kg-photo" style="background:' + p.bg + '">' + p.pic + '</div>' +
+      '<div class="kg-actions"><span class="kg-act" data-kg-like="' + p.id + '">' + (liked ? '❤️' : '🤍') + '</span><span>💬</span><span>✈️</span></div>' +
+      '<div class="kg-likes">' + fmtViews(p.likes + (liked ? 1 : 0)) + ' отметок «Нравится»</div>' +
+      '<div class="kg-cap"><b>' + p.author + '</b> ' + p.cap + '</div>' +
+      '<div class="kg-cmt">💬 ' + p.cmt + '</div>' +
+    '</div>';
+  }
+  html += '<div class="kg-cmt" style="padding:8px 12px 14px">Kengeamm · сервер: ' + srv.name + ' (' + srv.note + ') · VPN Fg активен 🟢</div>';
+  b.innerHTML = html;
+  b.querySelectorAll('[data-kg-srv]').forEach(el => el.addEventListener('click', () => {
+    localStorage.setItem('tsg-kg-server', el.dataset.kgSrv);
+    playClick();
+    showMsg('📸 Kengeamm: подключено к ' + el.dataset.kgSrv);
+    renderKengeamm();
+  }));
+  b.querySelectorAll('[data-kg-story]').forEach(el => el.addEventListener('click', () => {
+    playPop();
+    showMsg('📸 История @' + el.dataset.kgStory + ' просмотрена 👀');
+  }));
+  b.querySelectorAll('[data-kg-like]').forEach(el => el.addEventListener('click', () => {
+    const dd = kgData();
+    if (!dd.liked) dd.liked = {};
+    dd.liked[el.dataset.kgLike] = !dd.liked[el.dataset.kgLike];
+    kgSave(dd);
+    if (dd.liked[el.dataset.kgLike]) playPop(); else playClick();
+    renderKengeamm();
+  }));
+}
 
 // ----- браузер -----
 const BR_PAGES = {
