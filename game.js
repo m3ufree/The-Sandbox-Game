@@ -3098,6 +3098,8 @@ function phoneShow(view) {
   if (view === 'diary') renderDiary();
   if (view === 'vpn') renderVpn();
   if (view === 'gpt') renderGpt();
+  if (view === 'dikdat') renderDikDat();
+  if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
 }
 
@@ -3310,6 +3312,109 @@ function gptSend() {
     playPop();
   }, 600 + Math.random() * 500);
 }
+
+// ----- Dik Dat (аналог тиктока) -----
+const DIK_VIDEOS = [
+  { id: 'dk1', author: '@kuponich_official', cap: 'Директор ловит за прогулом 😱 #школа #НСО', dance: '🕺🏫', grad: 'linear-gradient(160deg,#1a3a6a,#7a1a3a)', song: 'Dik Dat · «Звонок на урок (remix)»', likes: 15200 },
+  { id: 'dk2', author: '@hlebushek_glass', cap: 'Хлебный Монстр вышел на арену 🍞🔥 #стеклянное', dance: '🍞🔥', grad: 'linear-gradient(160deg,#6a3a1a,#d8b23a)', song: 'Dik Dat · «Хлебный бас»', likes: 98400 },
+  { id: 'dk3', author: '@kuritsa_5g', cap: 'Курицы требуют 5G-роутер 🐔📶 #стеклянное', dance: '🐔📶', grad: 'linear-gradient(160deg,#1a5a2a,#3ad86a)', song: 'Dik Dat · «Кудах 128 bpm»', likes: 44100 },
+  { id: 'dk4', author: '@tsga_pilot', cap: 'Полёт в Припольшу за 7 секунд ✈️ #tsga', dance: '✈️☁️', grad: 'linear-gradient(160deg,#1a2a5a,#7ab8ff)', song: 'Dik Dat · «Двигатели TSGA»', likes: 233000 },
+  { id: 'dk5', author: '@generat0r_120', cap: '120-й генератор снова не запустился ⚡😭 #филекарл', dance: '⚡😭', grad: 'linear-gradient(160deg,#2a2e34,#8a6a1a)', song: 'Dik Dat · «Гул генератора»', likes: 7600 },
+  { id: 'dk6', author: '@pripolsha_life', cap: 'Вайб Припольши, граница закрыта 🚧 #припольша', dance: '🚧😎', grad: 'linear-gradient(160deg,#3a1a6a,#d83ab0)', song: 'Dik Dat · «PPH ROAMING beat»', likes: 58300 },
+];
+let dikIdx = 0;
+function dikData() { try { return JSON.parse(localStorage.getItem('tsg-dikdat') || '{}'); } catch (e) { return {}; } }
+function dikSave(d) { try { localStorage.setItem('tsg-dikdat', JSON.stringify(d)); } catch (e) {} }
+function fmtViews(n) { return n >= 1000 ? (Math.round(n / 100) / 10) + 'K' : '' + n; }
+function renderDikDat() {
+  const feed = document.getElementById('dik-feed');
+  if (!feed) return;
+  const v = DIK_VIDEOS[dikIdx % DIK_VIDEOS.length];
+  const d = dikData();
+  const liked = !!(d.liked && d.liked[v.id]);
+  const likes = v.likes + (liked ? 1 : 0);
+  feed.innerHTML =
+    '<div class="dik-video" style="background:' + v.grad + '">' +
+      '<div class="dik-views">👀 ' + fmtViews(v.likes * 37) + ' · ' + ((dikIdx % DIK_VIDEOS.length) + 1) + '/' + DIK_VIDEOS.length + '</div>' +
+      '<div class="dik-eq"><i></i><i></i><i></i><i></i><i></i></div>' +
+      '<div class="dik-dance">' + v.dance + '</div>' +
+      '<div class="dik-author">' + v.author + '</div>' +
+      '<div class="dik-cap">' + v.cap + '</div>' +
+      '<div class="dik-song">🎵 ' + v.song + '</div>' +
+    '</div>';
+  const likeBtn = document.getElementById('dik-like');
+  likeBtn.classList.toggle('liked', liked);
+  likeBtn.innerHTML = (liked ? '❤️ ' : '🤍 ') + '<span id="dik-likes">' + fmtViews(likes) + '</span>';
+}
+function dikLike() {
+  const v = DIK_VIDEOS[dikIdx % DIK_VIDEOS.length];
+  const d = dikData();
+  if (!d.liked) d.liked = {};
+  d.liked[v.id] = !d.liked[v.id];
+  dikSave(d);
+  playPop();
+  if (d.liked[v.id]) {
+    const feed = document.getElementById('dik-feed');
+    for (let k = 0; k < 5; k++) {
+      const h = document.createElement('span');
+      h.className = 'dik-heart';
+      h.textContent = '❤️';
+      h.style.left = (20 + Math.random() * 60) + '%';
+      h.style.top = (30 + Math.random() * 30) + '%';
+      h.style.animationDelay = (k * 0.08) + 's';
+      feed.appendChild(h);
+      setTimeout(() => h.remove(), 1200);
+    }
+  }
+  renderDikDat();
+}
+function dikNext(d) { dikIdx = (dikIdx + (d || 1) + DIK_VIDEOS.length) % DIK_VIDEOS.length; playClick(); renderDikDat(); }
+document.getElementById('dik-prev').addEventListener('click', () => dikNext(-1));
+document.getElementById('dik-next').addEventListener('click', () => dikNext(1));
+document.getElementById('dik-like').addEventListener('click', dikLike);
+document.getElementById('dik-feed').addEventListener('dblclick', dikLike);
+// свайп вверх/вниз по ленте
+let dikTouchY = null;
+document.getElementById('dik-feed').addEventListener('touchstart', (e) => { dikTouchY = e.touches[0].clientY; }, { passive: true });
+document.getElementById('dik-feed').addEventListener('touchend', (e) => {
+  if (dikTouchY === null) return;
+  const dy = dikTouchY - e.changedTouches[0].clientY;
+  if (Math.abs(dy) > 30) dikNext(dy > 0 ? 1 : -1);
+  dikTouchY = null;
+}, { passive: true });
+// бит, пока открыт Dik Dat
+let dikBeatT = null;
+function dikBeatStart() {
+  if (dikBeatT || !AC) return;
+  let step = 0;
+  dikBeatT = setInterval(() => {
+    if (!AC) return;
+    const t = AC.currentTime;
+    if (step % 2 === 0) {
+      const o = AC.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(50, t + 0.12);
+      const g = AC.createGain();
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + 0.15);
+    } else {
+      const b = AC.createBufferSource();
+      const buf = AC.createBuffer(1, 600, AC.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < 600; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / 600) * 0.35;
+      b.buffer = buf;
+      const g = AC.createGain();
+      g.gain.value = 0.5;
+      b.connect(g); g.connect(master);
+      b.start(t);
+    }
+    step++;
+  }, 250);
+}
+function dikBeatStop() { if (dikBeatT) { clearInterval(dikBeatT); dikBeatT = null; } }
 
 // ----- браузер -----
 const BR_PAGES = {

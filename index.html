@@ -291,6 +291,26 @@
   #gpt-inputrow { display: flex; gap: 6px; padding: 8px; background: #111; }
   #gpt-input { flex: 1; background: #1c2026; color: #e8e4d8; border: 1px solid #2a2e34; border-radius: 16px; padding: 8px 12px; font-size: 12px; }
   #gpt-send { background: #1a6a3a; color: #fff; border: none; border-radius: 50%; width: 34px; height: 34px; cursor: pointer; font-size: 14px; }
+  #dik-feed { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  .dik-video { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; color: #fff; }
+  .dik-dance { position: absolute; top: 24%; left: 0; right: 0; text-align: center; font-size: 64px; animation: dik-bounce 0.6s infinite alternate ease-in-out; text-shadow: 0 4px 18px rgba(0,0,0,.45); }
+  @keyframes dik-bounce { from { transform: translateY(0) rotate(-6deg) scale(1); } to { transform: translateY(-18px) rotate(6deg) scale(1.12); } }
+  .dik-eq { position: absolute; top: 12px; right: 12px; display: flex; gap: 3px; align-items: flex-end; height: 22px; }
+  .dik-eq i { width: 4px; background: rgba(255,255,255,.85); border-radius: 2px; animation: dik-eq 0.5s infinite alternate ease-in-out; }
+  .dik-eq i:nth-child(1) { animation-delay: 0s; } .dik-eq i:nth-child(2) { animation-delay: .15s; }
+  .dik-eq i:nth-child(3) { animation-delay: .3s; } .dik-eq i:nth-child(4) { animation-delay: .08s; }
+  .dik-eq i:nth-child(5) { animation-delay: .22s; }
+  @keyframes dik-eq { from { height: 5px; } to { height: 22px; } }
+  .dik-author { font-weight: 900; font-size: 14px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .dik-cap { font-size: 12px; margin: 4px 0; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .dik-song { font-size: 11px; opacity: .9; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .dik-views { position: absolute; top: 12px; left: 12px; font-size: 10px; background: rgba(0,0,0,.35); padding: 2px 8px; border-radius: 10px; }
+  .dik-heart { position: absolute; font-size: 26px; animation: dik-heart 1s forwards ease-out; pointer-events: none; }
+  @keyframes dik-heart { from { transform: translateY(0) scale(.6); opacity: 1; } to { transform: translateY(-70px) scale(1.4); opacity: 0; } }
+  #dik-bar { display: flex; gap: 6px; padding: 8px; background: #111; }
+  #dik-bar button { flex: 1; background: #1c2026; color: #e8e4d8; border: 1px solid #2a2e34; border-radius: 10px; padding: 8px 0; font-size: 14px; cursor: pointer; }
+  #dik-bar #dik-like { flex: 2; }
+  #dik-bar #dik-like.liked { background: #6a1a2a; border-color: #a03040; }
   #phone-tv { width: 100%; background: #000; image-rendering: pixelated; }
   #terminal-overlay {
     background: rgba(0, 6, 0, 0.96);
@@ -395,7 +415,7 @@
 <div id="menu-overlay" class="overlay">
   <h1 class="title">THE SANDBOX GAME</h1>
   <div class="subtitle">ПОСТРОЙ СВОЙ МИР</div>
-  <div class="verline">ВЕРСИЯ 2.2.0-SCHOOL (КРОСС-ПЛАТФОРМА)</div>
+  <div class="verline">ВЕРСИЯ 2.3.0-DIKDAT (КРОСС-ПЛАТФОРМА)</div>
   <div class="map-row">
     <div class="map-card selected" data-map="world">
       <div class="map-icon">🌍</div>
@@ -480,6 +500,7 @@
         <div class="ph-app" data-app="diary">📓<span>Дневник НСО</span></div>
         <div class="ph-app" data-app="vpn">🛡<span>VPN Fg</span></div>
         <div class="ph-app" data-app="gpt">🤖<span>ChatGPT</span></div>
+        <div class="ph-app" data-app="dikdat">🎵<span>Dik Dat</span></div>
       </div>
       <div id="view-tsm" class="phview hidden">
         <div id="phone-apphead">📟 СООБЩЕНИЯ TSGES (TSM) <span id="phone-unread"></span></div>
@@ -499,6 +520,7 @@
       <div id="view-diary" class="phview hidden"><div id="diary-body"></div></div>
       <div id="view-vpn" class="phview hidden"><div id="vpn-body"></div></div>
       <div id="view-gpt" class="phview hidden"><div id="gpt-body"></div></div>
+      <div id="view-dikdat" class="phview hidden"><div id="dik-feed"></div><div id="dik-bar"><button id="dik-prev">⬆</button><button id="dik-like">❤ <span id="dik-likes">0</span></button><button id="dik-next">⬇</button></div></div>
       <div id="phone-foot">экстренный канал TSGES · сеть: только 5G (3G/4G отключены)</div>
     </div>
   </div>
@@ -508,7 +530,7 @@
 
 <div id="terminal-overlay" class="overlay hidden">
   <div id="terminal-box">
-    <div id="terminal-title"><span>TSG TERMINAL v2.2.0</span><span>120-GEN LINK: OK</span></div>
+    <div id="terminal-title"><span>TSG TERMINAL v2.3.0</span><span>120-GEN LINK: OK</span></div>
     <div id="terminal-log"></div>
     <div id="terminal-input-row"><b>&gt;</b><input id="terminal-input" autocomplete="off" spellcheck="false" placeholder="введи help"></div>
   </div>
