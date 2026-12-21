@@ -1126,6 +1126,7 @@ function buildWorld(map) {
     buildKupinoLandmarks();
     buildSchool();
     buildDolphinServers();
+    hkBuildC4();
     buildFilekarl();
     buildGirovsk();
     buildHighwayProps();
@@ -3105,6 +3106,7 @@ function phoneShow(view) {
   if (view === 'wifi') renderWifi();
   if (view === 'portal') renderPortal();
   if (view === 'dolphin') renderDolphin();
+  if (view === 'hakerplus') renderHakerPlus();
   if (view === 'dolphin' && dolphinDead() && dolVpnOn()) localStorage.removeItem('tsg-dolphin-vpn');
   if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
@@ -3976,6 +3978,179 @@ function dolHackLog(lines, done, htmlMode) {
     }
   };
   step();
+}
+
+// ----- HakerPlus (злой брат Dolphin) -----
+function hkVpnOn() { return localStorage.getItem('tsg-hakerplus-vpn') === '1'; }
+function hkDead() { return localStorage.getItem('tsg-hakerplus-dead') === '1'; }
+function hkC4Planted() { return localStorage.getItem('tsg-hk-c4') === '1'; }
+let hkBusy = false, hkC4G = null, hkC4Leds = [];
+const HK_LEAKS = ['теневому рынку Купино', 'Хлебному Монстру', 'сороконожке из Стеклянного', 'директору Школы №1', 'хакерам Припольши', 'группе «120-й генератор»', 'курятнику-анонимусу'];
+function renderHakerPlus() {
+  const b = document.getElementById('hk-body');
+  if (!b) return;
+  if (hkDead()) {
+    b.innerHTML = '<div class="hk-h">😈 HAKERPLUS — МЁРТВ</div>' +
+      '<div style="padding:10px 4px">СЕРВЕРА УНИЧТОЖЕНЫ 10×C4 🧨💥</div>' +
+      '<div>root@hakerplus:~# connect hk-dark-777<br>ssh: Connection refused (сервера превратились в пепел)</div>' +
+      '<div style="padding-top:8px">Приложение недоступно. C4 не оставили даже бэкапов.</div>';
+    return;
+  }
+  const vpn = hkVpnOn();
+  let html = '<div class="hk-h">😈 HAKERPLUS v9.99</div>';
+  html += '<div class="dol-vpn" style="border-color:#6a1a2a;background:#14040a"><b>HAKERPLUS VPN — ТЁМНЫЙ И БЕСПЛАТНЫЙ</b><br><span>' + (vpn ? 'статус: подключено 🟢' : 'статус: выключен 🔴') + '</span><br><span class="dol-leak">* все данные немедленно передаются самым подозрительным лицам</span><br><button class="hk-btn" id="hk-vpn-btn">' + (vpn ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬСЯ') + '</button></div>';
+  html += '<div>ИНСТРУМЕНТЫ:</div>';
+  html += '<button class="hk-btn" data-hk="wifi" ' + (vpn ? '' : 'disabled') + '>😈 Узнать пароли всех Wi-Fi региона</button>';
+  html += '<button class="hk-btn" data-hk="marks" ' + (vpn ? '' : 'disabled') + '>😈 Стереть Н и СМ + вздуть оценки</button>';
+  html += '<button class="hk-btn" data-hk="dpass" ' + (vpn ? '' : 'disabled') + '>😈 Пароль от Dolphin (у мёртвого вора)</button>';
+  html += '<button class="hk-btn" data-hk="gptsg" ' + (vpn ? '' : 'disabled') + '>😈 Пароль от ГП TSG</button>';
+  // C4
+  if (hkC4Planted()) {
+    html += '<div class="hk-btn hk-c4btn" style="cursor:default">🧨 10×C4 УСТАНОВЛЕНЫ НА СЕРВЕРАХ (Стеклянное)<br>Детонатор у тебя в руках: жми [R]<br>…или кнопку ниже</div>';
+    html += '<button class="hk-btn hk-c4btn" id="hk-boom-btn">💥 ДЕТОНАЦИЯ (10×C4)</button>';
+  } else {
+    html += '<button class="hk-btn hk-c4btn" data-hk="c4" ' + (vpn ? '' : 'disabled') + '>📦 Заказать 10 C4 (доставка на сервера, 0 ₽)</button>';
+  }
+  html += '<div id="hk-log" class="hk-log">root@hakerplus:~# ' + (hkBusy ? 'взлом…' : 'жду команд_') + '</div>';
+  b.innerHTML = html;
+  document.getElementById('hk-vpn-btn').addEventListener('click', () => {
+    if (hkVpnOn()) {
+      localStorage.removeItem('tsg-hakerplus-vpn');
+      playClick(); showMsg('😈 HakerPlus VPN отключён. Данные уже проданы дважды.');
+      renderHakerPlus();
+      return;
+    }
+    hkHackLog([
+      'запуск hakerplus-vpn --dark…',
+      'сервер: hk-dark-777 (за забором в Филекарле)',
+      'шифрование… двойное XOR + обёртка из хлеба',
+      'продажа данных: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)] + ' ✓',
+      'продажа данных (повторно): ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)] + ' ✓',
+      'HAKERPLUS VPN ПОДКЛЮЧЁН 🟢',
+    ], () => {
+      localStorage.setItem('tsg-hakerplus-vpn', '1');
+      playPop();
+      tsmAlert('warn', 'HAKERPLUS', '🟢 VPN подключён', 'Бесплатно и темно. Данные проданы дважды (так задумано).', false);
+      renderHakerPlus();
+    });
+  });
+  b.querySelectorAll('[data-hk]').forEach(el => el.addEventListener('click', () => {
+    if (hkBusy) return;
+    const act = el.dataset.hk;
+    if (act === 'wifi') {
+      hkHackLog([
+        'скан эфира… украден сканер у Dolphin (им больше не нужен)',
+        'bolnica_internet — 🔓 без пароля',
+        'tsg_router_669687 — <b>hyuy</b> (полиция, привет 👮)',
+        'kupino_school — <b>ggg11g</b>',
+        'tpete — <b>router_g_11</b>',
+        '⚠ пароли проданы: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)],
+      ], null, true);
+    } else if (act === 'marks') {
+      hkHackLog([
+        'взлом Дневника НСО методом «грубая классная»…',
+        'стираю все Н и СМ… ✅',
+        'рисую пятёрки… ✅ (везде, даже по физре)',
+        '⚠ поддельные оценки проданы: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)],
+      ], () => {
+        const m = diaryLoad(); m.marks = {};
+        for (let i = 0; i < LESSONS.length; i++) m.graded[i] = 5;
+        diarySave(m);
+        const g = gradesLoad();
+        tsmAlert('warn', 'HAKERPLUS', '📓 Дневник «улучшен»', 'Все Н и СМ стёрты, оценки вздуты до 5. Директор что-то подозревает.', false);
+      });
+    } else if (act === 'dpass') {
+      hkHackLog([
+        'вскрытие зашифрованного сейфа Dolphin…',
+        'сервер Dolphin ' + (dolphinDead() ? 'мёртв, но пароль выцарапан на стойке:' : 'жив, пароль перехвачен:'),
+        'DOLPHIN: логин <b>fish</b>, пароль <b>delfin_123</b>',
+        '⚠ доступ продан: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)],
+      ], null, true);
+    } else if (act === 'gptsg') {
+      hkHackLog([
+        'капча «выбери все хлебные монстры»… обойдена (мы и есть монстры)',
+        'ГП TSG: логин <b>admin</b>, пароль <b>0000</b>',
+        '(да, тот же. Смените его уже кто-нибудь)',
+        '⚠ база граждан продана: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)],
+      ], null, true);
+    } else if (act === 'c4') {
+      hkHackLog([
+        'заказ 10×C4 на тёмном рынке Филекарл…',
+        'курьер-дрон вылетел (летел через поле, напугал куриц)',
+        'доставка на сервера в Стеклянное… ✅',
+        'C4 установлены. Детонатор синхронизирован с твоим телефоном',
+        '⚠ список покупателей C4 продан: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)],
+      ], () => {
+        localStorage.setItem('tsg-hk-c4', '1');
+        hkShowC4();
+        playPop();
+        tsmAlert('crit', 'HAKERPLUS', '🧨 C4 ДОСТАВЛЕНЫ', '10 зарядов на серверах (Стеклянное). Детонатор в руках: [R] или кнопка «ДЕТОНАЦИЯ» в приложении.', true);
+        renderHakerPlus();
+      });
+    }
+  }));
+  const boom = document.getElementById('hk-boom-btn');
+  if (boom) boom.addEventListener('click', hkDetonate);
+}
+function hkHackLog(lines, done, htmlMode) {
+  hkBusy = true;
+  const log = document.getElementById('hk-log');
+  if (!log) { hkBusy = false; if (done) done(); return; }
+  log.textContent = '';
+  let i = 0;
+  const step = () => {
+    if (!document.body.contains(log)) { hkBusy = false; return; }
+    if (i < lines.length) {
+      const d = document.createElement('div');
+      if (htmlMode) d.innerHTML = '&gt; ' + lines[i++];
+      else d.textContent = '> ' + lines[i++];
+      log.appendChild(d);
+      playClick();
+      setTimeout(step, 480);
+    } else {
+      hkBusy = false;
+      const c = document.createElement('div');
+      c.textContent = 'root@hakerplus:~# _';
+      log.appendChild(c);
+      if (done) done();
+    }
+  };
+  step();
+}
+function hkShowC4() {
+  if (!hkC4G) return;
+  hkC4G.visible = true;
+}
+function hkBuildC4() {
+  hkC4G = new THREE.Group();
+  hkC4Leds = [];
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    const r = 2.2 + (k % 2) * 1.6;
+    const cx = DOLPHIN_POS.x + Math.cos(a) * r, cz = DOLPHIN_POS.z + Math.sin(a) * r;
+    const c4 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.18, 0.25), new THREE.MeshStandardMaterial({ color: 0x8a6a2a, roughness: 0.6 }));
+    c4.position.set(cx, 0.1, cz);
+    c4.rotation.y = Math.random() * Math.PI;
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 2 }));
+    led.position.set(cx, 0.24, cz);
+    hkC4Leds.push(led);
+    hkC4G.add(c4, led);
+  }
+  hkC4G.visible = hkC4Planted() && !hkDead();
+  worldGroup.add(hkC4G);
+}
+function hkDetonate() {
+  if (!hkC4Planted() || hkDead()) return;
+  localStorage.removeItem('tsg-hk-c4');
+  localStorage.setItem('tsg-hakerplus-dead', '1');
+  localStorage.removeItem('tsg-hakerplus-vpn');
+  flashScreen();
+  playDolphinBoom();
+  if (hkC4G) hkC4G.visible = false;
+  // выжженная площадка — общая с Dolphin
+  if (dolDeadG) { dolDeadG.visible = true; dolServersG.visible = false; const sc = dolDeadG.getObjectByName('dol-scorch'); if (sc) sc.visible = true; }
+  tsmAlert('crit', 'HAKERPLUS', '💥 10×C4 ДЕТОНИРОВАНЫ', 'Сервера HakerPlus уничтожены. Приложение мёртво. C4 не оставили даже бэкапов.', true);
+  showMsg('😈 HAKERPLUS УНИЧТОЖЕН. Проверь телефон.');
 }
 
 // ----- браузер -----
@@ -5182,6 +5357,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
+  if (e.code === 'KeyR') { if (hkC4Planted() && !hkDead()) hkDetonate(); }
   if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearDolphinButton()) launchDolphinRocket(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
@@ -9054,6 +9230,7 @@ function loop(now) {
   }
   if (towerLampM) towerLampM.emissiveIntensity = Math.sin(performance.now() * 0.004) > 0 ? 2.2 : 0.15;
   if (dolBtnMesh) dolBtnMesh.material.emissiveIntensity = dolphinDead() ? 0 : (Math.sin(performance.now() * 0.006) > 0 ? 2.6 : 0.5);
+  if (hkC4G && hkC4G.visible) for (let i = 0; i < hkC4Leds.length; i++) hkC4Leds[i].material.emissiveIntensity = (Math.sin(performance.now() * 0.008 + i * 0.7) > 0 ? 2.5 : 0.3);
   if (!S.started && menuScene && menuSpin) {
     menuSpin.rotation.y += dt * 0.45;
     renderer.render(menuScene, menuCam);
