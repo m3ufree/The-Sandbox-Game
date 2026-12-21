@@ -482,6 +482,14 @@ function generateGrid(map) {
       const edge = i === 15 || i === 17 || j === 34 || j === 36;
       if (edge && !(i === 16 && j === 36)) grid[idx(i, j)] = 2;
     }
+    // отель «Третьякова»: периметр с входом (дверь — тайл 27,18)
+    for (let i = 24; i <= 29; i++) for (let j = 14; j <= 18; j++) {
+      const edge = i === 24 || i === 29 || j === 14 || j === 18;
+      if (edge && !(i === 27 && j === 18)) grid[idx(i, j)] = 2;
+    }
+    // перегородка номера 1 внутри отеля (дверь — тайл 25,16)
+    for (let j = 14; j <= 15; j++) grid[idx(26, j)] = 2;
+    for (let i = 24; i <= 26; i++) if (i !== 25) grid[idx(i, 16)] = 2;
     // ФИЛЕКАРЛ (юг): пустошь, 3 уцелевших дома
     placeHouse(24, 46, 4, 4);
     placeHouse(20, 50, 4, 4);
@@ -1165,7 +1173,7 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') { spawnWorldCivs(); spawnServerWorkers(); }
+  if (map === 'world') { spawnWorldCivs(); spawnServerWorkers(); spawnHotelNpcs(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
@@ -1237,6 +1245,34 @@ function arrestWorker(n) {
   showMsg('🚔 Полиция арестовала работника ' + n.company + '. Он в камере.');
 }
 
+// ---------- Отель «Третьякова» и миссия «Напади на босса» ----------
+const HOTEL_POS = { x: 27 * TILE, z: 16.5 * TILE };   // центр отеля
+const BOSS_POS = { x: 25 * TILE, z: 15 * TILE };      // номер 1 (северо-западный угол отеля)
+const KPP_POS = { x: 27 * TILE, z: 21 * TILE };       // КПП на улице перед отелем
+function spawnHotelNpcs() {
+  // стражники КПП — пропускают, потому что ты работаешь с государством
+  for (const [kx, kz] of [[KPP_POS.x - 4, KPP_POS.z], [KPP_POS.x + 4, KPP_POS.z]]) {
+    const mesh = buildHumanoid({ shirt: 0x2a3a2a, pants: 0x1c241c, cap: 0x1a241a });
+    const tag = makeSign('КПП', 0x1a2a1a, 0x8aff8a);
+    tag.scale.set(0.0032, 0.0032, 1);
+    tag.position.set(0, 2.2, 0);
+    mesh.add(tag);
+    mesh.position.set(kx, 0, kz);
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type: 'prisoner', company: 'kpp', baseRy: Math.PI, animT: rand(0, 6) });
+  }
+  // босс в отпуске — номер 1
+  if (portalLoad().bossDone) return;
+  const mesh = buildHumanoid({ shirt: 0xf0e8d8, pants: 0xd8b878, hair: 0x2c2c2c });
+  const tag = makeSign('БОСС (В ОТПУСКЕ)', 0x3a2a1a, 0xffd88a);
+  tag.scale.set(0.0032, 0.0032, 1);
+  tag.position.set(0, 2.25, 0);
+  mesh.add(tag);
+  mesh.position.set(BOSS_POS.x, 0, BOSS_POS.z);
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'boss', hp: 350, animT: rand(0, 6), downT: 0, talkCd: 0 });
+}
+
 // ---------- Regional NPC spawn for the open world ----------
 function spawnCivAt(x, z) {
   const mesh = buildHumanoid({
@@ -1290,6 +1326,7 @@ const LANDMARK_RECTS = [
   [28, 48, 35, 53],   // церковь (Филекарл)
   [36, 33, 42, 38],   // школа №1 (Купино)
   [6, 8, 12, 13],     // сервера Dolphin (Стеклянное)
+  [24, 14, 29, 18],   // отель «Третьякова» (ул. Третьякова)
 ];
 
 function makeSign(text, bg, fg) {
@@ -2637,6 +2674,90 @@ function buildKupinoLandmarks() {
   const signS = makeSign('ПРОДУКТЫ 24', 0x2a5a2a, 0xffee88);
   signS.position.set(sX, 5.6, sZ + 1 * TILE + 0.15);
   worldGroup.add(shopB, signS);
+  // ---------- отель «Третьякова» (миссия «Напади на босса») ----------
+  const htx = HOTEL_POS.x, htz = HOTEL_POS.z;
+  const hotM = new THREE.MeshStandardMaterial({ color: 0x9a7048, roughness: 0.85 });
+  const hotWallH = 4.2;
+  const hWall = (x, z, w, d, y, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, hotWallH, d), mat || hotM);
+    m.position.set(x, y === undefined ? hotWallH / 2 : y, z);
+    m.castShadow = true; m.receiveShadow = true;
+    worldGroup.add(m);
+    return m;
+  };
+  const hotH = 3; // высота перегородок
+  const hPart = (x, z, w, d, y) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, hotH, d), hotM);
+    m.position.set(x, y === undefined ? hotH / 2 : y, z);
+    m.castShadow = true; m.receiveShadow = true;
+    worldGroup.add(m);
+    return m;
+  };
+  hWall(htx, htz - 10, 24, 0.5);                                  // север
+  hWall(htx - 12, htz, 0.5, 20);                                  // запад
+  hWall(htx + 12, htz, 0.5, 20);                                  // восток
+  hWall(htx - 7.75, htz + 10, 8.5, 0.5);                          // юг слева
+  hWall(htx + 7.75, htz + 10, 8.5, 0.5);                          // юг справа
+  hWall(htx, htz + 10, 3, 0.5, hotWallH - 1.1);                   // перемычка над входом
+  // номер 1: перегородки (дверь — проход в южной перегородке)
+  hPart(htx - 2, htz - 4, 0.5, 12);                               // восточная стена номера 1
+  hPart(htx - 10, htz + 2, 4, 0.5);                               // южная стена номера 1 слева
+  hPart(htx - 2, htz + 2, 4, 0.5);                                // южная стена номера 1 справа
+  hPart(htx - 6, htz + 2, 4, 0.5, hotH - 1);                      // перемычка над дверью номера
+  const hotRoof = new THREE.Mesh(new THREE.BoxGeometry(24.6, 0.4, 20.6), new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.9 }));
+  hotRoof.position.set(htx, hotWallH + 0.2, htz);
+  hotRoof.castShadow = true;
+  const hotFloor = new THREE.Mesh(new THREE.BoxGeometry(23, 0.1, 19), new THREE.MeshStandardMaterial({ color: 0x6a4a2c, roughness: 0.7 }));
+  hotFloor.position.set(htx, 0.05, htz);
+  hotFloor.receiveShadow = true;
+  const hotLamp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 1.6), new THREE.MeshStandardMaterial({ color: 0xffe9b0, emissive: 0xffd890, emissiveIntensity: 0.8 }));
+  hotLamp.position.set(htx, hotWallH - 0.4, htz + 5);
+  worldGroup.add(hotRoof, hotFloor, hotLamp);
+  // вывеска и указатель улицы
+  const signHotel = makeSign('ОТЕЛЬ «ТРЕТЬЯКОВА»', 0x4a2a1a, 0xffd88a);
+  signHotel.position.set(htx, 5.4, htz + 10.4);
+  worldGroup.add(signHotel);
+  const stPole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 4.4, 8), new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: 0.5, roughness: 0.5 }));
+  stPole.position.set(htx + 7, 2.2, htz + 15);
+  const signSt3 = makeSign('УЛ. ТРЕТЬЯКОВА', 0x1a3a6a, 0xffffff);
+  signSt3.scale.set(0.55, 0.55, 1);
+  signSt3.position.set(htx + 7, 4.4, htz + 15);
+  worldGroup.add(stPole, signSt3);
+  // интерьер номера 1: кровать, чемодан, столик с коктейлем (босс в отпуске)
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(2, 0.5, 3.4), new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.8 }));
+  bed.position.set(BOSS_POS.x - 2.2, 0.35, BOSS_POS.z - 1);
+  const quilt = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.2, 2.2), new THREE.MeshStandardMaterial({ color: 0x3a8ad8, roughness: 0.8 }));
+  quilt.position.set(BOSS_POS.x - 2.2, 0.65, BOSS_POS.z - 0.4);
+  const caseBox = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.25, 0.6), new THREE.MeshStandardMaterial({ color: 0x8a3a2a, roughness: 0.6 }));
+  caseBox.position.set(BOSS_POS.x + 2, 0.15, BOSS_POS.z - 1.5);
+  const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.8, 10), new THREE.MeshStandardMaterial({ color: 0x6a4a2c, roughness: 0.8 }));
+  tbl.position.set(BOSS_POS.x + 1.6, 0.4, BOSS_POS.z + 1.4);
+  const drink = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xff5a8a, emissive: 0xa82a4a, emissiveIntensity: 0.4, roughness: 0.3 }));
+  drink.position.set(BOSS_POS.x + 1.6, 0.95, BOSS_POS.z + 1.4);
+  worldGroup.add(bed, quilt, caseBox, tbl, drink);
+  // табличка «НОМЕР 1» над дверью
+  const signR1 = makeSign('НОМЕР 1', 0x2a2a2a, 0xffe9b0);
+  signR1.scale.set(0.3, 0.3, 1);
+  signR1.position.set(htx - 6, 2.6, htz + 2.4);
+  worldGroup.add(signR1);
+  // стойка ресепшена в холле
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, 0.8), new THREE.MeshStandardMaterial({ color: 0x6a4a2c, roughness: 0.8 }));
+  desk.position.set(htx + 4, 0.55, htz + 7);
+  const bell = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.2, 0.25), new THREE.MeshStandardMaterial({ color: 0xd8b040, metalness: 0.7, roughness: 0.3 }));
+  bell.position.set(htx + 4.8, 1.2, htz + 7);
+  worldGroup.add(desk, bell);
+  // КПП: будка и шлагбаум на улице
+  const kppM = new THREE.MeshStandardMaterial({ color: 0x2a3a2a, roughness: 0.8 });
+  const booth = new THREE.Mesh(new THREE.BoxGeometry(2, 2.6, 2), kppM);
+  booth.position.set(KPP_POS.x + 5, 1.3, KPP_POS.z);
+  const boothRoof = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 2.4), new THREE.MeshStandardMaterial({ color: 0x1a241a, roughness: 0.9 }));
+  boothRoof.position.set(KPP_POS.x + 5, 2.7, KPP_POS.z);
+  const boomPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 8, 8), new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.5 }));
+  boomPole.rotation.z = Math.PI / 2;
+  boomPole.position.set(KPP_POS.x + 1.5, 1.1, KPP_POS.z);
+  const boomTip = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.16, 0.16), new THREE.MeshStandardMaterial({ color: 0xd83a3a, roughness: 0.6 }));
+  boomTip.position.set(KPP_POS.x - 2.2, 1.1, KPP_POS.z);
+  worldGroup.add(booth, boothRoof, boomPole, boomTip);
 }
 
 // ---------- Филекарл: церковь и кладбище ----------
@@ -3611,12 +3732,28 @@ function updateDolphinRocket(dt) {
 // ----- выдача паспорта у здания Президента -----
 const PRES_POS = { x: 47 * TILE, z: 28.5 * TILE }; // вход со стороны флага
 let presT = 0;
+let bossHintT = 0;
 function updatePortalPickup(dt) {
   if (!S.started || S.map !== 'world' || S.flying) return;
   presT = (presT || 0) + dt;
   if (presT < 1) return;
   presT = 0;
   const p = portalLoad();
+  // ---- подсказки миссии «Напади на босса» (работают всегда) ----
+  if (p.bossMission && !p.bossDone) {
+    bossHintT += 1;
+    const dk = Math.hypot(player.pos.x - KPP_POS.x, player.pos.z - KPP_POS.z);
+    const dh = Math.hypot(player.pos.x - HOTEL_POS.x, player.pos.z - HOTEL_POS.z);
+    if (dk < 12 && !p.bossKpp) {
+      p.bossKpp = true;
+      portalSave(p);
+      bossHintT = 0;
+      showMsg('👮 КПП: «Проходи. Ты же работаешь с государством… Ладно.»');
+    } else if (dh < 14 && bossHintT > 4) {
+      bossHintT = 0;
+      showMsg('🏨 ОТЕЛЬ «ТРЕТЬЯКОВА». Босс ждёт в номере 1 — внутри и налево.');
+    }
+  }
   if (p.passport !== 'ready' || p.passportTaken) return;
   const d = Math.hypot(player.pos.x - PRES_POS.x, player.pos.z - PRES_POS.z);
   // подсказка у кнопки ракеты
@@ -3948,6 +4085,13 @@ function renderPortal() {
     else if (p.missionIssued) html += 'Статус: в работе ⏳<br>Сервера — в Стеклянном (север карты). Ищи красную кнопку «РАКЕТА» и жми [E].';
     else html += 'Статус: закрыт (выдаётся после получения паспорта)';
     html += '</div>';
+    // ГОСЗАКАЗ: Напади на босса
+    html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: НАПАДИ НА БОССА</b><br>';
+    if (p.bossDone) html += '<span class="pt-ok">Выполнено ✅</span> Босс ликвидирован в отеле «Третьякова». Государство довольно.';
+    else if (p.bossMission) html += 'Статус: в работе ⏳<br>Босс в отпуске 🍹 — отель на ул. Третьякова (север Купино), номер 1. КПП пропустит: ты работаешь с государством. Дробовик и нож — в рюкзаке [B].';
+    else if (dolphinDead()) html += 'Новый заказ! Босс серверов ушёл в отпуск 🍹<button class="pt-btn" id="pt-boss-btn">Принять миссию</button>';
+    else html += 'Статус: закрыт (сначала — захват серверов Dolphin)';
+    html += '</div>';
     // Справка о прогулах
     try {
       const m = JSON.parse(localStorage.getItem('tsg-diary') || '{}');
@@ -3976,6 +4120,15 @@ function renderPortal() {
   if (pb) pb.addEventListener('click', () => {
     const pp = portalLoad(); pp.passport = Date.now() + 5000; portalSave(pp);
     playPop(); showMsg('🏛 Паспорт заказан. Готовность: 5 секунд');
+    renderPortal();
+  });
+  const bb = document.getElementById('pt-boss-btn');
+  if (bb) bb.addEventListener('click', () => {
+    const pp = portalLoad(); pp.bossMission = true; portalSave(pp);
+    giveItem('gun-shotgun');
+    giveItem('machete');
+    playPop();
+    tsmAlert('crit', 'ПРЕЗИДЕНТ TSG', '🎯 ГОСЗАКАЗ: НАПАДИ НА БОССА', 'Босс серверов скрылся в отеле «Третьякова» (север Купино) — он в отпуске, номер 1. КПП пропустит: ты работаешь с государством. Дробовик и нож уже в рюкзаке [B]. Убей босса — государство одобрит, ареста не будет.', true);
     renderPortal();
   });
   b.querySelectorAll('[data-vacc]').forEach(el => el.addEventListener('click', () => {
@@ -7370,6 +7523,17 @@ function updateNPCs(dt) {
     else if (n.type === 'cop') updateCop(n, dt);
     else if (n.type === 'bread') updateBreadMonster(n, dt);
     else if (n.type === 'worker') updateWorker(n, dt);
+    else if (n.type === 'boss') {
+      // босс в отпуске — отдыхает в номере, не нападает
+      n.animT += dt;
+      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+      n.mesh.rotation.y = Math.sin(n.animT * 0.7) * 0.5;
+      const bd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+      if (bd < 7 && n.talkCd <= 0) {
+        n.talkCd = 9;
+        showMsg('🍹 Босс: «Отпуск… серверы подождут. Не мешай.»');
+      }
+    }
     else if (n.type === 'prisoner') { n.animT += dt; n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 1.5) * 0.2; }
     else updateCiv(n, dt);
   }
@@ -8585,6 +8749,19 @@ function killNPC(n) {
   n.dieT = 2.2;
   playEek();
   playPoof();
+  if (n.type === 'boss') {
+    // миссия «Напади на босса»: государство одобряет — преступлением не считается
+    const p = portalLoad();
+    if (p.bossMission && !p.bossDone) {
+      p.bossDone = true;
+      portalSave(p);
+      addCoins(1000);
+      flashScreen();
+      tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎯 МИССИЯ «НАПАДИ НА БОССА» — ВЫПОЛНЕНА', 'Босс ликвидирован в отеле «Третьякова», номер 1. ГОСУДАРСТВО ОДОБРЯЕТ ✅ — преступлением не считается, ареста не будет. Награда: 1000 монет.', true);
+      showMsg('🎯 БОСС ЛИКВИДИРОВАН. Государство одобряет ✅');
+    }
+    return;
+  }
   addCoins(n.type === 'cop' ? 50 : 25);
   commitCrime();
   if (n.type === 'cop') commitCrime();
