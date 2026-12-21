@@ -495,6 +495,13 @@ function generateGrid(map) {
       const edge = i === 55 || i === 58 || j === 46 || j === 49;
       if (edge && !(i === 56 && j === 49)) grid[idx(i, j)] = 2;
     }
+    // пристройка отеля «4 этаж» (миссия «Третий Босс»): дверь с юга — тайл 32,18
+    for (let i = 30; i <= 34; i++) for (let j = 14; j <= 18; j++) {
+      const edge = i === 30 || i === 34 || j === 14 || j === 18;
+      if (edge && !(i === 32 && j === 18)) grid[idx(i, j)] = 2;
+    }
+    // перегородка спальни 4 этажа (дверь — тайл 31,17)
+    for (let i = 30; i <= 33; i++) if (i !== 31) grid[idx(i, 17)] = 2;
     // ФИЛЕКАРЛ (юг): пустошь, 3 уцелевших дома
     placeHouse(24, 46, 4, 4);
     placeHouse(20, 50, 4, 4);
@@ -1150,6 +1157,7 @@ function buildWorld(map) {
     buildHighwayProps();
     buildTSGA();
     buildBoss2House();
+    buildBoss3Floor();
     armGeneratorEvent();
     spawnChickens();
     initSnow();
@@ -1179,7 +1187,7 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') { spawnWorldCivs(); spawnServerWorkers(); spawnHotelNpcs(); spawnBoss2Npcs(); }
+  if (map === 'world') { spawnWorldCivs(); spawnServerWorkers(); spawnHotelNpcs(); spawnBoss2Npcs(); spawnBoss3Npcs(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
@@ -1382,6 +1390,177 @@ function spawnBoss2Npcs() {
   npcs.push({ mesh, type: 'boss2', hp: 500, animT: 0, downT: 0, talkCd: 0 });
 }
 
+// ---------- Миссия «Резня на 3 босса»: отель +12 этажей, лифт, 4 этаж ----------
+const LIFT_LOBBY = { x: 108, z: 71 };                 // лифт в холле отеля
+const LIFT_FLOOR4 = { x: 126, z: 66 };                // лифт на «4 этаже» (пристройка)
+function buildBoss3Floor() {
+  // 12 новых этажей над отелем
+  const twM = new THREE.MeshStandardMaterial({ color: 0x8a6444, roughness: 0.85 });
+  const winM = new THREE.MeshStandardMaterial({ color: 0x1c2833, emissive: 0xffc866, emissiveIntensity: 0.5, roughness: 0.3 });
+  for (let f = 0; f < 12; f++) {
+    const fy = 4.6 + f * 3 + 1.5;
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(10, 3, 8), twM);
+    fl.position.set(108, fy, 66);
+    fl.castShadow = true;
+    const band = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.7, 8.2), winM);
+    band.position.set(108, fy + 0.7, 66);
+    worldGroup.add(fl, band);
+  }
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 4, 6), new THREE.MeshStandardMaterial({ color: 0x8a2020, metalness: 0.6, roughness: 0.4 }));
+  ant.position.set(108, 4.6 + 36 + 2, 66);
+  const antL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 1.4 }));
+  antL.position.set(108, 4.6 + 36 + 4.1, 66);
+  const sign12 = makeSign('ОТЕЛЬ · 12 ЭТАЖЕЙ', 0x4a2a1a, 0xffd88a);
+  sign12.position.set(108, 4.6 + 36 + 1.5, 71);
+  worldGroup.add(ant, antL, sign12);
+  // лифт в холле отеля (1 этаж)
+  const padM = new THREE.MeshStandardMaterial({ color: 0x4a5058, metalness: 0.7, roughness: 0.3 });
+  const pad1 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.15, 2.4), padM);
+  pad1.position.set(LIFT_LOBBY.x, 0.08, LIFT_LOBBY.z);
+  const glow1 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 2.6), new THREE.MeshStandardMaterial({ color: 0x8aff8a, emissive: 0x4aff4a, emissiveIntensity: 0.9 }));
+  glow1.position.set(LIFT_LOBBY.x, 0.03, LIFT_LOBBY.z);
+  const sUp = makeSign('ЛИФТ ▲ [E]', 0x1a2a1a, 0x8aff8a);
+  sUp.scale.set(0.4, 0.4, 1);
+  sUp.position.set(LIFT_LOBBY.x, 2.6, LIFT_LOBBY.z + 1.4);
+  worldGroup.add(pad1, glow1, sUp);
+  // пристройка «4 этаж» (лифт привозит сюда), тайлы i30-34 / j14-18
+  const ax = 130, az = 66;
+  const f4M = new THREE.MeshStandardMaterial({ color: 0x9a7048, roughness: 0.85 });
+  const f4H = 3.4;
+  const f4Wall = (x, z, w, d, y) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, f4H, d), f4M);
+    m.position.set(x, y === undefined ? f4H / 2 : y, z);
+    m.castShadow = true; m.receiveShadow = true;
+    worldGroup.add(m);
+    return m;
+  };
+  f4Wall(ax, az - 8, 20, 0.5);                     // север (z=58)
+  f4Wall(ax - 8, az, 0.5, 16);                     // запад (x=122)
+  f4Wall(ax + 8, az, 0.5, 16);                     // восток (x=138)
+  f4Wall(ax - 6, az + 8, 8, 0.5);                  // юг слева (x 120-128)
+  f4Wall(ax + 6, az + 8, 8, 0.5);                  // юг справа (x 132-140)
+  f4Wall(ax, az + 8, 4, 0.5, f4H - 1);             // перемычка над входом (x128-132)
+  f4Wall(ax - 8, az + 4, 4, 0.5);                  // перегородка спальни слева (x120-124)
+  f4Wall(ax + 4, az + 4, 12, 0.5);                 // перегородка спальни справа (x128-140)
+  f4Wall(ax - 4, az + 4, 4, 0.5, f4H - 1);         // перемычка над дверью спальни
+  const f4Roof = new THREE.Mesh(new THREE.BoxGeometry(20.6, 0.4, 16.6), new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.9 }));
+  f4Roof.position.set(ax, f4H + 0.2, az);
+  const f4Floor = new THREE.Mesh(new THREE.BoxGeometry(19, 0.1, 15), new THREE.MeshStandardMaterial({ color: 0x6a4a2c, roughness: 0.7 }));
+  f4Floor.position.set(ax, 0.05, az);
+  const f4Lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 1.4), new THREE.MeshStandardMaterial({ color: 0xffe9b0, emissive: 0xffd890, emissiveIntensity: 0.8 }));
+  f4Lamp.position.set(ax, f4H - 0.4, az + 2);
+  worldGroup.add(f4Roof, f4Floor, f4Lamp);
+  const signF4 = makeSign('4 ЭТАЖ (ЛИФТ)', 0x4a2a1a, 0xffd88a);
+  signF4.position.set(ax, 4.2, az + 8.6);
+  worldGroup.add(signF4);
+  // спальня 4 этажа: кровать третьего босса
+  const bed3 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 3.6), new THREE.MeshStandardMaterial({ color: 0x2a4a6a, roughness: 0.6 }));
+  bed3.position.set(133.5, 0.4, 62);
+  const mat3 = new THREE.Mesh(new THREE.BoxGeometry(2, 0.3, 3.4), new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.8 }));
+  mat3.position.set(133.5, 0.85, 62);
+  const quilt3 = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.2, 2.2), new THREE.MeshStandardMaterial({ color: 0x3a8a3a, roughness: 0.8 }));
+  quilt3.position.set(133.5, 1.02, 62.4);
+  worldGroup.add(bed3, mat3, quilt3);
+  const signB3 = makeSign('БОСС №3', 0x2a2a2a, 0xff8a8a);
+  signB3.scale.set(0.28, 0.28, 1);
+  signB3.position.set(133.5, 2.3, 63.4);
+  worldGroup.add(signB3);
+  // лифт на 4 этаже (кнопка «вниз»)
+  const pad4 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.15, 2.4), padM);
+  pad4.position.set(LIFT_FLOOR4.x, 0.08, LIFT_FLOOR4.z);
+  const glow4 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 2.6), new THREE.MeshStandardMaterial({ color: 0xff8a8a, emissive: 0xff4a4a, emissiveIntensity: 0.9 }));
+  glow4.position.set(LIFT_FLOOR4.x, 0.03, LIFT_FLOOR4.z);
+  const sDn = makeSign('ЛИФТ ▼ [E]', 0x2a1a1a, 0xff8a8a);
+  sDn.scale.set(0.4, 0.4, 1);
+  sDn.position.set(LIFT_FLOOR4.x, 2.6, LIFT_FLOOR4.z + 1.4);
+  worldGroup.add(pad4, glow4, sDn);
+}
+function nearLiftPad() {
+  if (!S.started || S.map !== 'world' || S.flying || S.driving || S.dead) return false;
+  return Math.hypot(player.pos.x - LIFT_LOBBY.x, player.pos.z - LIFT_LOBBY.z) < 2.6
+    || Math.hypot(player.pos.x - LIFT_FLOOR4.x, player.pos.z - LIFT_FLOOR4.z) < 2.6;
+}
+function useLift() {
+  const inLobby = Math.hypot(player.pos.x - LIFT_LOBBY.x, player.pos.z - LIFT_LOBBY.z) < 2.6;
+  playClick();
+  if (inLobby) {
+    player.pos.set(LIFT_FLOOR4.x, EYE_HEIGHT, LIFT_FLOOR4.z);
+    showMsg('🛗 ЛИФТ: 4 ЭТАЖ. Третий босс где-то здесь…');
+  } else {
+    player.pos.set(LIFT_LOBBY.x, EYE_HEIGHT, LIFT_LOBBY.z);
+    showMsg('🛗 ЛИФТ: 1 ЭТАЖ (холл отеля).');
+  }
+}
+function spawnBoss3Npcs() {
+  if (portalLoad().boss3Done) return;
+  const tagFor = (mesh, text, bg, fg) => {
+    const tag = makeSign(text, bg, fg);
+    tag.scale.set(0.0032, 0.0032, 1);
+    tag.position.set(0, 2.2, 0);
+    mesh.add(tag);
+  };
+  // охрана с оружием — стреляет, но не туда
+  for (const [gx, gz, first] of [[126, 62, true], [131, 66, false]]) {
+    const mesh = buildHumanoid({ shirt: 0x2a2a3a, pants: 0x1c1c24, cap: 0x14141c });
+    tagFor(mesh, 'ОХРАНА БОССА №3', 0x1a1a24, 0xffd8d8);
+    mesh.position.set(gx, 0, gz);
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type: 'boss3guard', first, baseRy: Math.PI, animT: rand(0, 6), talkCd: 0, shootT: rand(1, 2), reloading: false, fled: false });
+  }
+  // жена третьего босса — у входа в спальню
+  const wifeMesh = buildHumanoid({ shirt: 0xd8a83a, pants: 0x6a5a2a, hair: 0x1a1410 });
+  tagFor(wifeMesh, 'ЖЕНА БОССА №3', 0x3a2a1a, 0xffd88a);
+  wifeMesh.position.set(129, 0, 65);
+  scene.add(shadowify(wifeMesh));
+  npcs.push({ mesh: wifeMesh, type: 'boss3wife', baseRy: 0, animT: rand(0, 6), talkCd: 0, met: false, understood: false });
+  // третий босс — спит на кровати
+  const mesh = buildHumanoid({ shirt: 0xf0e8d8, pants: 0xd8b878, hair: 0x2c2c2c });
+  mesh.position.set(133.5, 1.05, 62);
+  mesh.rotation.x = -Math.PI / 2;
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'boss3', hp: 300, animT: 0, downT: 0, awake: false, scriptT: 0, talkCd: 0 });
+}
+function wakeBoss3(n) {
+  if (n.awake) return;
+  n.awake = true;
+  n.mesh.rotation.x = 0;
+  n.mesh.position.y = 0;
+  n.scriptT = 0;
+  n.mesh.rotation.y = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+}
+function updateBoss3Guard(n, dt) {
+  n.animT += dt;
+  n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+  const gd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+  if (n.fled) {
+    // убегает домой (в Гировск)
+    const hx = 10 * TILE, hz = 50 * TILE;
+    n.dir = Math.atan2(hx - n.mesh.position.x, hz - n.mesh.position.z);
+    npcWalk(n, dt, 4.4);
+    return;
+  }
+  // смотрит на тебя и дрожит — стреляет, но не туда
+  n.mesh.rotation.y = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z) + Math.sin(n.animT * 13) * 0.14;
+  if (gd < 14 && !n.reloading) {
+    n.shootT -= dt;
+    if (n.shootT <= 0) {
+      n.shootT = rand(1.6, 2.8);
+      playShot('pistol');
+      const from = n.mesh.position.clone(); from.y = 1.5;
+      const to = player.pos.clone(); to.x += rand(-4, 4); to.y += rand(-0.5, 2); to.z += rand(-4, 4);
+      addTracer(from, to);
+      if (Math.random() < 0.25) showMsg('😬 Охрана стреляет… и снова не туда!');
+    }
+  }
+  if (n.first && !n.reloadDone && gd < 12) {
+    n.reloadDone = true;
+    n.reloading = true;
+    showMsg('🔫 Охранник перезаряжает пистолет… щёлк-щёлк!');
+    setTimeout(() => showMsg('🎯 Он беззащитен — стреляй в него в голову!'), 1200);
+    setTimeout(() => { n.reloading = false; }, 4000);
+  }
+}
+
 // ---------- Regional NPC spawn for the open world ----------
 function spawnCivAt(x, z) {
   const mesh = buildHumanoid({
@@ -1436,6 +1615,7 @@ const LANDMARK_RECTS = [
   [36, 33, 42, 38],   // школа №1 (Купино)
   [6, 8, 12, 13],     // сервера Dolphin (Стеклянное)
   [24, 14, 29, 18],   // отель «Третьякова» (ул. Третьякова)
+  [30, 14, 34, 18],   // пристройка отеля — «4 этаж» (третий босс)
 ];
 
 function makeSign(text, bg, fg) {
@@ -3872,6 +4052,15 @@ function updatePortalPickup(dt) {
       showMsg('🏠 ДОМ №4. Второй босс лежит внутри. Охрана уже боится тебя.');
     }
   }
+  // ---- подсказки миссии «Резня на 3 босса» ----
+  if (p.boss3Mission && !p.boss3Done) {
+    bossHintT += 1;
+    const dH = Math.hypot(player.pos.x - 108, player.pos.z - 82);
+    if (dH < 18 && bossHintT > 4) {
+      bossHintT = 0;
+      showMsg('🏗 Отель стал на 12 этажей выше! Лифт в холле — [E] рядом с ним. Третий босс на 4 этаже.');
+    }
+  }
   if (p.passport !== 'ready' || p.passportTaken) return;
   const d = Math.hypot(player.pos.x - PRES_POS.x, player.pos.z - PRES_POS.z);
   // подсказка у кнопки ракеты
@@ -4217,6 +4406,13 @@ function renderPortal() {
     else if (p.bossDone) html += 'Второй босс в Припольше, дом №4 🏖 У него жена, триллион монет и сын, который свалил в Стеклянное. Охрана уже боится тебя.<button class="pt-btn" id="pt-boss2-btn">Принять миссию</button>';
     else html += 'Статус: закрыт (сначала — первый босс в отеле)';
     html += '</div>';
+    // ГОСЗАКАЗ: Резня на 3 босса
+    html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА</b><br>';
+    if (p.boss3Done) html += '<span class="pt-ok">Выполнено ✅</span> Резня на 3 босса завершена. Наследство: 3 трлн монет.';
+    else if (p.boss3Mission) html += 'Статус: в работе ⏳<br>Отель «Третьякова» надстроили на 12 этажей! Лифт в холле → жми [E] → 4 этаж. Там третий босс спит, охрана с оружием (стреляет, но не туда) и жена.';
+    else if (p.boss2Done) html += 'Отель «Третьякова» надстроили на 12 этажей 🏗 Третий босс на 4 этаже с охраной. Лифт в холле.<button class="pt-btn" id="pt-boss3-btn">Принять миссию</button>';
+    else html += 'Статус: закрыт (сначала — второй босс в Припольше)';
+    html += '</div>';
     // Справка о прогулах
     try {
       const m = JSON.parse(localStorage.getItem('tsg-diary') || '{}');
@@ -4262,6 +4458,13 @@ function renderPortal() {
     giveItem('gun-rifle');
     playPop();
     tsmAlert('crit', 'ПРЕЗИДЕНТ TSG', '🎯 ГОСЗАКАЗ: ВТОРОЙ БОСС', 'Второй босс отдыхает в Припольше (юго-восток, граница закрыта — только самолётом TSGA с аэропорта). Дом №4: он лежит на кровати, рядом жена и триллион монет. Его сын свалил в Стеклянное в 19 лет — папа был злой каждый день. Охрана уже боится тебя: стреляй в охрану и в босса, государство одобряет ✅. Автомат в рюкзаке [B].', true);
+    renderPortal();
+  });
+  const b3 = document.getElementById('pt-boss3-btn');
+  if (b3) b3.addEventListener('click', () => {
+    const pp = portalLoad(); pp.boss3Mission = true; portalSave(pp);
+    playPop();
+    tsmAlert('crit', 'ПРЕЗИДЕНТ TSG', '🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА', 'Отель «Третьякова» надстроили на 12 этажей — там прячется третий босс, 4 этаж. В холле отеля теперь ЛИФТ: подойди и жми [E]. Охрана с оружием (стреляет, но не туда), жена может не понять. Государство одобряет всё ✅.', true);
     renderPortal();
   });
   b.querySelectorAll('[data-vacc]').forEach(el => el.addEventListener('click', () => {
@@ -5681,6 +5884,7 @@ btnCar.addEventListener('touchstart', (e) => {
   if (!S.playing) return;
   if (S.driving) exitCar();
   else if (nearDolphinButton()) launchDolphinRocket();
+  else if (nearLiftPad()) useLift();
   else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } }
 }, { passive: false });
 
@@ -5766,7 +5970,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
   if (e.code === 'KeyR') { if (hkC4Planted() && !hkDead()) hkDetonate(); }
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearDolphinButton()) launchDolphinRocket(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearDolphinButton()) launchDolphinRocket(); else if (nearLiftPad()) useLift(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -7656,6 +7860,47 @@ function updateNPCs(dt) {
     else if (n.type === 'cop') updateCop(n, dt);
     else if (n.type === 'bread') updateBreadMonster(n, dt);
     else if (n.type === 'worker') updateWorker(n, dt);
+    else if (n.type === 'boss3guard') updateBoss3Guard(n, dt);
+    else if (n.type === 'boss3wife') {
+      n.animT += dt;
+      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+      n.mesh.rotation.y = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+      const wd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+      if (wd < 6 && n.talkCd <= 0) {
+        if (!n.met) {
+          n.met = true;
+          n.talkCd = 9;
+          showMsg('🗣 Ты: «Я к боссу.»');
+          if (Math.random() < 0.5) {
+            n.understood = true;
+            setTimeout(() => showMsg('😅 Жена: «А… к боссу. Ну проходи, только тихо.»'), 1100);
+          } else {
+            setTimeout(() => showMsg('😠 Жена: «ЧТО?! Я НЕ ПОНЯЛА!»'), 1100);
+            setTimeout(() => showMsg('🔫 Жена не поняла — стреляй в неё или подойди ещё раз.'), 2500);
+          }
+        } else if (!n.understood) {
+          n.understood = true;
+          n.talkCd = 12;
+          showMsg('🗣 Ты: «Я. К. БОССУ.»');
+          setTimeout(() => showMsg('😅 Жена: «А, Я К БОССУ! Теперь поняла. Проходи…»'), 1100);
+        }
+      }
+    }
+    else if (n.type === 'boss3') {
+      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+      if (!n.awake) {
+        const d3 = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+        if (d3 < 5) wakeBoss3(n);
+      } else {
+        n.scriptT += dt;
+        if (!n.s1 && n.scriptT > 0.5) { n.s1 = 1; showMsg('😱 Босс №3: «Помогите! Охрана!»'); }
+        if (!n.s2 && n.scriptT > 2.3) { n.s2 = 1; showMsg('🗣 Ты: «Выбирай: тебя убьют или ты умрёшь сам.»'); }
+        if (!n.s3 && n.scriptT > 4.3) { n.s3 = 1; showMsg('😨 Босс №3: «Я выбираю первое! Не надо! Охрана! Помо—»'); }
+        if (!n.s4 && n.scriptT > 6.0) { n.s4 = 1; showMsg('🦵 Ты: выстрел в ногу!'); playShot('rifle'); vmKick = 1; n.hp = (n.hp === undefined ? 300 : n.hp) - 150; }
+        if (!n.s5 && n.scriptT > 7.2) { n.s5 = 1; showMsg('🩸 Ты: выстрел в живот! Он мучается…'); playShot('rifle'); vmKick = 1; }
+        if (!n.s6 && n.scriptT > 9.0) { killNPC(n); }
+      }
+    }
     else if (n.type === 'boss') {
       // босс в отпуске — отдыхает в номере, не нападает
       n.animT += dt;
@@ -8906,6 +9151,7 @@ function hitNPC(n, dmg) {
     if (smiteCd <= 0) smite(n);
     return;
   }
+  if (n.type === 'boss3' && !n.awake) wakeBoss3(n);
   n.hp = (n.hp === undefined ? 100 : n.hp) - dmg;
   if (n.hp <= 0) {
     killNPC(n);
@@ -8952,6 +9198,34 @@ function killNPC(n) {
     // охрану второго босса тоже можно — государство не против
     addCoins(50);
     showMsg('🔫 Охранник ликвидирован. Государство не против ✅ (+50)');
+    return;
+  }
+  if (n.type === 'boss3guard') {
+    addCoins(50);
+    const others = npcs.filter(m => m.type === 'boss3guard' && m !== n && !m.fled);
+    for (const m of others) m.fled = true;
+    showMsg(n.fled ? '🔪 Догнал охранника по пути домой. Государство одобряет ✅' : '💀 Выстрел в голову! Охранник упал.');
+    if (others.length) showMsg('🏃 Второй охранник побежал домой! Догони и убей ножом!');
+    return;
+  }
+  if (n.type === 'boss3wife') {
+    showMsg('🔫 Жена так и не поняла. Государство не против ✅');
+    return;
+  }
+  if (n.type === 'boss3') {
+    const p = portalLoad();
+    if (!p.boss3Done) {
+      p.boss3Done = true;
+      portalSave(p);
+      if (p.boss3Mission) {
+        addCoins(3e12);
+        flashScreen();
+        tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎯 МИССИЯ «РЕЗНЯ НА 3 БОССА» — ВЫПОЛНЕНА', 'Третий босс выбрал «убьют» — и получил своё. Охрана: один — в голову, второй — догнан по пути домой. Жена так и не поняла. ГОСУДАРСТВО ОДОБРЯЕТ ✅. Наследство: 3 000 000 000 000 монет (по триллиону за босса).', true);
+        showMsg('💀 РЕЗНЯ НА 3 БОССА ЗАВЕРШЕНА. +3 ТРЛН 💰');
+      } else {
+        showMsg('💀 Босс №3 мёртв. (Госзаказ не принят — награды нет)');
+      }
+    }
     return;
   }
   addCoins(n.type === 'cop' ? 50 : 25);
