@@ -3324,7 +3324,7 @@ function gptSend() {
 const DOLPHIN_POS = { x: 9.5 * TILE, z: 10.5 * TILE };
 const DOLPHIN_BTN = { x: 9.5 * TILE + 5, z: 10.5 * TILE + 6 };
 function dolphinDead() { return localStorage.getItem('tsg-dolphin-dead') === '1'; }
-let dolServersG = null, dolDeadG = null, dolHintT = 0;
+let dolServersG = null, dolDeadG = null, dolHintT = 0, dolBtnMesh = null;
 function buildDolphinServers() {
   const rackM = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.5, metalness: 0.6 });
   const deadM = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.95 });
@@ -3373,6 +3373,7 @@ function buildDolphinServers() {
   const ped = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: 0x4a4e56, roughness: 0.6, metalness: 0.3 }));
   ped.position.set(DOLPHIN_BTN.x, 0.55, DOLPHIN_BTN.z);
   const btn = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xdd2222, emissive: 0x881111, emissiveIntensity: 0.8, roughness: 0.3 }));
+  dolBtnMesh = btn;
   btn.position.set(DOLPHIN_BTN.x, 1.12, DOLPHIN_BTN.z);
   const bsgn = makeSign('КНОПКА РАКЕТЫ. НЕ НАЖИМАТЬ', 0x6a1a1a, 0xffe8a0);
   bsgn.scale.set(0.014, 0.014, 1);
@@ -3384,7 +3385,14 @@ function buildDolphinServers() {
 }
 function nearDolphinButton() {
   if (S.flying || dolphinDead()) return false;
-  return Math.hypot(player.pos.x - DOLPHIN_BTN.x, player.pos.z - DOLPHIN_BTN.z) < 6;
+  return Math.hypot(player.pos.x - DOLPHIN_BTN.x, player.pos.z - DOLPHIN_BTN.z) < 12;
+}
+function dolphinReset() {
+  localStorage.removeItem('tsg-dolphin-dead');
+  localStorage.removeItem('tsg-dolphin-vpn');
+  const p = portalLoad(); p.missionIssued = false; portalSave(p);
+  showMsg('🐬 Сервера Dolphin восстановлены! Перезагружаю мир…');
+  setTimeout(() => location.reload(), 1200);
 }
 let dolMissile = null;
 function launchDolphinRocket() {
@@ -4828,6 +4836,7 @@ function runCommand(raw) {
     tlog('  ids — список всех id');
     tlog('  god — вызвать божью кару');
     tlog('  cop — вызвать полицию');
+    tlog('  dolphin-reset — восстановить сервера Dolphin (сброс миссии)');
     tlog('  tsges — вызвать службы TSGES (скорая + пожарные)');
     tlog('  fire — пожар в Купино (120-й генератор снесён)');
     tlog('  hack — взломать TSGES (14 декабря)');
@@ -4899,6 +4908,10 @@ function runCommand(raw) {
     tlog('  АЭРОПОРТ КУПИНО (восток города) ⇄ АЭРОПОРТ ПРИПОЛЬША', 'tinfo');
     tlog('  ⚠️ Граница закрыта — самолёт единственный путь в Припольшу', 'tinfo');
     tlog('  Подойди к самолёту TSGA и нажми E (или кнопку машины на телефоне)', 'tinfo');
+  } else if (c === 'dolphin-reset' || c === 'воскресить dolphin') {
+    tlog('🐬 Восстановление серверов Dolphin… (сброс миссии)', 'tinfo');
+    tlog('  мир будет перезагружен через секунду', 'tinfo');
+    dolphinReset();
   } else if (c === 'weather' || c === 'погода') {
     const order = ['clear', 'rain', 'storm'];
     setWeather(order[(order.indexOf(weather) + 1) % 3], true);
@@ -9029,6 +9042,7 @@ function loop(now) {
     if (phoneView === 'net' && Math.random() < 0.02) renderNet();
   }
   if (towerLampM) towerLampM.emissiveIntensity = Math.sin(performance.now() * 0.004) > 0 ? 2.2 : 0.15;
+  if (dolBtnMesh) dolBtnMesh.material.emissiveIntensity = dolphinDead() ? 0 : (Math.sin(performance.now() * 0.006) > 0 ? 2.6 : 0.5);
   if (!S.started && menuScene && menuSpin) {
     menuSpin.rotation.y += dt * 0.45;
     renderer.render(menuScene, menuCam);
