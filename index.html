@@ -354,6 +354,14 @@
   .pt-btn.gray { background: #3a3e44; color: #9aa890; }
   .pt-ok { color: #3ad86a; font-weight: 700; }
   .pt-reg input { width: 100%; background: #14171c; border: 1px solid #2a2e34; color: #e8e4d8; border-radius: 8px; padding: 7px 10px; font-size: 12px; margin-top: 6px; }
+  #dol-body { flex: 1; overflow-y: auto; padding: 10px; background: #020804; color: #3aff6a; font-family: 'Courier New', monospace; font-size: 11.5px; line-height: 1.55; }
+  .dol-h { color: #3aff6a; font-weight: 900; text-align: center; letter-spacing: 2px; padding: 4px 0 8px; text-shadow: 0 0 8px #1a8a3a; }
+  .dol-vpn { border: 1px solid #1a5a2a; border-radius: 8px; padding: 7px 9px; margin-bottom: 8px; background: #04120a; }
+  .dol-btn { display: block; width: 100%; text-align: left; background: #04120a; color: #3aff6a; border: 1px solid #1a5a2a; border-radius: 8px; padding: 7px 9px; margin: 5px 0; font-family: 'Courier New', monospace; font-size: 11.5px; cursor: pointer; }
+  .dol-btn:disabled { opacity: .4; }
+  .dol-log { white-space: pre-wrap; color: #2ad85a; margin-top: 8px; min-height: 20px; }
+  .dol-leak { color: #ffd870; }
+  .dol-warn { color: #ff7070; }
   #phone-tv { width: 100%; background: #000; image-rendering: pixelated; }
   #terminal-overlay {
     background: rgba(0, 6, 0, 0.96);
@@ -458,7 +466,7 @@
 <div id="menu-overlay" class="overlay">
   <h1 class="title">THE SANDBOX GAME</h1>
   <div class="subtitle">ПОСТРОЙ СВОЙ МИР</div>
-  <div class="verline">ВЕРСИЯ 2.5.0-WIFI (КРОСС-ПЛАТФОРМА)</div>
+  <div class="verline">ВЕРСИЯ 2.6.0-DOLPHIN (КРОСС-ПЛАТФОРМА)</div>
   <div class="map-row">
     <div class="map-card selected" data-map="world">
       <div class="map-icon">🌍</div>
@@ -547,6 +555,7 @@
         <div class="ph-app" data-app="kengeamm">📸<span>Kengeamm</span></div>
         <div class="ph-app" data-app="wifi">📶<span>Wi-Fi</span></div>
         <div class="ph-app" data-app="portal">🏛<span>Госпортал TSG</span></div>
+        <div class="ph-app" data-app="dolphin">🐬<span>Dolphin</span></div>
       </div>
       <div id="view-tsm" class="phview hidden">
         <div id="phone-apphead">📟 СООБЩЕНИЯ TSGES (TSM) <span id="phone-unread"></span></div>
@@ -570,6 +579,7 @@
       <div id="view-kengeamm" class="phview hidden"><div id="kg-body"></div></div>
       <div id="view-wifi" class="phview hidden"><div id="wifi-body"></div></div>
       <div id="view-portal" class="phview hidden"><div id="portal-body"></div></div>
+      <div id="view-dolphin" class="phview hidden"><div id="dol-body"></div></div>
       <div id="phone-foot">экстренный канал TSGES · сеть: только 5G (3G/4G отключены)</div>
     </div>
   </div>
@@ -579,7 +589,7 @@
 
 <div id="terminal-overlay" class="overlay hidden">
   <div id="terminal-box">
-    <div id="terminal-title"><span>TSG TERMINAL v2.5.0</span><span>120-GEN LINK: OK</span></div>
+    <div id="terminal-title"><span>TSG TERMINAL v2.6.0</span><span>120-GEN LINK: OK</span></div>
     <div id="terminal-log"></div>
     <div id="terminal-input-row"><b>&gt;</b><input id="terminal-input" autocomplete="off" spellcheck="false" placeholder="введи help"></div>
   </div>

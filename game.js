@@ -3102,6 +3102,7 @@ function phoneShow(view) {
   if (view === 'kengeamm') renderKengeamm();
   if (view === 'wifi') renderWifi();
   if (view === 'portal') renderPortal();
+  if (view === 'dolphin') renderDolphin();
   if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
 }
@@ -3652,6 +3653,115 @@ function renderPortal() {
     playPop(); showMsg('💉 Запись на прививку: ' + el.dataset.vacc);
     renderPortal();
   }));
+}
+
+// ----- Dolphin (хакерское приложение) -----
+function dolVpnOn() { return localStorage.getItem('tsg-dolphin-vpn') === '1'; }
+const DOL_LEAKS = ['рекламодателям Купино', 'курицам Стеклянного', 'директору Школы №1', 'курьерам Авторынка Филекарл', '120-му генератору', 'бабушкам у подъезда', 'серверу Припольши', 'TSGES (аварийному каналу)'];
+let dolBusy = false;
+function renderDolphin() {
+  const b = document.getElementById('dol-body');
+  if (!b) return;
+  const vpn = dolVpnOn();
+  let html = '<div class="dol-h">🐬 DOLPHIN v0.66</div>';
+  html += '<div class="dol-vpn"><b>DOLPHIN VPN — БЕСПЛАТНО 🆓</b><br><span style="color:#2ad85a">' + (vpn ? 'статус: подключено 🟢' : 'статус: выключен 🔴') + '</span><br><span class="dol-leak">* бесплатно, потому что ваши данные передаются третьим лицам</span><br><button class="dol-btn" id="dol-vpn-btn">' + (vpn ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬ (0 ₽)') + '</button></div>';
+  html += '<div style="color:#2ad85a">ИНСТРУМЕНТЫ:</div>';
+  html += '<button class="dol-btn" data-dol="wifi" ' + (vpn ? '' : 'disabled') + '>🌊 Взломать Wi-Fi региона</button>';
+  html += '<button class="dol-btn" data-dol="diary" ' + (vpn ? '' : 'disabled') + '>🌊 Отменить Н и СМ в Дневнике НСО</button>';
+  html += '<button class="dol-btn" data-dol="dpass" ' + (vpn ? '' : 'disabled') + '>🌊 Узнать пароль от Дневника НСО</button>';
+  html += '<button class="dol-btn" data-dol="gptsg" ' + (vpn ? '' : 'disabled') + '>🌊 Узнать пароль от ГП TSG</button>';
+  html += '<div id="dol-log" class="dol-log">root@dolphin:~# ' + (dolBusy ? 'запуск эксплойта…' : 'жду команд_') + '</div>';
+  b.innerHTML = html;
+  document.getElementById('dol-vpn-btn').addEventListener('click', () => {
+    if (dolVpnOn()) {
+      localStorage.removeItem('tsg-dolphin-vpn');
+      playClick(); showMsg('🐬 Dolphin VPN отключён. Данные уже утекли, но ладно.');
+      renderDolphin();
+      return;
+    }
+    dolHackLog([
+      'запуск dolphin-vpn --free…',
+      'поиск бесплатного сервера… найден: dol-fg-1337',
+      'шифрование трафика… XOR с ключом «dolphin»',
+      'передача данных третьим лицам: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)] + ' ✓',
+      'ещё немного данных: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)] + ' ✓',
+      'DOLPHIN VPN ПОДКЛЮЧЁН 🟢 (данные уже в пути)',
+    ], () => {
+      localStorage.setItem('tsg-dolphin-vpn', '1');
+      playPop();
+      tsmAlert('warn', 'DOLPHIN', '🟢 VPN подключён', 'Бесплатно! Данные переданы третьим лицам (пункт 6.66 договора)', false);
+      renderDolphin();
+    });
+  });
+  b.querySelectorAll('[data-dol]').forEach(el => el.addEventListener('click', () => {
+    if (dolBusy) return;
+    const act = el.dataset.dol;
+    if (act === 'wifi') {
+      dolHackLog([
+        'скан эфира района Купино…',
+        'найдено сетей: 4 (+1 скрытая: камера над подъездом)',
+        'bolnica_internet — открытая, пароля нет 🔓',
+        'tsg_router_669687 — пароль: <b>hyuy</b> (полиция, подключение = арест ⚠)',
+        'kupino_school — пароль: <b>ggg11g</b>',
+        'tpete — пароль: <b>router_g_11</b>',
+        '⚠ данные скана переданы: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)],
+      ], null, true);
+    } else if (act === 'diary') {
+      dolHackLog([
+        'подключение к серверу Дневника НСО…',
+        'эксплойт «забытый журнал»… доступ получен',
+        'стираю все Н и СМ…',
+        'записи удалены ✅',
+        'директору отправлено: «ваш журнал взломали 🐬»',
+        '⚠ данные о взломе переданы: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)],
+      ], () => {
+        const m = diaryLoad(); m.marks = {}; diarySave(m);
+        tsmAlert('warn', 'DOLPHIN', '📓 Дневник очищен', 'Все Н и СМ отменены. Директор в ярости.', false);
+      });
+    } else if (act === 'dpass') {
+      dolHackLog([
+        'брутфорс входа в Дневник НСО… 1%… 2%… пропустим… 100%',
+        'пароль найден:',
+        'ДНЕВНИК НСО: логин <b>klassruk</b>, пароль <b>svoboda228</b>',
+        '(менялся последний раз в 2021, вместе с 3G)',
+        '⚠ пароль передан: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)],
+      ], null, true);
+    } else if (act === 'gptsg') {
+      dolHackLog([
+        'атака на Госпортал TSG…',
+        'обход капчи «выбери все хлебные монстры»…',
+        'доступ к базе граждан получен',
+        'ГП TSG: логин <b>admin</b>, пароль <b>0000</b>',
+        '(никто не удосужился поменять с запуска портала)',
+        '⚠ паспортные данные всех переданы: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)],
+      ], null, true);
+    }
+  }));
+}
+function dolHackLog(lines, done, htmlMode) {
+  dolBusy = true;
+  const log = document.getElementById('dol-log');
+  if (!log) { dolBusy = false; if (done) done(); return; }
+  log.textContent = '';
+  let i = 0;
+  const step = () => {
+    if (!document.body.contains(log)) { dolBusy = false; return; }
+    if (i < lines.length) {
+      const d = document.createElement('div');
+      if (htmlMode) d.innerHTML = '&gt; ' + lines[i++];
+      else { d.textContent = '> ' + lines[i++]; }
+      log.appendChild(d);
+      playClick();
+      setTimeout(step, 480);
+    } else {
+      dolBusy = false;
+      const c = document.createElement('div');
+      c.textContent = 'root@dolphin:~# _';
+      log.appendChild(c);
+      if (done) done();
+    }
+  };
+  step();
 }
 
 // ----- браузер -----
