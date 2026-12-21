@@ -477,6 +477,11 @@ function generateGrid(map) {
     for (const rc of LANDMARK_RECTS) {
       for (let j = rc[1]; j <= rc[3]; j++) for (let i = rc[0]; i <= rc[2]; i++) grid[idx(i, j)] = 0;
     }
+    // участок полиции: стены с входом (дверь — тайл 16,36)
+    for (let i = 15; i <= 17; i++) for (let j = 34; j <= 36; j++) {
+      const edge = i === 15 || i === 17 || j === 34 || j === 36;
+      if (edge && !(i === 16 && j === 36)) grid[idx(i, j)] = 2;
+    }
     // ФИЛЕКАРЛ (юг): пустошь, 3 уцелевших дома
     placeHouse(24, 46, 4, 4);
     placeHouse(20, 50, 4, 4);
@@ -1160,10 +1165,76 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') spawnWorldCivs();
+  if (map === 'world') { spawnWorldCivs(); spawnServerWorkers(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
+}
+
+// ---------- Работники серверов Dolphin / HakerPlus ----------
+let pendingWorkerArrest = null;
+function spawnServerWorkers() {
+  const mk = (co, x, z) => {
+    const mesh = buildHumanoid({
+      shirt: co === 'dolphin' ? 0x1a5a2a : 0x6a1a2a,
+      pants: 0x25303a,
+      hair: [0x1a1410, 0x2c2c2c][randInt(2)],
+    });
+    const tag = makeSign(co === 'dolphin' ? 'DOLPHIN' : 'HAKERPLUS', co === 'dolphin' ? 0x1a3a2a : 0x3a1a2a, co === 'dolphin' ? 0x3aff6a : 0xff4a6a);
+    tag.scale.set(0.0032, 0.0032, 1);
+    tag.position.set(0, 2.2, 0);
+    mesh.add(tag);
+    mesh.position.set(x, 0, z);
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type: 'worker', company: co, dir: rand(0, Math.PI * 2), t: rand(1, 3), animT: rand(0, 6), downT: 0, homeX: x, homeZ: z, atkCd: 0 });
+  };
+  mk('dolphin', DOLPHIN_POS.x - 3, DOLPHIN_POS.z + 4);
+  mk('hakerplus', DOLPHIN_POS.x + 4, DOLPHIN_POS.z + 5);
+}
+function updateWorker(n, dt) {
+  if (n.arrested) return;
+  const coDead = n.company === 'dolphin' ? dolphinDead() : hkDead();
+  const dx = player.pos.x - n.mesh.position.x, dz = player.pos.z - n.mesh.position.z;
+  const d = Math.hypot(dx, dz);
+  if (coDead) {
+    // компания мертва — работник грустно бродит и не трогает никого
+    n.t -= dt;
+    if (n.t <= 0) { n.dir = rand(0, Math.PI * 2); n.t = rand(3, 6); }
+    npcWalk(n, dt, 0.8);
+    if (d < 6 && !n.sadT) { n.sadT = 8; showMsg('😔 Работник ' + (n.company === 'dolphin' ? 'Dolphin' : 'HakerPlus') + ': «сервера… наши сервера…»'); }
+    if (n.sadT) n.sadT -= dt;
+    return;
+  }
+  if (!S.dead && d < 16) {
+    n.dir = Math.atan2(dx, dz);
+    if (d > 1.7) {
+      npcWalk(n, dt, 3.6);
+      if (d < 8 && Math.random() < 0.02) showMsg('🖥 Работник ' + n.company + ': «Ты взломал наши сервера?!»');
+    } else {
+      n.atkCd -= dt;
+      if (n.atkCd <= 0) {
+        n.atkCd = 0.8;
+        damagePlayer(14, 'worker');
+        playEek();
+        S.shakeT = Math.max(S.shakeT || 0, 0.25);
+      }
+    }
+    return;
+  }
+  // обычное блуждание у серверов
+  n.t -= dt;
+  const hd = Math.hypot(n.mesh.position.x - n.homeX, n.mesh.position.z - n.homeZ);
+  if (n.t <= 0) { n.dir = rand(0, Math.PI * 2); n.t = rand(2, 5); }
+  if (hd > 9) n.dir = Math.atan2(n.homeX - n.mesh.position.x, n.homeZ - n.mesh.position.z);
+  npcWalk(n, dt, 1.4);
+}
+function arrestWorker(n) {
+  if (!n || n.arrested) return;
+  n.arrested = true;
+  const polX = 16.5 * TILE, polZ = 35.5 * TILE;
+  n.mesh.position.set(polX + rand(-3, 3), 0, polZ - 3.2);
+  n.mesh.rotation.set(0, 0, 0);
+  showMsg('🚔 Полиция арестовала работника ' + n.company + '. Он в камере.');
 }
 
 // ---------- Regional NPC spawn for the open world ----------
@@ -2482,18 +2553,69 @@ function buildKupinoLandmarks() {
   spawnCopAt(px + 4, pz + 9);
   // полицейский участок
   const polX = 16.5 * TILE, polZ = 35.5 * TILE;
-  const st = new THREE.Mesh(
-    new THREE.BoxGeometry(3 * TILE, 6, 2.5 * TILE),
-    new THREE.MeshStandardMaterial({ color: 0x3a4254, roughness: 0.8 })
-  );
-  st.position.set(polX, 3, polZ);
+  // участок полиции: теперь можно зайти внутрь (дверь с юга) и посмотреть камеры
+  const polM = new THREE.MeshStandardMaterial({ color: 0x3a4254, roughness: 0.8 });
+  const wallH = 4;
+  const mkWall = (x, z, w, d, y) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), polM);
+    m.position.set(x, y === undefined ? wallH / 2 : y, z);
+    worldGroup.add(m);
+    return m;
+  };
+  mkWall(polX, polZ - 5, 12, 0.4);                     // север
+  mkWall(polX - 5.8, polZ, 0.4, 10);                   // запад
+  mkWall(polX + 5.8, polZ, 0.4, 10);                   // восток
+  mkWall(polX - 3.6, polZ + 5, 4.8, 0.4);              // юг слева
+  mkWall(polX + 3.6, polZ + 5, 4.8, 0.4);              // юг справа
+  mkWall(polX, polZ + 5, 2.8, 0.4, wallH - 1.1);       // перемычка над дверью
+  const polRoof = new THREE.Mesh(new THREE.BoxGeometry(13, 0.4, 11), new THREE.MeshStandardMaterial({ color: 0x2a303c, roughness: 0.9 }));
+  polRoof.position.set(polX, wallH + 0.2, polZ);
+  const polFloor = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.1, 9.6), new THREE.MeshStandardMaterial({ color: 0x4a5260, roughness: 0.7 }));
+  polFloor.position.set(polX, 0.05, polZ);
+  const polLamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 1.4), new THREE.MeshStandardMaterial({ color: 0xcfe0ff, emissive: 0xbfd4ff, emissiveIntensity: 0.8 }));
+  polLamp.position.set(polX, wallH - 0.3, polZ);
+  // камеры: решётки вдоль северной стены
+  const barM = new THREE.MeshStandardMaterial({ color: 0x6a7078, metalness: 0.7, roughness: 0.35 });
+  const mkBars = (x0, x1) => {
+    for (let bx = x0; bx <= x1; bx += 0.6) {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3, 6), barM);
+      bar.position.set(bx, 1.5, polZ - 2.2);
+      worldGroup.add(bar);
+    }
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.2, 0.12, 0.12), barM);
+    rail.position.set((x0 + x1) / 2, 3, polZ - 2.2);
+    worldGroup.add(rail);
+  };
+  mkBars(polX - 4.5, polX - 0.8);
+  mkBars(polX + 0.8, polX + 4.5);
+  worldGroup.add(polRoof, polFloor, polLamp);
+  // заключённые: половина — работники серверов, половина — обычные преступники
+  const PRIS = [
+    { x: polX - 4.2, co: 'dolphin' }, { x: polX - 2.6, co: null }, { x: polX - 1.0, co: 'hakerplus' },
+    { x: polX + 1.0, co: null }, { x: polX + 2.6, co: 'dolphin' }, { x: polX + 4.2, co: null },
+  ];
+  for (const p of PRIS) {
+    const isW = !!p.co;
+    const mesh = buildHumanoid({
+      shirt: p.co === 'dolphin' ? 0x1a5a2a : p.co === 'hakerplus' ? 0x6a1a2a : 0x8a6a2a,
+      pants: 0x2c2c34,
+      hair: 0x2c2c2c,
+    });
+    mesh.position.set(p.x, 0, polZ - 3.2);
+    const tag = makeSign(isW ? (p.co === 'dolphin' ? 'РАБОТНИК DOLPHIN' : 'РАБОТНИК HAKERPLUS') : 'ПРЕСТУПНИК', isW ? 0x1a3a2a : 0x3a3020, 0xd8d4c8);
+    tag.scale.set(0.0035, 0.0035, 1);
+    tag.position.set(0, 2.15, 0);
+    mesh.add(tag);
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type: 'prisoner', company: p.co, baseRy: 0, animT: rand(0, 6) });
+  }
   const signSt = makeSign('ПОЛИЦИЯ', 0x1a2a6a, 0x9ecbff);
   signSt.position.set(polX, 7.2, polZ + 1.25 * TILE + 0.15);
   const bL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0x2255ff, emissive: 0x2255ff, emissiveIntensity: 1.2 }));
   bL.position.set(polX - 1, 6.4, polZ + 1.25 * TILE);
   const bR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 1.2 }));
   bR.position.set(polX + 1, 6.4, polZ + 1.25 * TILE);
-  worldGroup.add(st, signSt, bL, bR);
+  worldGroup.add(signSt, bL, bR);
   spawnCopAt(polX, polZ + 7);
   // больница
   const hX = 36 * TILE, hZ = 26.5 * TILE;
@@ -7247,6 +7369,8 @@ function updateNPCs(dt) {
     if (n.type === 'god') updateGod(n, dt);
     else if (n.type === 'cop') updateCop(n, dt);
     else if (n.type === 'bread') updateBreadMonster(n, dt);
+    else if (n.type === 'worker') updateWorker(n, dt);
+    else if (n.type === 'prisoner') { n.animT += dt; n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 1.5) * 0.2; }
     else updateCiv(n, dt);
   }
   if (copCount > 0 && sirenT <= 0) { playSiren(); sirenT = 1.6; }
@@ -8280,6 +8404,7 @@ const DEATH_REASONS = {
   nuke: '☢️ Ядерка накрыла всё живое',
   god: '⚡ Божья кара покарала тебя',
   coma: '🫠 Кома: 39 банок Monster Drink',
+  worker: '🖥 Работник серверов убил тебя за корпоративные данные',
 };
 
 function updateHpBar() {
@@ -8318,6 +8443,18 @@ function die(reason) {
   if (!IS_TOUCH && document.pointerLockElement === canvas) document.exitPointerLock();
   playThunder();
   S.shakeT = 0.6;
+  // убил работник серверов? 60 сек до респавна, полиция арестовывает убийцу
+  const rb = document.getElementById('respawn-btn');
+  if (reason === 'worker') {
+    let killer = null, best = 5;
+    for (const n of npcs) {
+      if (n.type !== 'worker' || n.arrested) continue;
+      const d = Math.hypot(n.mesh.position.x - player.pos.x, n.mesh.position.z - player.pos.z);
+      if (d < best) { best = d; killer = n; }
+    }
+    pendingWorkerArrest = { n: killer, until: Date.now() + 60000 };
+    if (rb) { rb.disabled = true; rb.textContent = 'ЖДИ 60 С…'; }
+  } else if (rb) { rb.disabled = false; rb.textContent = 'ВОЗРОДИТЬСЯ'; }
 }
 
 function respawn() {
@@ -9216,6 +9353,19 @@ function loop(now) {
   if (S.started) updateSchool(dt);
   if (S.started) updatePortalPickup(dt);
   updateDolphinRocket(dt);
+  if (pendingWorkerArrest) {
+    const left = Math.ceil((pendingWorkerArrest.until - Date.now()) / 1000);
+    const rb = document.getElementById('respawn-btn');
+    if (left > 0) {
+      if (rb) rb.textContent = 'РЕСПАВН ЧЕРЕЗ ' + left + ' С… ПОЛИЦИЯ ЕДЕТ 🚔';
+    } else {
+      arrestWorker(pendingWorkerArrest.n);
+      if (rb) { rb.disabled = false; rb.textContent = 'ВОЗРОДИТЬСЯ'; }
+      pendingWorkerArrest = null;
+      tsmAlert('ok', 'ПОЛИЦИЯ КУПИНО', '🚔 Работник арестован', 'Работник серверов доставлен в участок и посажен в камеру. Можешь прийти посмотреть.', false);
+      respawn();
+    }
+  }
   if (S.started) updateCityFires(dt);
   if (S.started) updateHackUnits(dt);
   if (tsmOpenFlag) {
