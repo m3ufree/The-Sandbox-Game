@@ -1394,8 +1394,7 @@ function spawnBoss2Npcs() {
 const LIFT_LOBBY = { x: 108, z: 71 };                 // лифт в холле отеля
 const LIFT_FLOOR4 = { x: 126, z: 66 };                // лифт на «4 этаже» (пристройка)
 const STAIRS_BOTTOM = { x: 114, z: 80 };              // подножие лестницы (у дороги)
-const STAIRS_DOWN = { x: 127, z: 63 };                // кнопка спуска на 4 этаже
-let stairClimb = null;                                // {t, dur, dir, stepT} — подъём/спуск (только до 4 этажа)
+const STAIR_H = 13.44, STAIR_RUN = 10;                // высота и длина марша (только до 4 этажа)
 function buildBoss3Floor() {
   // 12 новых этажей над отелем
   const twM = new THREE.MeshStandardMaterial({ color: 0x8a6444, roughness: 0.85 });
@@ -1479,7 +1478,7 @@ function buildBoss3Floor() {
   worldGroup.add(pad4, glow4, sDn);
   // ---- настоящая лестница вдоль отеля (пешком, только до 4 этажа) ----
   const stM = new THREE.MeshStandardMaterial({ color: 0x6a7078, metalness: 0.5, roughness: 0.5 });
-  const STAIR_N = 42, STAIR_H = 13.44, STAIR_RUN = 10;
+  const STAIR_N = 42;
   for (let i = 0; i < STAIR_N; i++) {
     const step = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.32, 0.25), stM);
     step.position.set(STAIRS_BOTTOM.x, 0.16 + i * (STAIR_H / STAIR_N), STAIRS_BOTTOM.z - i * (STAIR_RUN / STAIR_N));
@@ -1502,58 +1501,23 @@ function buildBoss3Floor() {
     rail.rotation.x = railAng;
     worldGroup.add(rail);
   }
-  const signSt = makeSign('ЛЕСТНИЦА ▲ [E] · ТОЛЬКО 4 ЭТАЖ', 0x1a2a1a, 0x8aff8a);
+  const signSt = makeSign('ЛЕСТНИЦА ▲ ПЕШКОМ · ТОЛЬКО 4 ЭТАЖ', 0x1a2a1a, 0x8aff8a);
   signSt.scale.set(0.4, 0.4, 1);
   signSt.position.set(STAIRS_BOTTOM.x, 3, STAIRS_BOTTOM.z + 1.4);
   worldGroup.add(signSt);
-  // кнопка спуска на 4 этаже
-  const padSt2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 1.8), stM);
-  padSt2.position.set(STAIRS_DOWN.x, 0.06, STAIRS_DOWN.z);
-  const glowSt2 = new THREE.Mesh(new THREE.BoxGeometry(2, 0.05, 2), new THREE.MeshStandardMaterial({ color: 0x8aff8a, emissive: 0x4aff4a, emissiveIntensity: 0.8 }));
-  glowSt2.position.set(STAIRS_DOWN.x, 0.03, STAIRS_DOWN.z);
-  worldGroup.add(padSt2, glowSt2);
 }
-function nearStairPad() {
-  if (!S.started || S.map !== 'world' || S.flying || S.driving || S.dead || stairClimb) return false;
-  return Math.hypot(player.pos.x - STAIRS_BOTTOM.x, player.pos.z - STAIRS_BOTTOM.z) < 3.2
-    || Math.hypot(player.pos.x - STAIRS_DOWN.x, player.pos.z - STAIRS_DOWN.z) < 2.8;
+// ---- хитбокс лестницы: реальная высота пола под игроком ----
+function stairsGroundY(x, z) {
+  if (S.map !== 'world') return 0;
+  if (Math.abs(x - STAIRS_BOTTOM.x) > 1.05) return 0;
+  const zTop = STAIRS_BOTTOM.z - STAIR_RUN, zBot = STAIRS_BOTTOM.z;
+  if (z <= zTop + 1.25 && z >= zTop - 1.25) return STAIR_H;            // площадка наверху
+  if (z > zBot + 0.4 || z < zTop) return 0;
+  return Math.max(0, Math.min(1, (zBot - z) / STAIR_RUN)) * STAIR_H;  // сам марш
 }
-function useStairs() {
-  const atBottom = Math.hypot(player.pos.x - STAIRS_BOTTOM.x, player.pos.z - STAIRS_BOTTOM.z) < 3.2;
-  playClick();
-  stairClimb = { t: 0, dur: 6, dir: atBottom ? 1 : -1, stepT: 0.2 };
-  showMsg(atBottom ? '🚶 Поднимаешься по лестнице… 4 этажа пешком. Выше — нельзя!' : '🚶 Спускаешься по лестнице…');
-}
-function updateStairClimb(dt) {
-  stairClimb.t += dt;
-  const k = Math.min(1, stairClimb.t / stairClimb.dur);
-  const H = 13.44, RUN = 10;
-  if (stairClimb.dir > 0) {
-    player.pos.set(STAIRS_BOTTOM.x, EYE_HEIGHT + k * H, STAIRS_BOTTOM.z - k * RUN);
-    player.yaw = 0;
-  } else {
-    player.pos.set(STAIRS_BOTTOM.x, EYE_HEIGHT + (1 - k) * H, (STAIRS_BOTTOM.z - RUN) + k * RUN);
-    player.yaw = Math.PI;
-  }
-  player.onGround = true;
-  player.vy = 0;
-  stairClimb.stepT -= dt;
-  if (stairClimb.stepT <= 0) {
-    stairClimb.stepT = 0.32;
-    playFootstep();
-    S.shakeT = Math.max(S.shakeT || 0, 0.04);
-  }
-  if (k >= 1) {
-    const dir = stairClimb.dir;
-    stairClimb = null;
-    if (dir > 0) {
-      player.pos.set(LIFT_FLOOR4.x, EYE_HEIGHT, LIFT_FLOOR4.z);
-      showMsg('🚶 ЛЕСТНИЦА: 4 ЭТАЖ. Выше лестница не идёт. Третий босс где-то здесь.');
-    } else {
-      player.pos.set(STAIRS_BOTTOM.x, EYE_HEIGHT, STAIRS_BOTTOM.z);
-      showMsg('🚶 Ты спустился по лестнице. Улица Третьякова.');
-    }
-  }
+function onStairFootprint(x, z) {
+  if (Math.abs(x - STAIRS_BOTTOM.x) > 1.15) return false;
+  return z <= STAIRS_BOTTOM.z + 0.6 && z >= STAIRS_BOTTOM.z - STAIR_RUN - 1.35;
 }
 function nearLiftPad() {
   if (!S.started || S.map !== 'world' || S.flying || S.driving || S.dead) return false;
@@ -4148,7 +4112,7 @@ function updatePortalPickup(dt) {
   const dStair = Math.hypot(player.pos.x - STAIRS_BOTTOM.x, player.pos.z - STAIRS_BOTTOM.z);
   if (dStair < 7 && bossHintT > 5) {
     bossHintT = 0;
-    showMsg('🪜 ЛЕСТНИЦА рядом — жми [E], чтобы подняться пешком (только 4 этаж)');
+    showMsg('🪜 ЛЕСТНИЦА рядом — просто иди по ней вверх на 4 этаж (пешком, выше нельзя)');
   } else if (dLift1 < 5 && bossHintT > 5) {
     bossHintT = 0;
     showMsg('🛗 ЛИФТ рядом — жми [E], чтобы подняться на 4 этаж');
@@ -5986,7 +5950,6 @@ btnCar.addEventListener('touchstart', (e) => {
   if (S.driving) exitCar();
   else if (nearDolphinButton()) launchDolphinRocket();
   else if (nearLiftPad()) useLift();
-  else if (nearStairPad()) useStairs();
   else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } }
 }, { passive: false });
 
@@ -6072,7 +6035,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
   if (e.code === 'KeyR') { if (hkC4Planted() && !hkDead()) hkDetonate(); }
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearDolphinButton()) launchDolphinRocket(); else if (nearLiftPad()) useLift(); else if (nearStairPad()) useStairs(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearDolphinButton()) launchDolphinRocket(); else if (nearLiftPad()) useLift(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -6129,7 +6092,6 @@ function forwardFlat() {
 }
 
 function updatePlayer(dt) {
-  if (stairClimb) { updateStairClimb(dt); return; }
   if (S.sitting) {
     const s = S.sitting;
     if (!s.mesh.parent) {
@@ -6170,14 +6132,21 @@ function updatePlayer(dt) {
   let vz = (-cos * fwd - sin * strafe);
   const len = Math.hypot(vx, vz);
   player.moving = len > 0;
-  if (len > 0) {
+  const stOnStairs = player.pos.y > EYE_HEIGHT + 0.2 && onStairFootprint(player.pos.x, player.pos.z);
+  if (player.moving) {
     const mag = Math.min(len, 1);
     vx = vx / len * speed * mag * dt;
     vz = vz / len * speed * mag * dt;
-    const nx = player.pos.x + vx;
-    if (!collides(nx, player.pos.z)) player.pos.x = nx;
-    const nz = player.pos.z + vz;
-    if (!collides(player.pos.x, nz)) player.pos.z = nz;
+    if (stOnStairs) {
+      // хитбокс лестницы: идём только по маршу, через перила не пройти
+      player.pos.x = Math.max(STAIRS_BOTTOM.x - 0.95, Math.min(STAIRS_BOTTOM.x + 0.95, player.pos.x + vx));
+      player.pos.z = Math.max(STAIRS_BOTTOM.z - STAIR_RUN - 1.35, Math.min(STAIRS_BOTTOM.z + 0.6, player.pos.z + vz));
+    } else {
+      const nx = player.pos.x + vx;
+      if (!collides(nx, player.pos.z)) player.pos.x = nx;
+      const nz = player.pos.z + vz;
+      if (!collides(player.pos.x, nz)) player.pos.z = nz;
+    }
   }
 
   if (player.moving) {
@@ -6191,15 +6160,27 @@ function updatePlayer(dt) {
     player.onGround = false;
     playPoof();
   }
+  // пол учитывает лестницу (хитбокс)
+  const gy = EYE_HEIGHT + stairsGroundY(player.pos.x, player.pos.z);
+  if (player.onGround) {
+    if (gy < player.pos.y - 0.35) { player.onGround = false; player.vy = 0; } // сошёл с лестницы — падаешь
+    else player.pos.y = gy;
+  }
   if (!player.onGround) {
     player.vy -= 18 * dt;
     player.pos.y += player.vy * dt;
-    if (player.pos.y <= EYE_HEIGHT) {
-      player.pos.y = EYE_HEIGHT;
+    if (player.pos.y <= gy) {
+      player.pos.y = gy;
       player.vy = 0;
       player.onGround = true;
       playFootstep();
     }
+  }
+  // дверь с лестницы на 4 этаж (дальше лестница не идёт)
+  if (player.pos.y > EYE_HEIGHT + 12 && player.pos.z < STAIRS_BOTTOM.z - STAIR_RUN - 0.95) {
+    player.pos.set(LIFT_FLOOR4.x, EYE_HEIGHT, LIFT_FLOOR4.z + 2);
+    player.yaw = Math.PI;
+    showMsg('🚪 ДВЕРЬ С ЛЕСТНИЦЫ → 4 ЭТАЖ. Выше лестница не идёт — только лифт и только до 4-го!');
   }
 
   camera.position.set(
