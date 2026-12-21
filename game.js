@@ -3100,6 +3100,8 @@ function phoneShow(view) {
   if (view === 'gpt') renderGpt();
   if (view === 'dikdat') renderDikDat();
   if (view === 'kengeamm') renderKengeamm();
+  if (view === 'wifi') renderWifi();
+  if (view === 'portal') renderPortal();
   if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
 }
@@ -3500,6 +3502,155 @@ function renderKengeamm() {
     kgSave(dd);
     if (dd.liked[el.dataset.kgLike]) playPop(); else playClick();
     renderKengeamm();
+  }));
+}
+
+// ----- Wi-Fi сети региона -----
+const WIFI_NETS = [
+  { id: 'bolnica', ssid: 'bolnica_internet', pass: null, pos: { x: 146, z: 122 }, note: 'открытая сеть больницы Купино' },
+  { id: 'police', ssid: 'tsg_router_669687', pass: 'hyuy', pos: { x: 68, z: 158 }, note: 'отдел полиции Купино ⚠' },
+  { id: 'school', ssid: 'kupino_school', pass: 'ggg11g', pos: { x: 158, z: 162 }, note: 'Школа №1 · нужна регистрация в Госпортале TSG' },
+  { id: 'tpete', ssid: 'tpete', pass: 'router_g_11', pos: { x: 40, z: 132 }, note: 'ТЦ «Пётр», бесплатный для покупателей' },
+];
+function wifiConnectedId() { return localStorage.getItem('tsg-wifi') || null; }
+function wifiDist(n) { return Math.hypot(player.pos.x - n.pos.x, player.pos.z - n.pos.z); }
+function wifiSignal(n) { const d = wifiDist(n); return d < 12 ? 4 : d < 22 ? 3 : d < 32 ? 2 : d < 45 ? 1 : 0; }
+let wfErr = '';
+let wfOpen = null;
+function renderWifi() {
+  const b = document.getElementById('wifi-body');
+  if (!b) return;
+  const cur = wifiConnectedId();
+  const nets = [...WIFI_NETS].sort((a, c) => wifiDist(a) - wifiDist(c));
+  let html = '<div class="wf-h">📶 WI-FI РЕГИОНА</div>';
+  if (cur) {
+    const cn = WIFI_NETS.find(n => n.id === cur);
+    html += '<div class="wf-net on"><div class="wf-row"><span class="wf-name">✅ ' + cn.ssid + '</span><span class="wf-sig">подключено</span></div><div class="wf-note">ты рядом с точкой доступа — интернет льётся рекой</div>';
+    if (cn.id === 'police') html += '<div class="wf-note">…и не спрашивай как, но полиция уже идёт</div>';
+    html += '</div>';
+  }
+  for (const n of nets) {
+    const sig = wifiSignal(n);
+    const bars = '▮'.repeat(sig) + '▯'.repeat(4 - sig);
+    html += '<div class="wf-net' + (cur === n.id ? ' on' : '') + '"><div class="wf-row" data-wifi="' + n.id + '"><span class="wf-name">' + (n.pass ? '🔒' : '🔓') + ' ' + n.ssid + '</span><span class="wf-sig">' + bars + ' ' + Math.round(wifiDist(n)) + ' м</span></div><div class="wf-note">' + n.note + '</div>';
+    if (wfErr && wfErr.startsWith(n.id)) html += '<div class="wf-err">' + wfErr.slice(n.id.length + 1) + '</div>';
+    if (wfOpen === n.id) {
+      html += '<div class="wf-passrow"><input id="wf-pass" placeholder="пароль сети" autocomplete="off"><button data-wifi-go="' + n.id + '">OK</button></div>';
+    }
+    html += '</div>';
+  }
+  html += '<div class="wf-note">Пароль от kupino_school можно получить в 🏛 Госпортале TSG после регистрации</div>';
+  b.innerHTML = html;
+  b.querySelectorAll('[data-wifi]').forEach(el => el.addEventListener('click', () => {
+    const n = WIFI_NETS.find(x => x.id === el.dataset.wifi);
+    wfErr = '';
+    if (!n.pass) { wifiConnect(n.id); return; }
+    wfOpen = (wfOpen === n.id) ? null : n.id;
+    playClick();
+    renderWifi();
+  }));
+  b.querySelectorAll('[data-wifi-go]').forEach(el => el.addEventListener('click', () => {
+    const n = WIFI_NETS.find(x => x.id === el.dataset.wifiGo);
+    const inp = document.getElementById('wf-pass');
+    const p = inp ? inp.value.trim() : '';
+    if (n.id === 'school' && !(portalLoad().schoolWifi)) {
+      wfErr = n.id + '|Требуется регистрация в 🏛 Госпортале TSG (заявка на Wi-Fi)';
+      wfOpen = null; playClick(); renderWifi(); return;
+    }
+    if (p !== n.pass) {
+      wfErr = n.id + '|Неверный пароль. Попробуй ещё.';
+      playClick(); renderWifi(); return;
+    }
+    wifiConnect(n.id);
+  }));
+  const pi = document.getElementById('wf-pass');
+  if (pi) pi.addEventListener('keydown', (e) => { if (e.key === 'Enter') b.querySelector('[data-wifi-go]')?.click(); });
+}
+function wifiConnect(id) {
+  const n = WIFI_NETS.find(x => x.id === id);
+  localStorage.setItem('tsg-wifi', id);
+  wfErr = ''; wfOpen = null;
+  playPop();
+  showMsg('📶 Wi-Fi: подключено к ' + n.ssid);
+  if (id === 'police') {
+    tsmAlert('crit', 'ПОЛИЦИЯ КУПИНО', '🚨 ВЗЛОМ', 'Ты подключился к роутеру полиции. IP записан. Жди.', true);
+    setTimeout(() => { if (S.started && !S.dead) arrest(); }, 1600);
+  }
+  renderWifi();
+}
+
+// ----- Госпортал TSG -----
+function portalLoad() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem('tsg-portal') || '{}'); } catch (e) {}
+  if (!p.vacc) p.vacc = [];
+  return p;
+}
+function portalSave(p) { try { localStorage.setItem('tsg-portal', JSON.stringify(p)); } catch (e) {} }
+const PORTAL_VACC = ['От хлебной аллергии 🍞', 'От укуса сороконожки 🐛', 'От 3G-излучения 📡', 'От прогулов (плацебо) 📓'];
+function renderPortal() {
+  const b = document.getElementById('portal-body');
+  if (!b) return;
+  const p = portalLoad();
+  let html = '<div class="wf-h">🏛 ГОСУДАРСТВЕННЫЙ ПОРТАЛ TSG</div>';
+  if (!p.name) {
+    html += '<div class="pt-card pt-reg"><b>РЕГИСТРАЦИЯ</b><br>Гражданин региона, зарегистрируйся для доступа к госуслугам:<input id="pt-name" placeholder="ФИО (например, Иван Купинов)"><button class="pt-btn" id="pt-reg-btn">Зарегистрироваться</button></div>';
+    html += '<div class="pt-card gray">🔒 Остальные услуги доступны после регистрации</div>';
+  } else {
+    html += '<div class="pt-card"><b>ГРАЖДАНИН:</b> ' + p.name + ' <span class="pt-ok">✅</span><br><span class="wf-note">личное дело №' + (1000 + (p.name.length * 731) % 9000) + '-TSG</span></div>';
+    // Wi-Fi школы
+    html += '<div class="pt-card"><b>📶 ЗАЯВКА НА Wi-Fi ШКОЛЫ</b><br>';
+    if (p.schoolWifi) html += 'Заявка одобрена ✅<br>Сеть: kupino_school<br>Пароль: <b>ggg11g</b>';
+    else html += 'Статус: не подана<button class="pt-btn" id="pt-wifi-btn">Подать заявку</button>';
+    html += '</div>';
+    // Паспорт
+    html += '<div class="pt-card"><b>🪪 ПАСПОРТ ГРАЖДАНИНА TSG</b><br>';
+    if (p.passport === 'ready') html += '<span class="pt-ok">Готов! ✅</span> Забрать в здании Президента (Купино).<br>Серия: ' + (66 + (p.name.length % 3)) + ' №' + (100000 + (p.name.length * 977) % 899999);
+    else if (p.passport && Date.now() > p.passport) { p.passport = 'ready'; portalSave(p); html += '<span class="pt-ok">Готов! ✅</span> Забрать в здании Президента (Купино).'; }
+    else if (p.passport) html += 'Оформляется… ⏳ (обычно 5 секунд, это рекорд региона)';
+    else html += 'Статус: не заказан<button class="pt-btn" id="pt-pass-btn">Заказать паспорт</button>';
+    html += '</div>';
+    // Прививки
+    html += '<div class="pt-card"><b>💉 ПРИВИВКИ</b><br>';
+    for (const v of PORTAL_VACC) {
+      if (p.vacc.includes(v)) html += '✅ ' + v + '<br>';
+      else html += '☐ ' + v + ' <button class="pt-btn gray" data-vacc="' + v + '">Записаться</button><br>';
+    }
+    html += '</div>';
+    // Справка о прогулах
+    try {
+      const m = JSON.parse(localStorage.getItem('tsg-diary') || '{}');
+      const nk = Object.values(m.marks || {}).filter(v => v === 'n').length;
+      html += '<div class="pt-card"><b>📄 СПРАВКА О ПРОГУЛАХ</b><br>Пропущено уроков (Н): <b>' + nk + '</b>' + (nk > 2 ? ' — рекомендация: приходить в Школу №1' : ' — поведение удовлетворительное') + '</div>';
+    } catch (e) {}
+    html += '<div class="wf-note">Госпортал TSG · работает на 120-м генераторе (почти всегда)</div>';
+  }
+  b.innerHTML = html;
+  const rb = document.getElementById('pt-reg-btn');
+  if (rb) rb.addEventListener('click', () => {
+    const nm = (document.getElementById('pt-name')?.value || '').trim();
+    if (!nm) { showMsg('🏛 Введи ФИО для регистрации'); return; }
+    const pp = portalLoad(); pp.name = nm; portalSave(pp);
+    playPop();
+    tsmAlert('ok', 'ГОСПОРТАЛ TSG', 'Регистрация завершена ✅', 'Добро пожаловать, ' + nm + '! Доступны все госуслуги.', false);
+    renderPortal();
+  });
+  const wb = document.getElementById('pt-wifi-btn');
+  if (wb) wb.addEventListener('click', () => {
+    const pp = portalLoad(); pp.schoolWifi = true; portalSave(pp);
+    playPop(); showMsg('🏛 Заявка на Wi-Fi школы одобрена! Пароль в Госпортале');
+    renderPortal();
+  });
+  const pb = document.getElementById('pt-pass-btn');
+  if (pb) pb.addEventListener('click', () => {
+    const pp = portalLoad(); pp.passport = Date.now() + 5000; portalSave(pp);
+    playPop(); showMsg('🏛 Паспорт заказан. Готовность: 5 секунд');
+    renderPortal();
+  });
+  b.querySelectorAll('[data-vacc]').forEach(el => el.addEventListener('click', () => {
+    const pp = portalLoad(); pp.vacc.push(el.dataset.vacc); portalSave(pp);
+    playPop(); showMsg('💉 Запись на прививку: ' + el.dataset.vacc);
+    renderPortal();
   }));
 }
 
@@ -8552,7 +8703,9 @@ function loop(now) {
     phoneTimeEl.textContent = tsmFmtTime(new Date());
     const s5 = net5GStrength();
     const b5 = '▮'.repeat(s5) + '▯'.repeat(4 - s5);
-    phoneNetEl.textContent = s5 ? netName() + ' ' + b5 : netName();
+    const wifiId = wifiConnectedId();
+    if (wifiId && wifiSignal(WIFI_NETS.find(n => n.id === wifiId)) > 0) phoneNetEl.textContent = '📶 ' + WIFI_NETS.find(n => n.id === wifiId).ssid;
+    else phoneNetEl.textContent = s5 ? netName() + ' ' + b5 : netName();
     if (phoneView === 'tv') drawPhoneTV();
     if (phoneView === 'net' && Math.random() < 0.02) renderNet();
   }
