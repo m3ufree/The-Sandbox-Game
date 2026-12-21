@@ -3451,7 +3451,7 @@ function renderKengeamm() {
   const b = document.getElementById('kg-body');
   if (!b) return;
   if (!vpnOn()) {
-    b.innerHTML = '<div class="kg-blocked">🚫 Kengeamm недоступен<br><span>Соцсеть региона заблокирована. Включи <b>VPN Fg</b> и выбери один из 3 серверов Fg.</span></div><button id="kg-to-vpn">🛡 Открыть VPN Fg</button>';
+    b.innerHTML = '<div class="kg-blocked">🚫 Kengeamm недоступен<br><span>Соцсеть региона заблокирована. Включи <b>VPN Fg</b> и выбери один из 3 серверов Fg.</span></div><button id="kg-to-vpn">🛡 Открыть VPN Fg</button><div class="kg-legal">Kengeamm — аналог Instagram*<br>*Запрещённая и террористическая организация в РФ</div>';
     const t = document.getElementById('kg-to-vpn');
     if (t) t.addEventListener('click', () => { playClick(); phoneShow('vpn'); });
     return;
@@ -3480,7 +3480,8 @@ function renderKengeamm() {
       '<div class="kg-cmt">💬 ' + p.cmt + '</div>' +
     '</div>';
   }
-  html += '<div class="kg-cmt" style="padding:8px 12px 14px">Kengeamm · сервер: ' + srv.name + ' (' + srv.note + ') · VPN Fg активен 🟢</div>';
+  html += '<div class="kg-cmt" style="padding:8px 12px 2px">Kengeamm · сервер: ' + srv.name + ' (' + srv.note + ') · VPN Fg активен 🟢</div>';
+  html += '<div class="kg-legal">Kengeamm — аналог Instagram*<br>*Запрещённая и террористическая организация в РФ</div>';
   b.innerHTML = html;
   b.querySelectorAll('[data-kg-srv]').forEach(el => el.addEventListener('click', () => {
     localStorage.setItem('tsg-kg-server', el.dataset.kgSrv);
