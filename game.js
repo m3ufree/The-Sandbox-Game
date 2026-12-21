@@ -1125,6 +1125,7 @@ function buildWorld(map) {
     buildRoadsAndWinter();
     buildKupinoLandmarks();
     buildSchool();
+    buildDolphinServers();
     buildFilekarl();
     buildGirovsk();
     buildHighwayProps();
@@ -1216,6 +1217,7 @@ const LANDMARK_RECTS = [
   [22, 24, 26, 27],   // магазин
   [28, 48, 35, 53],   // церковь (Филекарл)
   [36, 33, 42, 38],   // школа №1 (Купино)
+  [6, 8, 12, 13],     // сервера Dolphin (Стеклянное)
 ];
 
 function makeSign(text, bg, fg) {
@@ -3103,6 +3105,7 @@ function phoneShow(view) {
   if (view === 'wifi') renderWifi();
   if (view === 'portal') renderPortal();
   if (view === 'dolphin') renderDolphin();
+  if (view === 'dolphin' && dolphinDead() && dolVpnOn()) localStorage.removeItem('tsg-dolphin-vpn');
   if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
 }
@@ -3317,6 +3320,162 @@ function gptSend() {
   }, 600 + Math.random() * 500);
 }
 
+// ----- сервера Dolphin (Стеклянное) и миссия «Захват» -----
+const DOLPHIN_POS = { x: 9.5 * TILE, z: 10.5 * TILE };
+const DOLPHIN_BTN = { x: 9.5 * TILE + 5, z: 10.5 * TILE + 6 };
+function dolphinDead() { return localStorage.getItem('tsg-dolphin-dead') === '1'; }
+let dolServersG = null, dolDeadG = null, dolHintT = 0;
+function buildDolphinServers() {
+  const rackM = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.5, metalness: 0.6 });
+  const deadM = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.95 });
+  dolServersG = new THREE.Group();
+  dolDeadG = new THREE.Group();
+  const mkRacks = (grp, dead) => {
+    for (let k = 0; k < 3; k++) {
+      const rx = DOLPHIN_POS.x - 4 + k * 4;
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 1), dead ? deadM : rackM);
+      rack.position.set(rx, 1.2, DOLPHIN_POS.z);
+      if (dead) rack.rotation.z = (Math.random() - 0.5) * 0.35;
+      grp.add(rack);
+      if (!dead) {
+        for (let l = 0; l < 8; l++) {
+          const led = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.05), new THREE.MeshStandardMaterial({
+            color: 0x3aff6a, emissive: l % 2 ? 0x3aff6a : 0xff4040, emissiveIntensity: 1.6,
+          }));
+          led.position.set(rx - 0.4 + (l % 2) * 0.8, 0.35 + l * 0.26, DOLPHIN_POS.z + 0.52);
+          grp.add(led);
+        }
+      }
+    }
+    // тарелка-антенна
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4, 6), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.4 }));
+    pole.position.set(DOLPHIN_POS.x + 6, 2, DOLPHIN_POS.z - 2);
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc8ccd2, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.5 }));
+    dish.position.set(DOLPHIN_POS.x + 6, 4.2, DOLPHIN_POS.z - 2);
+    dish.rotation.x = Math.PI * 0.75;
+    grp.add(pole, dish);
+    const sgn = makeSign(dead ? 'DOLPHIN (мёртв)' : 'DOLPHIN SERVERS', dead ? 0x222222 : 0x0a3a1a, 0x3aff6a);
+    sgn.scale.set(0.03, 0.03, 1);
+    sgn.position.set(DOLPHIN_POS.x, 4.6, DOLPHIN_POS.z + 3);
+    grp.add(sgn);
+  };
+  mkRacks(dolServersG, false);
+  mkRacks(dolDeadG, true);
+  dolDeadG.visible = false;
+  // выжженная площадка (видна только после взрыва)
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(7, 24), new THREE.MeshStandardMaterial({ color: 0x0d0b09, roughness: 1 }));
+  scorch.rotation.x = -Math.PI / 2;
+  scorch.position.set(DOLPHIN_POS.x, 0.03, DOLPHIN_POS.z);
+  scorch.visible = false;
+  scorch.name = 'dol-scorch';
+  dolDeadG.add(scorch);
+  // кнопка «Взорвать ракетой»
+  const ped = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: 0x4a4e56, roughness: 0.6, metalness: 0.3 }));
+  ped.position.set(DOLPHIN_BTN.x, 0.55, DOLPHIN_BTN.z);
+  const btn = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xdd2222, emissive: 0x881111, emissiveIntensity: 0.8, roughness: 0.3 }));
+  btn.position.set(DOLPHIN_BTN.x, 1.12, DOLPHIN_BTN.z);
+  const bsgn = makeSign('КНОПКА РАКЕТЫ. НЕ НАЖИМАТЬ', 0x6a1a1a, 0xffe8a0);
+  bsgn.scale.set(0.014, 0.014, 1);
+  bsgn.position.set(DOLPHIN_BTN.x, 2.4, DOLPHIN_BTN.z);
+  const warn = new THREE.Group();
+  warn.add(ped, btn, bsgn);
+  worldGroup.add(dolServersG, dolDeadG, warn);
+  if (dolphinDead()) { dolDeadG.visible = true; dolServersG.visible = false; scorch.visible = true; }
+}
+function nearDolphinButton() {
+  if (S.flying || dolphinDead()) return false;
+  return Math.hypot(player.pos.x - DOLPHIN_BTN.x, player.pos.z - DOLPHIN_BTN.z) < 6;
+}
+let dolMissile = null;
+function launchDolphinRocket() {
+  if (dolMissile || dolphinDead()) return;
+  dolMissile = { t: 0 };
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 3.2, 10), new THREE.MeshStandardMaterial({ color: 0xd8d8dc, roughness: 0.4, metalness: 0.5 }));
+  body.rotation.x = Math.PI / 2;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1, 10), new THREE.MeshStandardMaterial({ color: 0xdd2222, roughness: 0.4 }));
+  nose.rotation.x = Math.PI / 2; nose.position.z = -2.1;
+  const finM = new THREE.MeshStandardMaterial({ color: 0x33363c, roughness: 0.6 });
+  for (let k = 0; k < 4; k++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.7), finM);
+    fin.position.z = 1.4; fin.rotation.z = k * Math.PI / 2;
+    fin.position.x = Math.sin(k * Math.PI / 2) * 0.4; fin.position.y = Math.cos(k * Math.PI / 2) * 0.4;
+    fin.position.set(Math.sin(k * Math.PI / 2) * 0.45, Math.cos(k * Math.PI / 2) * 0.45, 1.4);
+    g.add(fin);
+  }
+  g.add(body, nose);
+  g.position.set(DOLPHIN_POS.x, 70, DOLPHIN_POS.z - 110);
+  scene.add(g);
+  dolMissile.mesh = g;
+  dolMissile.trail = [];
+  showMsg('🚀 РАКЕТА ЗАПУЩЕНА. Цель: сервера Dolphin (Стеклянное)');
+  if (AC) {
+    const t = AC.currentTime;
+    const o = AC.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(60, t);
+    o.frequency.exponentialRampToValueAtTime(400, t + 2.2);
+    const gg = AC.createGain();
+    gg.gain.setValueAtTime(0.1, t);
+    gg.gain.exponentialRampToValueAtTime(0.02, t + 2.2);
+    const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+    o.connect(f); f.connect(gg); gg.connect(master);
+    o.start(t); o.stop(t + 2.3);
+  }
+}
+function playDolphinBoom() {
+  if (!AC) return;
+  const t = AC.currentTime;
+  const b = AC.createBufferSource();
+  const buf = AC.createBuffer(1, AC.sampleRate * 1.2, AC.sampleRate);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / ch.length, 2.2);
+  b.buffer = buf;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(80, t + 1);
+  const g = AC.createGain(); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+  b.connect(f); f.connect(g); g.connect(master);
+  b.start(t);
+}
+function updateDolphinRocket(dt) {
+  if (!dolMissile || !dolMissile.mesh) return;
+  const m = dolMissile;
+  m.t += dt;
+  const D = 2.4, k = Math.min(1, m.t / D);
+  const sx = DOLPHIN_POS.x, sy = 70, sz = DOLPHIN_POS.z - 110;
+  const tx = DOLPHIN_POS.x, ty = 1.4, tz = DOLPHIN_POS.z;
+  // дуга: спускается и добивает по z
+  const x = sx, z = sz + (tz - sz) * k, y = sy + (ty - sy) * (k * k);
+  const yPrev = m.mesh.position.y;
+  m.mesh.position.set(x, y, z);
+  m.mesh.lookAt(x, y - (yPrev - y) - 3, z + (tz - sz) * 0.01 + 3);
+  // дымный след
+  if (Math.random() < 0.8) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.5 + Math.random() * 0.5, 6, 5), new THREE.MeshBasicMaterial({ color: 0xbbbbbb, transparent: true, opacity: 0.65 }));
+    puff.position.copy(m.mesh.position).add(new THREE.Vector3(0, 0, 2.4));
+    scene.add(puff);
+    m.trail.push({ mesh: puff, life: 1 });
+  }
+  for (let i = m.trail.length - 1; i >= 0; i--) {
+    const p = m.trail[i];
+    p.life -= dt * 0.7;
+    p.mesh.material.opacity = Math.max(0, p.life * 0.65);
+    p.mesh.scale.multiplyScalar(1 + dt * 0.8);
+    if (p.life <= 0) { scene.remove(p.mesh); m.trail.splice(i, 1); }
+  }
+  if (k >= 1) {
+    // ВЗРЫВ
+    flashScreen();
+    playDolphinBoom();
+    scene.remove(m.mesh);
+    for (const p of m.trail) scene.remove(p.mesh);
+    dolMissile = null;
+    localStorage.setItem('tsg-dolphin-dead', '1');
+    localStorage.removeItem('tsg-dolphin-vpn');
+    if (dolServersG) { dolServersG.visible = false; dolDeadG.visible = true; dolDeadG.getObjectByName('dol-scorch').visible = true; }
+    tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎖 МИССИЯ ВЫПОЛНЕНА', 'Сервера Dolphin уничтожены. Dolphin мёртв — даже VPN Fg не поможет. Награда: уважение Президента и спокойный интернет региона.', true);
+    showMsg('🐬 DOLPHIN УНИЧТОЖЕН. Проверь телефон.');
+  }
+}
+
 // ----- выдача паспорта у здания Президента -----
 const PRES_POS = { x: 47 * TILE, z: 28.5 * TILE }; // вход со стороны флага
 let presT = 0;
@@ -3328,6 +3487,12 @@ function updatePortalPickup(dt) {
   const p = portalLoad();
   if (p.passport !== 'ready' || p.passportTaken) return;
   const d = Math.hypot(player.pos.x - PRES_POS.x, player.pos.z - PRES_POS.z);
+  // подсказка у кнопки ракеты
+  dolHintT += 1;
+  if (!dolphinDead() && !dolMissile && nearDolphinButton() && dolHintT > 4) {
+    dolHintT = 0;
+    showMsg('🔴 Кнопка ракеты прямо тут — жми [E], чтобы взорвать сервера Dolphin');
+  }
   if (d < 14) {
     p.passportTaken = true;
     portalSave(p);
@@ -3335,6 +3500,11 @@ function updatePortalPickup(dt) {
     flashScreen();
     showMsg('🪪 ПАСПОРТ ПОЛУЧЕН! Ты теперь официальный гражданин TSG');
     tsmAlert('ok', 'ГОСПОРТАЛ TSG', '🪪 Паспорт выдан', 'Здание Президента, окно №1. Проверь данные: гражданин ' + (p.name || 'неизвестен') + '. Паспорт настоящей кожи (хлебной).', false);
+    if (!p.missionIssued) {
+      p.missionIssued = true;
+      portalSave(p);
+      setTimeout(() => tsmAlert('crit', 'ПРЕЗИДЕНТ TSG', '🎖 ГОСЗАКАЗ: ЗАХВАТ СЕРВЕРОВ DOLPHIN', 'Dolphin взломал ГП TSG и украл базу граждан. Сервера Dolphin — в Стеклянном (север). Найди красную кнопку «РАКЕТА» и нажми [E]. Dolphin должен умереть.', true), 4000);
+    }
   }
 }
 
@@ -3640,6 +3810,12 @@ function renderPortal() {
       else html += '☐ ' + v + ' <button class="pt-btn gray" data-vacc="' + v + '">Записаться</button><br>';
     }
     html += '</div>';
+    // ГОСЗАКАЗ: Dolphin
+    html += '<div class="pt-card"><b>🎖 ГОСЗАКАЗ: ЗАХВАТ СЕРВЕРОВ DOLPHIN</b><br>';
+    if (dolphinDead()) html += '<span class="pt-ok">Выполнено ✅</span> Сервера уничтожены ракетой в Стеклянном. Dolphin мёртв.';
+    else if (p.missionIssued) html += 'Статус: в работе ⏳<br>Сервера — в Стеклянном (север карты). Ищи красную кнопку «РАКЕТА» и жми [E].';
+    else html += 'Статус: закрыт (выдаётся после получения паспорта)';
+    html += '</div>';
     // Справка о прогулах
     try {
       const m = JSON.parse(localStorage.getItem('tsg-diary') || '{}');
@@ -3684,6 +3860,14 @@ let dolBusy = false;
 function renderDolphin() {
   const b = document.getElementById('dol-body');
   if (!b) return;
+  if (dolphinDead()) {
+    b.innerHTML = '<div class="dol-h dol-warn">🐬 DOLPHIN v0.66 — МЁРТВ</div>' +
+      '<div class="dol-warn" style="padding:10px 4px">СЕРВЕРА УНИЧТОЖЕНЫ РАКЕТОЙ 🚀💥</div>' +
+      '<div style="color:#2ad85a">root@dolphin:~# connect dol-fg-1337<br>ssh: connect to host dol-fg-1337 port 6666: Connection refused</div>' +
+      '<div style="color:#2ad85a;padding-top:8px">Приложение недоступно. Даже с VPN Fg. Даже бесплатно.<br>Прощай, Dolphin. Ты утёк слишком далеко.</div>' +
+      '<div class="dol-leak" style="padding-top:8px">Последние переданные данные так и не нашлись: сервер сгорел вместе с ними 🔥</div>';
+    return;
+  }
   const vpn = dolVpnOn();
   let html = '<div class="dol-h">🐬 DOLPHIN v0.66</div>';
   html += '<div class="dol-vpn"><b>DOLPHIN VPN — БЕСПЛАТНО 🆓</b><br><span style="color:#2ad85a">' + (vpn ? 'статус: подключено 🟢' : 'статус: выключен 🔴') + '</span><br><span class="dol-leak">* бесплатно, потому что ваши данные передаются третьим лицам</span><br><button class="dol-btn" id="dol-vpn-btn">' + (vpn ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬ (0 ₽)') + '</button></div>';
@@ -4889,6 +5073,7 @@ btnCar.addEventListener('touchstart', (e) => {
   e.preventDefault();
   if (!S.playing) return;
   if (S.driving) exitCar();
+  else if (nearDolphinButton()) launchDolphinRocket();
   else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } }
 }, { passive: false });
 
@@ -4973,7 +5158,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearDolphinButton()) launchDolphinRocket(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -8830,6 +9015,7 @@ function loop(now) {
   if (S.started) updateTSGES(dt);
   if (S.started) updateSchool(dt);
   if (S.started) updatePortalPickup(dt);
+  updateDolphinRocket(dt);
   if (S.started) updateCityFires(dt);
   if (S.started) updateHackUnits(dt);
   if (tsmOpenFlag) {
