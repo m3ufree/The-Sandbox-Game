@@ -1150,8 +1150,6 @@ function buildWorld(map) {
     buildRoadsAndWinter();
     buildKupinoLandmarks();
     buildSchool();
-    buildDolphinServers();
-    hkBuildC4();
     buildFilekarl();
     buildGirovsk();
     buildHighwayProps();
@@ -1187,106 +1185,16 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') { spawnWorldCivs(); spawnServerWorkers(); spawnHotelNpcs(); spawnBoss2Npcs(); spawnBoss3Npcs(); }
+  if (map === 'world') { spawnWorldCivs(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
-}
-
-// ---------- Работники серверов Dolphin / HakerPlus ----------
-let pendingWorkerArrest = null;
-function spawnServerWorkers() {
-  const mk = (co, x, z) => {
-    const mesh = buildHumanoid({
-      shirt: co === 'dolphin' ? 0x1a5a2a : 0x6a1a2a,
-      pants: 0x25303a,
-      hair: [0x1a1410, 0x2c2c2c][randInt(2)],
-    });
-    const tag = makeSign(co === 'dolphin' ? 'DOLPHIN' : 'HAKERPLUS', co === 'dolphin' ? 0x1a3a2a : 0x3a1a2a, co === 'dolphin' ? 0x3aff6a : 0xff4a6a);
-    tag.scale.set(0.0032, 0.0032, 1);
-    tag.position.set(0, 2.2, 0);
-    mesh.add(tag);
-    mesh.position.set(x, 0, z);
-    scene.add(shadowify(mesh));
-    npcs.push({ mesh, type: 'worker', company: co, dir: rand(0, Math.PI * 2), t: rand(1, 3), animT: rand(0, 6), downT: 0, homeX: x, homeZ: z, atkCd: 0 });
-  };
-  mk('dolphin', DOLPHIN_POS.x - 3, DOLPHIN_POS.z + 4);
-  mk('hakerplus', DOLPHIN_POS.x + 4, DOLPHIN_POS.z + 5);
-}
-function updateWorker(n, dt) {
-  if (n.arrested) return;
-  const coDead = n.company === 'dolphin' ? dolphinDead() : hkDead();
-  const dx = player.pos.x - n.mesh.position.x, dz = player.pos.z - n.mesh.position.z;
-  const d = Math.hypot(dx, dz);
-  if (coDead) {
-    // компания мертва — работник грустно бродит и не трогает никого
-    n.t -= dt;
-    if (n.t <= 0) { n.dir = rand(0, Math.PI * 2); n.t = rand(3, 6); }
-    npcWalk(n, dt, 0.8);
-    if (d < 6 && !n.sadT) { n.sadT = 8; showMsg('😔 Работник ' + (n.company === 'dolphin' ? 'Dolphin' : 'HakerPlus') + ': «сервера… наши сервера…»'); }
-    if (n.sadT) n.sadT -= dt;
-    return;
-  }
-  if (!S.dead && d < 16) {
-    n.dir = Math.atan2(dx, dz);
-    if (d > 1.7) {
-      npcWalk(n, dt, 3.6);
-      if (d < 8 && Math.random() < 0.02) showMsg('🖥 Работник ' + n.company + ': «Ты взломал наши сервера?!»');
-    } else {
-      n.atkCd -= dt;
-      if (n.atkCd <= 0) {
-        n.atkCd = 0.8;
-        damagePlayer(14, 'worker');
-        playEek();
-        S.shakeT = Math.max(S.shakeT || 0, 0.25);
-      }
-    }
-    return;
-  }
-  // обычное блуждание у серверов
-  n.t -= dt;
-  const hd = Math.hypot(n.mesh.position.x - n.homeX, n.mesh.position.z - n.homeZ);
-  if (n.t <= 0) { n.dir = rand(0, Math.PI * 2); n.t = rand(2, 5); }
-  if (hd > 9) n.dir = Math.atan2(n.homeX - n.mesh.position.x, n.homeZ - n.mesh.position.z);
-  npcWalk(n, dt, 1.4);
-}
-function arrestWorker(n) {
-  if (!n || n.arrested) return;
-  n.arrested = true;
-  const polX = 16.5 * TILE, polZ = 35.5 * TILE;
-  n.mesh.position.set(polX + rand(-3, 3), 0, polZ - 3.2);
-  n.mesh.rotation.set(0, 0, 0);
-  showMsg('🚔 Полиция арестовала работника ' + n.company + '. Он в камере.');
 }
 
 // ---------- Отель «Третьякова» и миссия «Напади на босса» ----------
 const HOTEL_POS = { x: 27 * TILE, z: 16.5 * TILE };   // центр отеля
 const BOSS_POS = { x: 25 * TILE, z: 15 * TILE };      // номер 1 (северо-западный угол отеля)
 const KPP_POS = { x: 27 * TILE, z: 21 * TILE };       // КПП на улице перед отелем
-function spawnHotelNpcs() {
-  // стражники КПП — пропускают, потому что ты работаешь с государством
-  for (const [kx, kz] of [[KPP_POS.x - 4, KPP_POS.z], [KPP_POS.x + 4, KPP_POS.z]]) {
-    const mesh = buildHumanoid({ shirt: 0x2a3a2a, pants: 0x1c241c, cap: 0x1a241a });
-    const tag = makeSign('КПП', 0x1a2a1a, 0x8aff8a);
-    tag.scale.set(0.0032, 0.0032, 1);
-    tag.position.set(0, 2.2, 0);
-    mesh.add(tag);
-    mesh.position.set(kx, 0, kz);
-    scene.add(shadowify(mesh));
-    npcs.push({ mesh, type: 'prisoner', company: 'kpp', baseRy: Math.PI, animT: rand(0, 6) });
-  }
-  // босс в отпуске — номер 1
-  if (portalLoad().bossDone) return;
-  const mesh = buildHumanoid({ shirt: 0xf0e8d8, pants: 0xd8b878, hair: 0x2c2c2c });
-  const tag = makeSign('БОСС (В ОТПУСКЕ)', 0x3a2a1a, 0xffd88a);
-  tag.scale.set(0.0032, 0.0032, 1);
-  tag.position.set(0, 2.25, 0);
-  mesh.add(tag);
-  mesh.position.set(BOSS_POS.x, 0, BOSS_POS.z);
-  scene.add(shadowify(mesh));
-  npcs.push({ mesh, type: 'boss', hp: 350, animT: rand(0, 6), downT: 0, talkCd: 0 });
-}
-
 // ---------- Миссия «Второй Босс»: дом №4 в Припольше ----------
 const HOUSE4_POS = { x: 57 * TILE, z: 48 * TILE };    // центр дома №4 (Припольша)
 const BOSS2_POS = { x: 230, z: 190 };                 // лежит на кровати внутри
@@ -1353,43 +1261,6 @@ function buildBoss2House() {
   signB2.position.set(BOSS2_POS.x, 2.2, BOSS2_POS.z + 1.2);
   worldGroup.add(signB2);
 }
-function spawnBoss2Npcs() {
-  const tagFor = (mesh, text, bg, fg) => {
-    const tag = makeSign(text, bg, fg);
-    tag.scale.set(0.0032, 0.0032, 1);
-    tag.position.set(0, 2.2, 0);
-    mesh.add(tag);
-  };
-  // сын босса — свалил в Стеклянное в 19 лет
-  const sonMesh = buildHumanoid({ shirt: 0x3a6a8a, pants: 0x2c2c34, hair: 0x2c2c2c });
-  tagFor(sonMesh, 'СЫН БОССА (19)', 0x1a2a3a, 0x8acaff);
-  const sonC = tileCenter(16, 12);
-  sonMesh.position.set(sonC.x, 0, sonC.z);
-  scene.add(shadowify(sonMesh));
-  npcs.push({ mesh: sonMesh, type: 'son', baseRy: Math.PI, animT: rand(0, 6), talkCd: 0 });
-  // жена — внутри дома №4
-  const wifeMesh = buildHumanoid({ shirt: 0xd86a8a, pants: 0x6a4a5a, hair: 0x8a5a2c });
-  tagFor(wifeMesh, 'ЖЕНА БОССА', 0x3a1a2a, 0xffa8c8);
-  wifeMesh.position.set(HOUSE4_POS.x - 2.5, 0, HOUSE4_POS.z + 3.5);
-  scene.add(shadowify(wifeMesh));
-  npcs.push({ mesh: wifeMesh, type: 'wife', baseRy: 0, animT: rand(0, 6), talkCd: 0 });
-  // охрана — уже боится тебя (2 внутри, 1 у двери)
-  for (const [gx, gz] of [[HOUSE4_POS.x, HOUSE4_POS.z + 2], [HOUSE4_POS.x + 3.5, HOUSE4_POS.z + 3], [HOUSE4_POS.x - 2, HOUSE4_POS.z + 8.5]]) {
-    const mesh = buildHumanoid({ shirt: 0x2a2a3a, pants: 0x1c1c24, cap: 0x14141c });
-    tagFor(mesh, 'ОХРАНА БОССА', 0x1a1a24, 0xd8d8ff);
-    mesh.position.set(gx, 0, gz);
-    scene.add(shadowify(mesh));
-    npcs.push({ mesh, type: 'boss2guard', baseRy: Math.PI, animT: rand(0, 6), talkCd: 0 });
-  }
-  // второй босс — лежит на кровати (если ещё жив)
-  if (portalLoad().boss2Done) return;
-  const mesh = buildHumanoid({ shirt: 0xf0e8d8, pants: 0xd8b878, hair: 0x2c2c2c });
-  mesh.position.set(BOSS2_POS.x, 1.05, BOSS2_POS.z);
-  mesh.rotation.x = -Math.PI / 2;
-  scene.add(shadowify(mesh));
-  npcs.push({ mesh, type: 'boss2', hp: 500, animT: 0, downT: 0, talkCd: 0 });
-}
-
 // ---------- Миссия «Резня на 3 босса»: отель +12 этажей, лифт, 4 этаж ----------
 const LIFT_LOBBY = { x: 108, z: 71 };                 // лифт в холле отеля
 const LIFT_FLOOR4 = { x: 126, z: 66 };                // лифт на «4 этаже» (пристройка)
@@ -1535,76 +1406,6 @@ function useLift() {
     showMsg('🛗 ЛИФТ: 1 ЭТАЖ (холл отеля).');
   }
 }
-function spawnBoss3Npcs() {
-  if (portalLoad().boss3Done) return;
-  const tagFor = (mesh, text, bg, fg) => {
-    const tag = makeSign(text, bg, fg);
-    tag.scale.set(0.0032, 0.0032, 1);
-    tag.position.set(0, 2.2, 0);
-    mesh.add(tag);
-  };
-  // охрана с оружием — стреляет, но не туда
-  for (const [gx, gz, first] of [[126, 62, true], [131, 66, false]]) {
-    const mesh = buildHumanoid({ shirt: 0x2a2a3a, pants: 0x1c1c24, cap: 0x14141c });
-    tagFor(mesh, 'ОХРАНА БОССА №3', 0x1a1a24, 0xffd8d8);
-    mesh.position.set(gx, 0, gz);
-    scene.add(shadowify(mesh));
-    npcs.push({ mesh, type: 'boss3guard', first, baseRy: Math.PI, animT: rand(0, 6), talkCd: 0, shootT: rand(1, 2), reloading: false, fled: false });
-  }
-  // жена третьего босса — у входа в спальню
-  const wifeMesh = buildHumanoid({ shirt: 0xd8a83a, pants: 0x6a5a2a, hair: 0x1a1410 });
-  tagFor(wifeMesh, 'ЖЕНА БОССА №3', 0x3a2a1a, 0xffd88a);
-  wifeMesh.position.set(129, 0, 65);
-  scene.add(shadowify(wifeMesh));
-  npcs.push({ mesh: wifeMesh, type: 'boss3wife', baseRy: 0, animT: rand(0, 6), talkCd: 0, met: false, understood: false });
-  // третий босс — спит на кровати
-  const mesh = buildHumanoid({ shirt: 0xf0e8d8, pants: 0xd8b878, hair: 0x2c2c2c });
-  mesh.position.set(133.5, 1.05, 62);
-  mesh.rotation.x = -Math.PI / 2;
-  scene.add(shadowify(mesh));
-  npcs.push({ mesh, type: 'boss3', hp: 300, animT: 0, downT: 0, awake: false, scriptT: 0, talkCd: 0 });
-}
-function wakeBoss3(n) {
-  if (n.awake) return;
-  n.awake = true;
-  n.mesh.rotation.x = 0;
-  n.mesh.position.y = 0;
-  n.scriptT = 0;
-  n.mesh.rotation.y = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-}
-function updateBoss3Guard(n, dt) {
-  n.animT += dt;
-  n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
-  const gd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-  if (n.fled) {
-    // убегает домой (в Гировск)
-    const hx = 10 * TILE, hz = 50 * TILE;
-    n.dir = Math.atan2(hx - n.mesh.position.x, hz - n.mesh.position.z);
-    npcWalk(n, dt, 4.4);
-    return;
-  }
-  // смотрит на тебя и дрожит — стреляет, но не туда
-  n.mesh.rotation.y = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z) + Math.sin(n.animT * 13) * 0.14;
-  if (gd < 14 && !n.reloading) {
-    n.shootT -= dt;
-    if (n.shootT <= 0) {
-      n.shootT = rand(1.6, 2.8);
-      playShot('pistol');
-      const from = n.mesh.position.clone(); from.y = 1.5;
-      const to = player.pos.clone(); to.x += rand(-4, 4); to.y += rand(-0.5, 2); to.z += rand(-4, 4);
-      addTracer(from, to);
-      if (Math.random() < 0.25) showMsg('😬 Охрана стреляет… и снова не туда!');
-    }
-  }
-  if (n.first && !n.reloadDone && gd < 12) {
-    n.reloadDone = true;
-    n.reloading = true;
-    showMsg('🔫 Охранник перезаряжает пистолет… щёлк-щёлк!');
-    setTimeout(() => showMsg('🎯 Он беззащитен — стреляй в него в голову!'), 1200);
-    setTimeout(() => { n.reloading = false; }, 4000);
-  }
-}
-
 // ---------- Regional NPC spawn for the open world ----------
 function spawnCivAt(x, z) {
   const mesh = buildHumanoid({
@@ -1657,7 +1458,6 @@ const LANDMARK_RECTS = [
   [22, 24, 26, 27],   // магазин
   [28, 48, 35, 53],   // церковь (Филекарл)
   [36, 33, 42, 38],   // школа №1 (Купино)
-  [6, 8, 12, 13],     // сервера Dolphin (Стеклянное)
   [24, 14, 29, 18],   // отель «Третьякова» (ул. Третьякова)
   [30, 14, 34, 18],   // пристройка отеля — «4 этаж» (третий босс)
 ];
@@ -2959,25 +2759,24 @@ function buildKupinoLandmarks() {
   mkBars(polX - 4.5, polX - 0.8);
   mkBars(polX + 0.8, polX + 4.5);
   worldGroup.add(polRoof, polFloor, polLamp);
-  // заключённые: половина — работники серверов, половина — обычные преступники
+  // заключённые участка
   const PRIS = [
-    { x: polX - 4.2, co: 'dolphin' }, { x: polX - 2.6, co: null }, { x: polX - 1.0, co: 'hakerplus' },
-    { x: polX + 1.0, co: null }, { x: polX + 2.6, co: 'dolphin' }, { x: polX + 4.2, co: null },
+    { x: polX - 4.2 }, { x: polX - 2.6 }, { x: polX - 1.0 },
+    { x: polX + 1.0 }, { x: polX + 2.6 }, { x: polX + 4.2 },
   ];
   for (const p of PRIS) {
-    const isW = !!p.co;
     const mesh = buildHumanoid({
-      shirt: p.co === 'dolphin' ? 0x1a5a2a : p.co === 'hakerplus' ? 0x6a1a2a : 0x8a6a2a,
+      shirt: 0x8a6a2a,
       pants: 0x2c2c34,
       hair: 0x2c2c2c,
     });
     mesh.position.set(p.x, 0, polZ - 3.2);
-    const tag = makeSign(isW ? (p.co === 'dolphin' ? 'РАБОТНИК DOLPHIN' : 'РАБОТНИК HAKERPLUS') : 'ПРЕСТУПНИК', isW ? 0x1a3a2a : 0x3a3020, 0xd8d4c8);
+    const tag = makeSign('ПРЕСТУПНИК', 0x3a3020, 0xd8d4c8);
     tag.scale.set(0.0035, 0.0035, 1);
     tag.position.set(0, 2.15, 0);
     mesh.add(tag);
     scene.add(shadowify(mesh));
-    npcs.push({ mesh, type: 'prisoner', company: p.co, baseRy: 0, animT: rand(0, 6) });
+    npcs.push({ mesh, type: 'prisoner', baseRy: 0, animT: rand(0, 6) });
   }
   const signSt = makeSign('ПОЛИЦИЯ', 0x1a2a6a, 0x9ecbff);
   signSt.position.set(polX, 7.2, polZ + 1.25 * TILE + 0.15);
@@ -3681,9 +3480,6 @@ function phoneShow(view) {
   if (view === 'kengeamm') renderKengeamm();
   if (view === 'wifi') renderWifi();
   if (view === 'portal') renderPortal();
-  if (view === 'dolphin') renderDolphin();
-  if (view === 'hakerplus') renderHakerPlus();
-  if (view === 'dolphin' && dolphinDead() && dolVpnOn()) localStorage.removeItem('tsg-dolphin-vpn');
   if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
 }
@@ -3898,170 +3694,6 @@ function gptSend() {
   }, 600 + Math.random() * 500);
 }
 
-// ----- сервера Dolphin (Стеклянное) и миссия «Захват» -----
-const DOLPHIN_POS = { x: 9.5 * TILE, z: 10.5 * TILE };
-const DOLPHIN_BTN = { x: 9.5 * TILE + 5, z: 10.5 * TILE + 6 };
-function dolphinDead() { return localStorage.getItem('tsg-dolphin-dead') === '1'; }
-let dolServersG = null, dolDeadG = null, dolHintT = 0, dolBtnMesh = null;
-function buildDolphinServers() {
-  const rackM = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.5, metalness: 0.6 });
-  const deadM = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.95 });
-  dolServersG = new THREE.Group();
-  dolDeadG = new THREE.Group();
-  const mkRacks = (grp, dead) => {
-    for (let k = 0; k < 3; k++) {
-      const rx = DOLPHIN_POS.x - 4 + k * 4;
-      const rack = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 1), dead ? deadM : rackM);
-      rack.position.set(rx, 1.2, DOLPHIN_POS.z);
-      if (dead) rack.rotation.z = (Math.random() - 0.5) * 0.35;
-      grp.add(rack);
-      if (!dead) {
-        for (let l = 0; l < 8; l++) {
-          const led = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.05), new THREE.MeshStandardMaterial({
-            color: 0x3aff6a, emissive: l % 2 ? 0x3aff6a : 0xff4040, emissiveIntensity: 1.6,
-          }));
-          led.position.set(rx - 0.4 + (l % 2) * 0.8, 0.35 + l * 0.26, DOLPHIN_POS.z + 0.52);
-          grp.add(led);
-        }
-      }
-    }
-    // тарелка-антенна
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4, 6), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.4 }));
-    pole.position.set(DOLPHIN_POS.x + 6, 2, DOLPHIN_POS.z - 2);
-    const dish = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc8ccd2, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.5 }));
-    dish.position.set(DOLPHIN_POS.x + 6, 4.2, DOLPHIN_POS.z - 2);
-    dish.rotation.x = Math.PI * 0.75;
-    grp.add(pole, dish);
-    const sgn = makeSign(dead ? 'DOLPHIN (мёртв)' : 'DOLPHIN SERVERS', dead ? 0x222222 : 0x0a3a1a, 0x3aff6a);
-    sgn.scale.set(0.03, 0.03, 1);
-    sgn.position.set(DOLPHIN_POS.x, 4.6, DOLPHIN_POS.z + 3);
-    grp.add(sgn);
-  };
-  mkRacks(dolServersG, false);
-  mkRacks(dolDeadG, true);
-  dolDeadG.visible = false;
-  // выжженная площадка (видна только после взрыва)
-  const scorch = new THREE.Mesh(new THREE.CircleGeometry(7, 24), new THREE.MeshStandardMaterial({ color: 0x0d0b09, roughness: 1 }));
-  scorch.rotation.x = -Math.PI / 2;
-  scorch.position.set(DOLPHIN_POS.x, 0.03, DOLPHIN_POS.z);
-  scorch.visible = false;
-  scorch.name = 'dol-scorch';
-  dolDeadG.add(scorch);
-  // кнопка «Взорвать ракетой»
-  const ped = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: 0x4a4e56, roughness: 0.6, metalness: 0.3 }));
-  ped.position.set(DOLPHIN_BTN.x, 0.55, DOLPHIN_BTN.z);
-  const btn = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xdd2222, emissive: 0x881111, emissiveIntensity: 0.8, roughness: 0.3 }));
-  dolBtnMesh = btn;
-  btn.position.set(DOLPHIN_BTN.x, 1.12, DOLPHIN_BTN.z);
-  const bsgn = makeSign('КНОПКА РАКЕТЫ. НЕ НАЖИМАТЬ', 0x6a1a1a, 0xffe8a0);
-  bsgn.scale.set(0.014, 0.014, 1);
-  bsgn.position.set(DOLPHIN_BTN.x, 2.4, DOLPHIN_BTN.z);
-  const warn = new THREE.Group();
-  warn.add(ped, btn, bsgn);
-  worldGroup.add(dolServersG, dolDeadG, warn);
-  if (dolphinDead()) { dolDeadG.visible = true; dolServersG.visible = false; scorch.visible = true; }
-}
-function nearDolphinButton() {
-  if (S.flying || dolphinDead()) return false;
-  return Math.hypot(player.pos.x - DOLPHIN_BTN.x, player.pos.z - DOLPHIN_BTN.z) < 12;
-}
-function dolphinReset() {
-  localStorage.removeItem('tsg-dolphin-dead');
-  localStorage.removeItem('tsg-dolphin-vpn');
-  const p = portalLoad(); p.missionIssued = false; portalSave(p);
-  showMsg('🐬 Сервера Dolphin восстановлены! Перезагружаю мир…');
-  setTimeout(() => location.reload(), 1200);
-}
-let dolMissile = null;
-function launchDolphinRocket() {
-  if (dolMissile || dolphinDead()) return;
-  dolMissile = { t: 0 };
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 3.2, 10), new THREE.MeshStandardMaterial({ color: 0xd8d8dc, roughness: 0.4, metalness: 0.5 }));
-  body.rotation.x = Math.PI / 2;
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1, 10), new THREE.MeshStandardMaterial({ color: 0xdd2222, roughness: 0.4 }));
-  nose.rotation.x = Math.PI / 2; nose.position.z = -2.1;
-  const finM = new THREE.MeshStandardMaterial({ color: 0x33363c, roughness: 0.6 });
-  for (let k = 0; k < 4; k++) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.7), finM);
-    fin.position.z = 1.4; fin.rotation.z = k * Math.PI / 2;
-    fin.position.x = Math.sin(k * Math.PI / 2) * 0.4; fin.position.y = Math.cos(k * Math.PI / 2) * 0.4;
-    fin.position.set(Math.sin(k * Math.PI / 2) * 0.45, Math.cos(k * Math.PI / 2) * 0.45, 1.4);
-    g.add(fin);
-  }
-  g.add(body, nose);
-  g.position.set(DOLPHIN_POS.x, 70, DOLPHIN_POS.z - 110);
-  scene.add(g);
-  dolMissile.mesh = g;
-  dolMissile.trail = [];
-  showMsg('🚀 РАКЕТА ЗАПУЩЕНА. Цель: сервера Dolphin (Стеклянное)');
-  if (AC) {
-    const t = AC.currentTime;
-    const o = AC.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(60, t);
-    o.frequency.exponentialRampToValueAtTime(400, t + 2.2);
-    const gg = AC.createGain();
-    gg.gain.setValueAtTime(0.1, t);
-    gg.gain.exponentialRampToValueAtTime(0.02, t + 2.2);
-    const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
-    o.connect(f); f.connect(gg); gg.connect(master);
-    o.start(t); o.stop(t + 2.3);
-  }
-}
-function playDolphinBoom() {
-  if (!AC) return;
-  const t = AC.currentTime;
-  const b = AC.createBufferSource();
-  const buf = AC.createBuffer(1, AC.sampleRate * 1.2, AC.sampleRate);
-  const ch = buf.getChannelData(0);
-  for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / ch.length, 2.2);
-  b.buffer = buf;
-  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(80, t + 1);
-  const g = AC.createGain(); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
-  b.connect(f); f.connect(g); g.connect(master);
-  b.start(t);
-}
-function updateDolphinRocket(dt) {
-  if (!dolMissile || !dolMissile.mesh) return;
-  const m = dolMissile;
-  m.t += dt;
-  const D = 2.4, k = Math.min(1, m.t / D);
-  const sx = DOLPHIN_POS.x, sy = 70, sz = DOLPHIN_POS.z - 110;
-  const tx = DOLPHIN_POS.x, ty = 1.4, tz = DOLPHIN_POS.z;
-  // дуга: спускается и добивает по z
-  const x = sx, z = sz + (tz - sz) * k, y = sy + (ty - sy) * (k * k);
-  const yPrev = m.mesh.position.y;
-  m.mesh.position.set(x, y, z);
-  m.mesh.lookAt(x, y - (yPrev - y) - 3, z + (tz - sz) * 0.01 + 3);
-  // дымный след
-  if (Math.random() < 0.8) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.5 + Math.random() * 0.5, 6, 5), new THREE.MeshBasicMaterial({ color: 0xbbbbbb, transparent: true, opacity: 0.65 }));
-    puff.position.copy(m.mesh.position).add(new THREE.Vector3(0, 0, 2.4));
-    scene.add(puff);
-    m.trail.push({ mesh: puff, life: 1 });
-  }
-  for (let i = m.trail.length - 1; i >= 0; i--) {
-    const p = m.trail[i];
-    p.life -= dt * 0.7;
-    p.mesh.material.opacity = Math.max(0, p.life * 0.65);
-    p.mesh.scale.multiplyScalar(1 + dt * 0.8);
-    if (p.life <= 0) { scene.remove(p.mesh); m.trail.splice(i, 1); }
-  }
-  if (k >= 1) {
-    // ВЗРЫВ
-    flashScreen();
-    playDolphinBoom();
-    scene.remove(m.mesh);
-    for (const p of m.trail) scene.remove(p.mesh);
-    dolMissile = null;
-    localStorage.setItem('tsg-dolphin-dead', '1');
-    localStorage.removeItem('tsg-dolphin-vpn');
-    if (dolServersG) { dolServersG.visible = false; dolDeadG.visible = true; dolDeadG.getObjectByName('dol-scorch').visible = true; }
-    tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎖 МИССИЯ ВЫПОЛНЕНА', 'Сервера Dolphin уничтожены. Dolphin мёртв — даже VPN Fg не поможет. Награда: уважение Президента и спокойный интернет региона.', true);
-    showMsg('🐬 DOLPHIN УНИЧТОЖЕН. Проверь телефон.');
-  }
-}
-
 // ----- выдача паспорта у здания Президента -----
 const PRES_POS = { x: 47 * TILE, z: 28.5 * TILE }; // вход со стороны флага
 let presT = 0;
@@ -4072,39 +3704,6 @@ function updatePortalPickup(dt) {
   if (presT < 1) return;
   presT = 0;
   const p = portalLoad();
-  // ---- подсказки миссии «Напади на босса» (работают всегда) ----
-  if (p.bossMission && !p.bossDone) {
-    bossHintT += 1;
-    const dk = Math.hypot(player.pos.x - KPP_POS.x, player.pos.z - KPP_POS.z);
-    const dh = Math.hypot(player.pos.x - HOTEL_POS.x, player.pos.z - HOTEL_POS.z);
-    if (dk < 12 && !p.bossKpp) {
-      p.bossKpp = true;
-      portalSave(p);
-      bossHintT = 0;
-      showMsg('👮 КПП: «Проходи. Ты же работаешь с государством… Ладно.»');
-    } else if (dh < 14 && bossHintT > 4) {
-      bossHintT = 0;
-      showMsg('🏨 ОТЕЛЬ «ТРЕТЬЯКОВА». Босс ждёт в номере 1 — внутри и налево.');
-    }
-  }
-  // ---- подсказки миссии «Второй Босс» ----
-  if (p.boss2Mission && !p.boss2Done) {
-    bossHintT += 1;
-    const d4 = Math.hypot(player.pos.x - HOUSE4_POS.x, player.pos.z - HOUSE4_POS.z);
-    if (d4 < 16 && bossHintT > 4) {
-      bossHintT = 0;
-      showMsg('🏠 ДОМ №4. Второй босс лежит внутри. Охрана уже боится тебя.');
-    }
-  }
-  // ---- подсказки миссии «Резня на 3 босса» ----
-  if (p.boss3Mission && !p.boss3Done) {
-    bossHintT += 1;
-    const dH = Math.hypot(player.pos.x - 108, player.pos.z - 82);
-    if (dH < 18 && bossHintT > 4) {
-      bossHintT = 0;
-      showMsg('🏗 Отель стал на 12 этажей выше! Лифт в холле — [E] рядом с ним. Третий босс на 4 этаже.');
-    }
-  }
   // ---- подсказка у лифта и лестницы (работает всегда) ----
   bossHintT += 1;
   const dLift1 = Math.hypot(player.pos.x - LIFT_LOBBY.x, player.pos.z - LIFT_LOBBY.z);
@@ -4122,12 +3721,6 @@ function updatePortalPickup(dt) {
   }
   if (p.passport !== 'ready' || p.passportTaken) return;
   const d = Math.hypot(player.pos.x - PRES_POS.x, player.pos.z - PRES_POS.z);
-  // подсказка у кнопки ракеты
-  dolHintT += 1;
-  if (!dolphinDead() && !dolMissile && nearDolphinButton() && dolHintT > 4) {
-    dolHintT = 0;
-    showMsg('🔴 Кнопка ракеты прямо тут — жми [E], чтобы взорвать сервера Dolphin');
-  }
   if (d < 14) {
     p.passportTaken = true;
     portalSave(p);
@@ -4135,11 +3728,6 @@ function updatePortalPickup(dt) {
     flashScreen();
     showMsg('🪪 ПАСПОРТ ПОЛУЧЕН! Ты теперь официальный гражданин TSG');
     tsmAlert('ok', 'ГОСПОРТАЛ TSG', '🪪 Паспорт выдан', 'Здание Президента, окно №1. Проверь данные: гражданин ' + (p.name || 'неизвестен') + '. Паспорт настоящей кожи (хлебной).', false);
-    if (!p.missionIssued) {
-      p.missionIssued = true;
-      portalSave(p);
-      setTimeout(() => tsmAlert('crit', 'ПРЕЗИДЕНТ TSG', '🎖 ГОСЗАКАЗ: ЗАХВАТ СЕРВЕРОВ DOLPHIN', 'Dolphin взломал ГП TSG и украл базу граждан. Сервера Dolphin — в Стеклянном (север). Найди красную кнопку «РАКЕТА» и нажми [E]. Dolphin должен умереть.', true), 4000);
-    }
   }
 }
 
@@ -4445,33 +4033,6 @@ function renderPortal() {
       else html += '☐ ' + v + ' <button class="pt-btn gray" data-vacc="' + v + '">Записаться</button><br>';
     }
     html += '</div>';
-    // ГОСЗАКАЗ: Dolphin
-    html += '<div class="pt-card"><b>🎖 ГОСЗАКАЗ: ЗАХВАТ СЕРВЕРОВ DOLPHIN</b><br>';
-    if (dolphinDead()) html += '<span class="pt-ok">Выполнено ✅</span> Сервера уничтожены ракетой в Стеклянном. Dolphin мёртв.';
-    else if (p.missionIssued) html += 'Статус: в работе ⏳<br>Сервера — в Стеклянном (север карты). Ищи красную кнопку «РАКЕТА» и жми [E].';
-    else html += 'Статус: закрыт (выдаётся после получения паспорта)';
-    html += '</div>';
-    // ГОСЗАКАЗ: Напади на босса
-    html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: НАПАДИ НА БОССА</b><br>';
-    if (p.bossDone) html += '<span class="pt-ok">Выполнено ✅</span> Босс ликвидирован в отеле «Третьякова». Государство довольно.';
-    else if (p.bossMission) html += 'Статус: в работе ⏳<br>Босс в отпуске 🍹 — отель на ул. Третьякова (север Купино), номер 1. КПП пропустит: ты работаешь с государством. Дробовик и нож — в рюкзаке [B].';
-    else if (dolphinDead()) html += 'Новый заказ! Босс серверов ушёл в отпуск 🍹 <b>Гос. сбор: 1 трлн</b><button class="pt-btn" id="pt-boss-btn">Принять миссию</button>';
-    else html += 'Статус: закрыт (сначала — захват серверов Dolphin)';
-    html += '</div>';
-    // ГОСЗАКАЗ: Второй Босс
-    html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: ВТОРОЙ БОСС</b><br>';
-    if (p.boss2Done) html += '<span class="pt-ok">Выполнено ✅</span> Второй босс ликвидирован в Припольше. Наследство: 1 трлн монет.';
-    else if (p.boss2Mission) html += 'Статус: в работе ⏳<br>Второй босс отдыхает в Припольше (юго-восток, только самолётом TSGA), дом №4. Лежит на кровати. Охрана уже боится тебя — можно стрелять и в неё, государство не против. Жена и сын не в счёт.';
-    else if (p.bossDone) html += 'Второй босс в Припольше, дом №4 🏖 У него жена, триллион монет и сын, который свалил в Стеклянное. Охрана уже боится тебя. <b>Гос. сбор: 1 трлн</b><button class="pt-btn" id="pt-boss2-btn">Принять миссию</button>';
-    else html += 'Статус: закрыт (сначала — первый босс в отеле)';
-    html += '</div>';
-    // ГОСЗАКАЗ: Резня на 3 босса
-    html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА</b><br>';
-    if (p.boss3Done) html += '<span class="pt-ok">Выполнено ✅</span> Резня на 3 босса завершена. Наследство: 3 трлн монет.';
-    else if (p.boss3Mission) html += 'Статус: в работе ⏳<br>Отель «Третьякова» надстроили на 12 этажей! Лифт в холле → жми [E] → 4 этаж. Там третий босс спит, охрана с оружием (стреляет, но не туда) и жена.';
-    else if (p.boss2Done) html += 'Отель «Третьякова» надстроили на 12 этажей 🏗 Третий босс на 4 этаже с охраной. Лифт в холле. <b>Гос. сбор: 1 трлн</b><button class="pt-btn" id="pt-boss3-btn">Принять миссию</button>';
-    else html += 'Статус: закрыт (сначала — второй босс в Припольше)';
-    html += '</div>';
     // Справка о прогулах
     try {
       const m = JSON.parse(localStorage.getItem('tsg-diary') || '{}');
@@ -4502,331 +4063,11 @@ function renderPortal() {
     playPop(); showMsg('🏛 Паспорт заказан. Готовность: 5 секунд');
     renderPortal();
   });
-  const bb = document.getElementById('pt-boss-btn');
-  if (bb) bb.addEventListener('click', () => {
-    const pp = portalLoad(); pp.bossMission = true; portalSave(pp);
-    addCoins(-1e12);
-    showMsg('🏛 Гос. сбор за принятие миссии: −1 000 000 000 000 монет');
-    giveItem('gun-shotgun');
-    giveItem('machete');
-    playPop();
-    tsmAlert('crit', 'ПРЕЗИДЕНТ TSG', '🎯 ГОСЗАКАЗ: НАПАДИ НА БОССА', 'Босс серверов скрылся в отеле «Третьякова» (север Купино) — он в отпуске, номер 1. КПП пропустит: ты работаешь с государством. Дробовик и нож уже в рюкзаке [B]. Убей босса — государство одобрит, ареста не будет.', true);
-    renderPortal();
-  });
-  const b2 = document.getElementById('pt-boss2-btn');
-  if (b2) b2.addEventListener('click', () => {
-    const pp = portalLoad(); pp.boss2Mission = true; portalSave(pp);
-    addCoins(-1e12);
-    showMsg('🏛 Гос. сбор за принятие миссии: −1 000 000 000 000 монет');
-    giveItem('gun-rifle');
-    playPop();
-    tsmAlert('crit', 'ПРЕЗИДЕНТ TSG', '🎯 ГОСЗАКАЗ: ВТОРОЙ БОСС', 'Второй босс отдыхает в Припольше (юго-восток, граница закрыта — только самолётом TSGA с аэропорта). Дом №4: он лежит на кровати, рядом жена и триллион монет. Его сын свалил в Стеклянное в 19 лет — папа был злой каждый день. Охрана уже боится тебя: стреляй в охрану и в босса, государство одобряет ✅. Автомат в рюкзаке [B].', true);
-    renderPortal();
-  });
-  const b3 = document.getElementById('pt-boss3-btn');
-  if (b3) b3.addEventListener('click', () => {
-    const pp = portalLoad(); pp.boss3Mission = true; portalSave(pp);
-    addCoins(-1e12);
-    showMsg('🏛 Гос. сбор за принятие миссии: −1 000 000 000 000 монет');
-    playPop();
-    tsmAlert('crit', 'ПРЕЗИДЕНТ TSG', '🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА', 'Отель «Третьякова» надстроили на 12 этажей — там прячется третий босс, 4 этаж. В холле отеля теперь ЛИФТ: подойди и жми [E]. Охрана с оружием (стреляет, но не туда), жена может не понять. Государство одобряет всё ✅.', true);
-    renderPortal();
-  });
   b.querySelectorAll('[data-vacc]').forEach(el => el.addEventListener('click', () => {
     const pp = portalLoad(); pp.vacc.push(el.dataset.vacc); portalSave(pp);
     playPop(); showMsg('💉 Запись на прививку: ' + el.dataset.vacc);
     renderPortal();
   }));
-}
-
-// ----- Dolphin (хакерское приложение) -----
-function dolVpnOn() { return localStorage.getItem('tsg-dolphin-vpn') === '1'; }
-const DOL_LEAKS = ['рекламодателям Купино', 'курицам Стеклянного', 'директору Школы №1', 'курьерам Авторынка Филекарл', '120-му генератору', 'бабушкам у подъезда', 'серверу Припольши', 'TSGES (аварийному каналу)'];
-let dolBusy = false;
-function renderDolphin() {
-  const b = document.getElementById('dol-body');
-  if (!b) return;
-  if (dolphinDead()) {
-    b.innerHTML = '<div class="dol-h dol-warn">🐬 DOLPHIN v0.66 — МЁРТВ</div>' +
-      '<div class="dol-warn" style="padding:10px 4px">СЕРВЕРА УНИЧТОЖЕНЫ РАКЕТОЙ 🚀💥</div>' +
-      '<div style="color:#2ad85a">root@dolphin:~# connect dol-fg-1337<br>ssh: connect to host dol-fg-1337 port 6666: Connection refused</div>' +
-      '<div style="color:#2ad85a;padding-top:8px">Приложение недоступно. Даже с VPN Fg. Даже бесплатно.<br>Прощай, Dolphin. Ты утёк слишком далеко.</div>' +
-      '<div class="dol-leak" style="padding-top:8px">Последние переданные данные так и не нашлись: сервер сгорел вместе с ними 🔥</div>';
-    return;
-  }
-  const vpn = dolVpnOn();
-  let html = '<div class="dol-h">🐬 DOLPHIN v0.66</div>';
-  html += '<div class="dol-vpn"><b>DOLPHIN VPN — БЕСПЛАТНО 🆓</b><br><span style="color:#2ad85a">' + (vpn ? 'статус: подключено 🟢' : 'статус: выключен 🔴') + '</span><br><span class="dol-leak">* бесплатно, потому что ваши данные передаются третьим лицам</span><br><button class="dol-btn" id="dol-vpn-btn">' + (vpn ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬ (0 ₽)') + '</button></div>';
-  html += '<div style="color:#2ad85a">ИНСТРУМЕНТЫ:</div>';
-  html += '<button class="dol-btn" data-dol="wifi" ' + (vpn ? '' : 'disabled') + '>🌊 Взломать Wi-Fi региона</button>';
-  html += '<button class="dol-btn" data-dol="diary" ' + (vpn ? '' : 'disabled') + '>🌊 Отменить Н и СМ в Дневнике НСО</button>';
-  html += '<button class="dol-btn" data-dol="dpass" ' + (vpn ? '' : 'disabled') + '>🌊 Узнать пароль от Дневника НСО</button>';
-  html += '<button class="dol-btn" data-dol="gptsg" ' + (vpn ? '' : 'disabled') + '>🌊 Узнать пароль от ГП TSG</button>';
-  html += '<div id="dol-log" class="dol-log">root@dolphin:~# ' + (dolBusy ? 'запуск эксплойта…' : 'жду команд_') + '</div>';
-  b.innerHTML = html;
-  document.getElementById('dol-vpn-btn').addEventListener('click', () => {
-    if (dolVpnOn()) {
-      localStorage.removeItem('tsg-dolphin-vpn');
-      playClick(); showMsg('🐬 Dolphin VPN отключён. Данные уже утекли, но ладно.');
-      renderDolphin();
-      return;
-    }
-    dolHackLog([
-      'запуск dolphin-vpn --free…',
-      'поиск бесплатного сервера… найден: dol-fg-1337',
-      'шифрование трафика… XOR с ключом «dolphin»',
-      'передача данных третьим лицам: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)] + ' ✓',
-      'ещё немного данных: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)] + ' ✓',
-      'DOLPHIN VPN ПОДКЛЮЧЁН 🟢 (данные уже в пути)',
-    ], () => {
-      localStorage.setItem('tsg-dolphin-vpn', '1');
-      playPop();
-      tsmAlert('warn', 'DOLPHIN', '🟢 VPN подключён', 'Бесплатно! Данные переданы третьим лицам (пункт 6.66 договора)', false);
-      renderDolphin();
-    });
-  });
-  b.querySelectorAll('[data-dol]').forEach(el => el.addEventListener('click', () => {
-    if (dolBusy) return;
-    const act = el.dataset.dol;
-    if (act === 'wifi') {
-      dolHackLog([
-        'скан эфира района Купино…',
-        'найдено сетей: 4 (+1 скрытая: камера над подъездом)',
-        'bolnica_internet — открытая, пароля нет 🔓',
-        'tsg_router_669687 — пароль: <b>hyuy</b> (полиция, подключение = арест ⚠)',
-        'kupino_school — пароль: <b>ggg11g</b>',
-        'tpete — пароль: <b>router_g_11</b>',
-        '⚠ данные скана переданы: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)],
-      ], null, true);
-    } else if (act === 'diary') {
-      dolHackLog([
-        'подключение к серверу Дневника НСО…',
-        'эксплойт «забытый журнал»… доступ получен',
-        'стираю все Н и СМ…',
-        'записи удалены ✅',
-        'директору отправлено: «ваш журнал взломали 🐬»',
-        '⚠ данные о взломе переданы: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)],
-      ], () => {
-        const m = diaryLoad(); m.marks = {}; diarySave(m);
-        tsmAlert('warn', 'DOLPHIN', '📓 Дневник очищен', 'Все Н и СМ отменены. Директор в ярости.', false);
-      });
-    } else if (act === 'dpass') {
-      dolHackLog([
-        'брутфорс входа в Дневник НСО… 1%… 2%… пропустим… 100%',
-        'пароль найден:',
-        'ДНЕВНИК НСО: логин <b>klassruk</b>, пароль <b>svoboda228</b>',
-        '(менялся последний раз в 2021, вместе с 3G)',
-        '⚠ пароль передан: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)],
-      ], null, true);
-    } else if (act === 'gptsg') {
-      dolHackLog([
-        'атака на Госпортал TSG…',
-        'обход капчи «выбери все хлебные монстры»…',
-        'доступ к базе граждан получен',
-        'ГП TSG: логин <b>admin</b>, пароль <b>0000</b>',
-        '(никто не удосужился поменять с запуска портала)',
-        '⚠ паспортные данные всех переданы: ' + DOL_LEAKS[Math.floor(Math.random() * DOL_LEAKS.length)],
-      ], null, true);
-    }
-  }));
-}
-function dolHackLog(lines, done, htmlMode) {
-  dolBusy = true;
-  const log = document.getElementById('dol-log');
-  if (!log) { dolBusy = false; if (done) done(); return; }
-  log.textContent = '';
-  let i = 0;
-  const step = () => {
-    if (!document.body.contains(log)) { dolBusy = false; return; }
-    if (i < lines.length) {
-      const d = document.createElement('div');
-      if (htmlMode) d.innerHTML = '&gt; ' + lines[i++];
-      else { d.textContent = '> ' + lines[i++]; }
-      log.appendChild(d);
-      playClick();
-      setTimeout(step, 480);
-    } else {
-      dolBusy = false;
-      const c = document.createElement('div');
-      c.textContent = 'root@dolphin:~# _';
-      log.appendChild(c);
-      if (done) done();
-    }
-  };
-  step();
-}
-
-// ----- HakerPlus (злой брат Dolphin) -----
-function hkVpnOn() { return localStorage.getItem('tsg-hakerplus-vpn') === '1'; }
-function hkDead() { return localStorage.getItem('tsg-hakerplus-dead') === '1'; }
-function hkC4Planted() { return localStorage.getItem('tsg-hk-c4') === '1'; }
-let hkBusy = false, hkC4G = null, hkC4Leds = [];
-const HK_LEAKS = ['теневому рынку Купино', 'Хлебному Монстру', 'сороконожке из Стеклянного', 'директору Школы №1', 'хакерам Припольши', 'группе «120-й генератор»', 'курятнику-анонимусу'];
-function renderHakerPlus() {
-  const b = document.getElementById('hk-body');
-  if (!b) return;
-  if (hkDead()) {
-    b.innerHTML = '<div class="hk-h">😈 HAKERPLUS — МЁРТВ</div>' +
-      '<div style="padding:10px 4px">СЕРВЕРА УНИЧТОЖЕНЫ 10×C4 🧨💥</div>' +
-      '<div>root@hakerplus:~# connect hk-dark-777<br>ssh: Connection refused (сервера превратились в пепел)</div>' +
-      '<div style="padding-top:8px">Приложение недоступно. C4 не оставили даже бэкапов.</div>';
-    return;
-  }
-  const vpn = hkVpnOn();
-  let html = '<div class="hk-h">😈 HAKERPLUS v9.99</div>';
-  html += '<div class="dol-vpn" style="border-color:#6a1a2a;background:#14040a"><b>HAKERPLUS VPN — ТЁМНЫЙ И БЕСПЛАТНЫЙ</b><br><span>' + (vpn ? 'статус: подключено 🟢' : 'статус: выключен 🔴') + '</span><br><span class="dol-leak">* все данные немедленно передаются самым подозрительным лицам</span><br><button class="hk-btn" id="hk-vpn-btn">' + (vpn ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬСЯ') + '</button></div>';
-  html += '<div>ИНСТРУМЕНТЫ:</div>';
-  html += '<button class="hk-btn" data-hk="wifi" ' + (vpn ? '' : 'disabled') + '>😈 Узнать пароли всех Wi-Fi региона</button>';
-  html += '<button class="hk-btn" data-hk="marks" ' + (vpn ? '' : 'disabled') + '>😈 Стереть Н и СМ + вздуть оценки</button>';
-  html += '<button class="hk-btn" data-hk="dpass" ' + (vpn ? '' : 'disabled') + '>😈 Пароль от Dolphin (у мёртвого вора)</button>';
-  html += '<button class="hk-btn" data-hk="gptsg" ' + (vpn ? '' : 'disabled') + '>😈 Пароль от ГП TSG</button>';
-  // C4
-  if (hkC4Planted()) {
-    html += '<div class="hk-btn hk-c4btn" style="cursor:default">🧨 10×C4 УСТАНОВЛЕНЫ НА СЕРВЕРАХ (Стеклянное)<br>Детонатор у тебя в руках: жми [R]<br>…или кнопку ниже</div>';
-    html += '<button class="hk-btn hk-c4btn" id="hk-boom-btn">💥 ДЕТОНАЦИЯ (10×C4)</button>';
-  } else {
-    html += '<button class="hk-btn hk-c4btn" data-hk="c4" ' + (vpn ? '' : 'disabled') + '>📦 Заказать 10 C4 (доставка на сервера, 0 ₽)</button>';
-  }
-  html += '<div id="hk-log" class="hk-log">root@hakerplus:~# ' + (hkBusy ? 'взлом…' : 'жду команд_') + '</div>';
-  b.innerHTML = html;
-  document.getElementById('hk-vpn-btn').addEventListener('click', () => {
-    if (hkVpnOn()) {
-      localStorage.removeItem('tsg-hakerplus-vpn');
-      playClick(); showMsg('😈 HakerPlus VPN отключён. Данные уже проданы дважды.');
-      renderHakerPlus();
-      return;
-    }
-    hkHackLog([
-      'запуск hakerplus-vpn --dark…',
-      'сервер: hk-dark-777 (за забором в Филекарле)',
-      'шифрование… двойное XOR + обёртка из хлеба',
-      'продажа данных: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)] + ' ✓',
-      'продажа данных (повторно): ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)] + ' ✓',
-      'HAKERPLUS VPN ПОДКЛЮЧЁН 🟢',
-    ], () => {
-      localStorage.setItem('tsg-hakerplus-vpn', '1');
-      playPop();
-      tsmAlert('warn', 'HAKERPLUS', '🟢 VPN подключён', 'Бесплатно и темно. Данные проданы дважды (так задумано).', false);
-      renderHakerPlus();
-    });
-  });
-  b.querySelectorAll('[data-hk]').forEach(el => el.addEventListener('click', () => {
-    if (hkBusy) return;
-    const act = el.dataset.hk;
-    if (act === 'wifi') {
-      hkHackLog([
-        'скан эфира… украден сканер у Dolphin (им больше не нужен)',
-        'bolnica_internet — 🔓 без пароля',
-        'tsg_router_669687 — <b>hyuy</b> (полиция, привет 👮)',
-        'kupino_school — <b>ggg11g</b>',
-        'tpete — <b>router_g_11</b>',
-        '⚠ пароли проданы: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)],
-      ], null, true);
-    } else if (act === 'marks') {
-      hkHackLog([
-        'взлом Дневника НСО методом «грубая классная»…',
-        'стираю все Н и СМ… ✅',
-        'рисую пятёрки… ✅ (везде, даже по физре)',
-        '⚠ поддельные оценки проданы: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)],
-      ], () => {
-        const m = diaryLoad(); m.marks = {};
-        for (let i = 0; i < LESSONS.length; i++) m.graded[i] = 5;
-        diarySave(m);
-        const g = gradesLoad();
-        tsmAlert('warn', 'HAKERPLUS', '📓 Дневник «улучшен»', 'Все Н и СМ стёрты, оценки вздуты до 5. Директор что-то подозревает.', false);
-      });
-    } else if (act === 'dpass') {
-      hkHackLog([
-        'вскрытие зашифрованного сейфа Dolphin…',
-        'сервер Dolphin ' + (dolphinDead() ? 'мёртв, но пароль выцарапан на стойке:' : 'жив, пароль перехвачен:'),
-        'DOLPHIN: логин <b>fish</b>, пароль <b>delfin_123</b>',
-        '⚠ доступ продан: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)],
-      ], null, true);
-    } else if (act === 'gptsg') {
-      hkHackLog([
-        'капча «выбери все хлебные монстры»… обойдена (мы и есть монстры)',
-        'ГП TSG: логин <b>admin</b>, пароль <b>0000</b>',
-        '(да, тот же. Смените его уже кто-нибудь)',
-        '⚠ база граждан продана: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)],
-      ], null, true);
-    } else if (act === 'c4') {
-      hkHackLog([
-        'заказ 10×C4 на тёмном рынке Филекарл…',
-        'курьер-дрон вылетел (летел через поле, напугал куриц)',
-        'доставка на сервера в Стеклянное… ✅',
-        'C4 установлены. Детонатор синхронизирован с твоим телефоном',
-        '⚠ список покупателей C4 продан: ' + HK_LEAKS[Math.floor(Math.random() * HK_LEAKS.length)],
-      ], () => {
-        localStorage.setItem('tsg-hk-c4', '1');
-        hkShowC4();
-        playPop();
-        tsmAlert('crit', 'HAKERPLUS', '🧨 C4 ДОСТАВЛЕНЫ', '10 зарядов на серверах (Стеклянное). Детонатор в руках: [R] или кнопка «ДЕТОНАЦИЯ» в приложении.', true);
-        renderHakerPlus();
-      });
-    }
-  }));
-  const boom = document.getElementById('hk-boom-btn');
-  if (boom) boom.addEventListener('click', hkDetonate);
-}
-function hkHackLog(lines, done, htmlMode) {
-  hkBusy = true;
-  const log = document.getElementById('hk-log');
-  if (!log) { hkBusy = false; if (done) done(); return; }
-  log.textContent = '';
-  let i = 0;
-  const step = () => {
-    if (!document.body.contains(log)) { hkBusy = false; return; }
-    if (i < lines.length) {
-      const d = document.createElement('div');
-      if (htmlMode) d.innerHTML = '&gt; ' + lines[i++];
-      else d.textContent = '> ' + lines[i++];
-      log.appendChild(d);
-      playClick();
-      setTimeout(step, 480);
-    } else {
-      hkBusy = false;
-      const c = document.createElement('div');
-      c.textContent = 'root@hakerplus:~# _';
-      log.appendChild(c);
-      if (done) done();
-    }
-  };
-  step();
-}
-function hkShowC4() {
-  if (!hkC4G) return;
-  hkC4G.visible = true;
-}
-function hkBuildC4() {
-  hkC4G = new THREE.Group();
-  hkC4Leds = [];
-  for (let k = 0; k < 10; k++) {
-    const a = (k / 10) * Math.PI * 2;
-    const r = 2.2 + (k % 2) * 1.6;
-    const cx = DOLPHIN_POS.x + Math.cos(a) * r, cz = DOLPHIN_POS.z + Math.sin(a) * r;
-    const c4 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.18, 0.25), new THREE.MeshStandardMaterial({ color: 0x8a6a2a, roughness: 0.6 }));
-    c4.position.set(cx, 0.1, cz);
-    c4.rotation.y = Math.random() * Math.PI;
-    const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 2 }));
-    led.position.set(cx, 0.24, cz);
-    hkC4Leds.push(led);
-    hkC4G.add(c4, led);
-  }
-  hkC4G.visible = hkC4Planted() && !hkDead();
-  worldGroup.add(hkC4G);
-}
-function hkDetonate() {
-  if (!hkC4Planted() || hkDead()) return;
-  localStorage.removeItem('tsg-hk-c4');
-  localStorage.setItem('tsg-hakerplus-dead', '1');
-  localStorage.removeItem('tsg-hakerplus-vpn');
-  flashScreen();
-  playDolphinBoom();
-  if (hkC4G) hkC4G.visible = false;
-  // выжженная площадка — общая с Dolphin
-  if (dolDeadG) { dolDeadG.visible = true; dolServersG.visible = false; const sc = dolDeadG.getObjectByName('dol-scorch'); if (sc) sc.visible = true; }
-  tsmAlert('crit', 'HAKERPLUS', '💥 10×C4 ДЕТОНИРОВАНЫ', 'Сервера HakerPlus уничтожены. Приложение мёртво. C4 не оставили даже бэкапов.', true);
-  showMsg('😈 HAKERPLUS УНИЧТОЖЕН. Проверь телефон.');
 }
 
 // ----- браузер -----
@@ -5687,8 +4928,6 @@ function runCommand(raw) {
     tlog('  ids — список всех id');
     tlog('  god — вызвать божью кару');
     tlog('  cop — вызвать полицию');
-    tlog('  dolphin-reset — восстановить сервера Dolphin (сброс миссии)');
-    tlog('  dolphin_is_dead — запустить ракету по серверам Dolphin (из любого места)');
     tlog('  tsges — вызвать службы TSGES (скорая + пожарные)');
     tlog('  fire — пожар в Купино (120-й генератор снесён)');
     tlog('  hack — взломать TSGES (14 декабря)');
@@ -5760,21 +4999,6 @@ function runCommand(raw) {
     tlog('  АЭРОПОРТ КУПИНО (восток города) ⇄ АЭРОПОРТ ПРИПОЛЬША', 'tinfo');
     tlog('  ⚠️ Граница закрыта — самолёт единственный путь в Припольшу', 'tinfo');
     tlog('  Подойди к самолёту TSGA и нажми E (или кнопку машины на телефоне)', 'tinfo');
-  } else if (c === 'dolphin_is_dead' || c === 'dolphin is dead') {
-    if (dolphinDead()) {
-      tlog('🐬 Dolphin уже мёртв. Введи dolphin-reset, чтобы воскресить сервера.', 'terr');
-    } else if (dolMissile) {
-      tlog('🚀 Ракета уже в воздухе. Жди…', 'tinfo');
-    } else {
-      tlog('🚀 ЗАПУСК РАКЕТЫ ПО СЕРВЕРАМ DOLPHIN (Стеклянное)…', 'terr');
-      tlog('  цель: dol-fg-1337 · подлёт 2.4 с', 'tinfo');
-      launchDolphinRocket();
-    }
-  } else if (c === 'dolphin-reset' || c === 'воскресить dolphin') {
-    tlog('🐬 Восстановление серверов Dolphin… (сброс миссии)', 'tinfo');
-    tlog('  мир будет перезагружен через секунду', 'tinfo');
-    dolphinReset();
-  } else if (c === 'weather' || c === 'погода') {
     const order = ['clear', 'rain', 'storm'];
     setWeather(order[(order.indexOf(weather) + 1) % 3], true);
     tlog('🌤 погода: ' + weather, 'tinfo');
@@ -5948,7 +5172,6 @@ btnCar.addEventListener('touchstart', (e) => {
   e.preventDefault();
   if (!S.playing) return;
   if (S.driving) exitCar();
-  else if (nearDolphinButton()) launchDolphinRocket();
   else if (nearLiftPad()) useLift();
   else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } }
 }, { passive: false });
@@ -6034,8 +5257,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyR') { if (hkC4Planted() && !hkDead()) hkDetonate(); }
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearDolphinButton()) launchDolphinRocket(); else if (nearLiftPad()) useLift(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearLiftPad()) useLift(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -7943,99 +7165,6 @@ function updateNPCs(dt) {
     if (n.type === 'god') updateGod(n, dt);
     else if (n.type === 'cop') updateCop(n, dt);
     else if (n.type === 'bread') updateBreadMonster(n, dt);
-    else if (n.type === 'worker') updateWorker(n, dt);
-    else if (n.type === 'boss3guard') updateBoss3Guard(n, dt);
-    else if (n.type === 'boss3wife') {
-      n.animT += dt;
-      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
-      n.mesh.rotation.y = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-      const wd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-      if (wd < 6 && n.talkCd <= 0) {
-        if (!n.met) {
-          n.met = true;
-          n.talkCd = 9;
-          showMsg('🗣 Ты: «Я к боссу.»');
-          if (Math.random() < 0.5) {
-            n.understood = true;
-            setTimeout(() => showMsg('😅 Жена: «А… к боссу. Ну проходи, только тихо.»'), 1100);
-          } else {
-            setTimeout(() => showMsg('😠 Жена: «ЧТО?! Я НЕ ПОНЯЛА!»'), 1100);
-            setTimeout(() => showMsg('🔫 Жена не поняла — стреляй в неё или подойди ещё раз.'), 2500);
-          }
-        } else if (!n.understood) {
-          n.understood = true;
-          n.talkCd = 12;
-          showMsg('🗣 Ты: «Я. К. БОССУ.»');
-          setTimeout(() => showMsg('😅 Жена: «А, Я К БОССУ! Теперь поняла. Проходи…»'), 1100);
-        }
-      }
-    }
-    else if (n.type === 'boss3') {
-      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
-      if (!n.awake) {
-        const d3 = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-        if (d3 < 5) wakeBoss3(n);
-      } else {
-        n.scriptT += dt;
-        if (!n.s1 && n.scriptT > 0.5) { n.s1 = 1; showMsg('😱 Босс №3: «Помогите! Охрана!»'); }
-        if (!n.s2 && n.scriptT > 2.3) { n.s2 = 1; showMsg('🗣 Ты: «Выбирай: тебя убьют или ты умрёшь сам.»'); }
-        if (!n.s3 && n.scriptT > 4.3) { n.s3 = 1; showMsg('😨 Босс №3: «Я выбираю первое! Не надо! Охрана! Помо—»'); }
-        if (!n.s4 && n.scriptT > 6.0) { n.s4 = 1; showMsg('🦵 Ты: выстрел в ногу!'); playShot('rifle'); vmKick = 1; n.hp = (n.hp === undefined ? 300 : n.hp) - 150; }
-        if (!n.s5 && n.scriptT > 7.2) { n.s5 = 1; showMsg('🩸 Ты: выстрел в живот! Он мучается…'); playShot('rifle'); vmKick = 1; }
-        if (!n.s6 && n.scriptT > 9.0) { killNPC(n); }
-      }
-    }
-    else if (n.type === 'boss') {
-      // босс в отпуске — отдыхает в номере, не нападает
-      n.animT += dt;
-      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
-      n.mesh.rotation.y = Math.sin(n.animT * 0.7) * 0.5;
-      const bd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-      if (bd < 7 && n.talkCd <= 0) {
-        n.talkCd = 9;
-        showMsg('🍹 Босс: «Отпуск… серверы подождут. Не мешай.»');
-      }
-    }
-    else if (n.type === 'boss2') {
-      // второй босс лежит на кровати и храпит
-      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
-      if (n.talkCd <= 0) {
-        n.talkCd = 8;
-        const d2 = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-        if (d2 < 10) showMsg('😴 Босс №2: «Хр-р-р… ЗЛОЙ… хр-р-р…»');
-      }
-    }
-    else if (n.type === 'boss2guard') {
-      // охрана уже боится тебя — дрожит и не нападает
-      n.animT += dt;
-      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
-      const gd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-      n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 14) * (gd < 12 ? 0.25 : 0.05);
-      if (gd < 12 && n.talkCd <= 0) {
-        n.talkCd = 10;
-        showMsg('😨 Охрана: «Н-не стреляй!! Мы ничего не видели!»');
-      }
-    }
-    else if (n.type === 'wife') {
-      n.animT += dt;
-      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
-      n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 0.9) * 0.3;
-      const wd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-      if (wd < 8 && n.talkCd <= 0) {
-        n.talkCd = 12;
-        showMsg('😅 Жена: «Он опять злой… Охрана тебя боится, делай что хотел, только не сюда!»');
-      }
-    }
-    else if (n.type === 'son') {
-      n.animT += dt;
-      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
-      n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 0.7) * 0.3;
-      const sd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-      if (sd < 7 && n.talkCd <= 0) {
-        n.talkCd = 14;
-        showMsg('😔 Сын босса: «Я свалил в Стеклянное в 19 лет. Папа был злой каждый день…»');
-      }
-    }
     else if (n.type === 'prisoner') { n.animT += dt; n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 1.5) * 0.2; }
     else updateCiv(n, dt);
   }
@@ -9070,7 +8199,6 @@ const DEATH_REASONS = {
   nuke: '☢️ Ядерка накрыла всё живое',
   god: '⚡ Божья кара покарала тебя',
   coma: '🫠 Кома: 39 банок Monster Drink',
-  worker: '🖥 Работник серверов убил тебя за корпоративные данные',
 };
 
 function updateHpBar() {
@@ -9109,19 +8237,10 @@ function die(reason) {
   if (!IS_TOUCH && document.pointerLockElement === canvas) document.exitPointerLock();
   playThunder();
   S.shakeT = 0.6;
-  // убил работник серверов? 60 сек до респавна, полиция арестовывает убийцу
   const rb = document.getElementById('respawn-btn');
-  if (reason === 'worker') {
-    let killer = null, best = 5;
-    for (const n of npcs) {
-      if (n.type !== 'worker' || n.arrested) continue;
-      const d = Math.hypot(n.mesh.position.x - player.pos.x, n.mesh.position.z - player.pos.z);
-      if (d < best) { best = d; killer = n; }
-    }
-    pendingWorkerArrest = { n: killer, until: Date.now() + 60000 };
-    if (rb) { rb.disabled = true; rb.textContent = 'ЖДИ 60 С…'; }
-  } else if (rb) { rb.disabled = false; rb.textContent = 'ВОЗРОДИТЬСЯ'; }
+  if (rb) { rb.disabled = false; rb.textContent = 'ВОЗРОДИТЬСЯ'; }
 }
+
 
 function respawn() {
   S.hp = 100;
@@ -9235,7 +8354,6 @@ function hitNPC(n, dmg) {
     if (smiteCd <= 0) smite(n);
     return;
   }
-  if (n.type === 'boss3' && !n.awake) wakeBoss3(n);
   n.hp = (n.hp === undefined ? 100 : n.hp) - dmg;
   if (n.hp <= 0) {
     killNPC(n);
@@ -9252,66 +8370,6 @@ function killNPC(n) {
   n.dieT = 2.2;
   playEek();
   playPoof();
-  if (n.type === 'boss') {
-    // миссия «Напади на босса»: государство одобряет — преступлением не считается
-    const p = portalLoad();
-    if (p.bossMission && !p.bossDone) {
-      p.bossDone = true;
-      portalSave(p);
-      addCoins(1000);
-      flashScreen();
-      tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎯 МИССИЯ «НАПАДИ НА БОССА» — ВЫПОЛНЕНА', 'Босс ликвидирован в отеле «Третьякова», номер 1. ГОСУДАРСТВО ОДОБРЯЕТ ✅ — преступлением не считается, ареста не будет. Награда: 1000 монет.', true);
-      showMsg('🎯 БОСС ЛИКВИДИРОВАН. Государство одобряет ✅');
-    }
-    return;
-  }
-  if (n.type === 'boss2') {
-    // миссия «Второй Босс»: государство одобряет, наследство — 1 трлн монет
-    const p = portalLoad();
-    if (p.boss2Mission && !p.boss2Done) {
-      p.boss2Done = true;
-      portalSave(p);
-      addCoins(1e12);
-      flashScreen();
-      tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎯 МИССИЯ «ВТОРОЙ БОСС» — ВЫПОЛНЕНА', 'Второй босс ликвидирован в Припольше, дом №4 (он даже не встал с кровати). ГОСУДАРСТВО ОДОБРЯЕТ ✅ — ареста не будет. Наследство: 1 000 000 000 000 монет (триллион). Жена и сын в порядке… наверное.', true);
-      showMsg('💰 ТРИЛЛИОН ТВОЙ. Государство одобряет ✅');
-    }
-    return;
-  }
-  if (n.type === 'boss2guard') {
-    // охрану второго босса тоже можно — государство не против
-    addCoins(50);
-    showMsg('🔫 Охранник ликвидирован. Государство не против ✅ (+50)');
-    return;
-  }
-  if (n.type === 'boss3guard') {
-    addCoins(50);
-    const others = npcs.filter(m => m.type === 'boss3guard' && m !== n && !m.fled);
-    for (const m of others) m.fled = true;
-    showMsg(n.fled ? '🔪 Догнал охранника по пути домой. Государство одобряет ✅' : '💀 Выстрел в голову! Охранник упал.');
-    if (others.length) showMsg('🏃 Второй охранник побежал домой! Догони и убей ножом!');
-    return;
-  }
-  if (n.type === 'boss3wife') {
-    showMsg('🔫 Жена так и не поняла. Государство не против ✅');
-    return;
-  }
-  if (n.type === 'boss3') {
-    const p = portalLoad();
-    if (!p.boss3Done) {
-      p.boss3Done = true;
-      portalSave(p);
-      if (p.boss3Mission) {
-        addCoins(3e12);
-        flashScreen();
-        tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎯 МИССИЯ «РЕЗНЯ НА 3 БОССА» — ВЫПОЛНЕНА', 'Третий босс выбрал «убьют» — и получил своё. Охрана: один — в голову, второй — догнан по пути домой. Жена так и не поняла. ГОСУДАРСТВО ОДОБРЯЕТ ✅. Наследство: 3 000 000 000 000 монет (по триллиону за босса).', true);
-        showMsg('💀 РЕЗНЯ НА 3 БОССА ЗАВЕРШЕНА. +3 ТРЛН 💰');
-      } else {
-        showMsg('💀 Босс №3 мёртв. (Госзаказ не принят — награды нет)');
-      }
-    }
-    return;
-  }
   addCoins(n.type === 'cop' ? 50 : 25);
   commitCrime();
   if (n.type === 'cop') commitCrime();
@@ -10079,20 +9137,6 @@ function loop(now) {
   if (S.started) updateTSGES(dt);
   if (S.started) updateSchool(dt);
   if (S.started) updatePortalPickup(dt);
-  updateDolphinRocket(dt);
-  if (pendingWorkerArrest) {
-    const left = Math.ceil((pendingWorkerArrest.until - Date.now()) / 1000);
-    const rb = document.getElementById('respawn-btn');
-    if (left > 0) {
-      if (rb) rb.textContent = 'РЕСПАВН ЧЕРЕЗ ' + left + ' С… ПОЛИЦИЯ ЕДЕТ 🚔';
-    } else {
-      arrestWorker(pendingWorkerArrest.n);
-      if (rb) { rb.disabled = false; rb.textContent = 'ВОЗРОДИТЬСЯ'; }
-      pendingWorkerArrest = null;
-      tsmAlert('ok', 'ПОЛИЦИЯ КУПИНО', '🚔 Работник арестован', 'Работник серверов доставлен в участок и посажен в камеру. Можешь прийти посмотреть.', false);
-      respawn();
-    }
-  }
   if (S.started) updateCityFires(dt);
   if (S.started) updateHackUnits(dt);
   if (tsmOpenFlag) {
@@ -10106,8 +9150,6 @@ function loop(now) {
     if (phoneView === 'net' && Math.random() < 0.02) renderNet();
   }
   if (towerLampM) towerLampM.emissiveIntensity = Math.sin(performance.now() * 0.004) > 0 ? 2.2 : 0.15;
-  if (dolBtnMesh) dolBtnMesh.material.emissiveIntensity = dolphinDead() ? 0 : (Math.sin(performance.now() * 0.006) > 0 ? 2.6 : 0.5);
-  if (hkC4G && hkC4G.visible) for (let i = 0; i < hkC4Leds.length; i++) hkC4Leds[i].material.emissiveIntensity = (Math.sin(performance.now() * 0.008 + i * 0.7) > 0 ? 2.5 : 0.3);
   if (!S.started && menuScene && menuSpin) {
     menuSpin.rotation.y += dt * 0.45;
     renderer.render(menuScene, menuCam);
