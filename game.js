@@ -2067,6 +2067,7 @@ function spawnBoss5Convoy() {
 }
 
 function boss5Arrive() {
+  if (!npcs.some(n => n.type === 'oktguard')) spawnOktGuards();
   if (S.driving === boss5.car) exitCar();
   boss5.car.mesh.position.set(OKT_ARRIVE.x - 2, 0, OKT_ARRIVE.z);
   boss5.car.mesh.rotation.y = 0;
@@ -5044,10 +5045,10 @@ function renderPortal() {
     }
     html += '</div>';
     // ГОСЗАКАЗЫ: боссы (восстановленные миссии 1-3 + миссия «Босс 5»)
-    html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: НАПАДИ НА БОССА</b><br>Босс отдыхает в отеле «Третьякова». Государство выдаёт дробовик и нож.<br>Награда: 1000 монет. Гос. сбор: 1 трлн.<br>' + (p.bossDone ? '✅ ВЫПОЛНЕНО' : '<button class="pt-btn" data-boss="1">Принять заказ</button>') + '</div>';
-    if (p.bossDone) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: ВТОРОЙ БОСС</b><br>Второй босс отлёг в доме №4 в Север-Купине (бывш. Припольша). Охрана уже в ужасе.<br>Награда: 1 трлн. Гос. сбор: 1 трлн.<br>' + (p.boss2Done ? '✅ ВЫПОЛНЕНО' : '<button class="pt-btn" data-boss="2">Принять заказ</button>') + '</div>';
-    if (p.boss2Done) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА</b><br>Отель стал на 12 этажей выше. Третий босс на 4 этаже, охрана стреляет, но мажет.<br>Награда: 3 трлн. Гос. сбор: 1 трлн.<br>' + (p.boss3Done ? '✅ ВЫПОЛНЕНО' : '<button class="pt-btn" data-boss="3">Принять заказ</button>') + '</div>';
-    if (p.boss3Done) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: БОСС 5</b><br>' + (p.boss5Done ? '✅ ВЫПОЛНЕНО' : (p.boss5Mission ? '🚔 СОБР и полиция уже выехали к тебе. Жди.' : '<button class="pt-btn" data-boss="5">Принять заказ</button>')) + '<br>СОБР приедет К ТЕБЕ. Село Октилаевск, дом 4. Награда: 5 трлн. Гос. сбор: 1 трлн.</div>';
+    html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: НАПАДИ НА БОССА</b><br>Босс отдыхает в отеле «Третьякова». Государство выдаёт дробовик и нож.<br>Награда: 1000 монет. Гос. сбор: 1 трлн.<br>' + (p.bossDone ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="1">🔄 Заново</button>' : '<button class="pt-btn" data-boss="1">Принять заказ</button>') + '</div>';
+    if (p.bossDone) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: ВТОРОЙ БОСС</b><br>Второй босс отлёг в доме №4 в Север-Купине (бывш. Припольша). Охрана уже в ужасе.<br>Награда: 1 трлн. Гос. сбор: 1 трлн.<br>' + (p.boss2Done ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="2">🔄 Заново</button>' : '<button class="pt-btn" data-boss="2">Принять заказ</button>') + '</div>';
+    if (p.boss2Done) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА</b><br>Отель стал на 12 этажей выше. Третий босс на 4 этаже, охрана стреляет, но мажет.<br>Награда: 3 трлн. Гос. сбор: 1 трлн.<br>' + (p.boss3Done ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="3">🔄 Заново</button>' : '<button class="pt-btn" data-boss="3">Принять заказ</button>') + '</div>';
+    if (p.boss3Done) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: БОСС 5</b><br>' + (p.boss5Done ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="5">🔄 Заново</button>' : (p.boss5Mission ? '🚔 СОБР и полиция уже выехали к тебе. Жди.' : '<button class="pt-btn" data-boss="5">Принять заказ</button>')) + '<br>СОБР приедет К ТЕБЕ. Село Октилаевск, дом 4. Награда: 5 трлн. Гос. сбор: 1 трлн.</div>';
     // Справка о прогулах
     try {
       const m = JSON.parse(localStorage.getItem('tsg-diary') || '{}');
@@ -5104,6 +5105,36 @@ function renderPortal() {
       portalSave(p);
       giveItem('gun-rifle');
       tsmAlert('crit', 'TSG Госпортал', '🎯 ГОСЗАКАЗ ПРИНЯТ: БОСС 5', 'СОБР и полиция выезжают К ТЕБЕ. План: село Октилаевск, дом 4 → охрана на колени → дискотека → «ЛОЖИТЕСЬ ВСЕ!» → конвой → здание казни. Награда: 5 трлн.');
+      setTimeout(() => { if (boss5Stage() === 0 && !portalLoad().boss5Done) spawnBoss5Convoy(); }, 4000);
+    }
+    renderPortal();
+  }));
+  b.querySelectorAll('[data-boss-restart]').forEach(el => el.addEventListener('click', () => {
+    const which = el.getAttribute('data-boss-restart');
+    const p = portalLoad();
+    addCoins(-1e12);
+    showMsg('🏛 Гос. сбор за перезапуск миссии: −1 000 000 000 000 монет');
+    if (which === '1') {
+      p.bossDone = false; p.bossMission = true; portalSave(p);
+      for (const n of npcs.filter(n => n.type === 'boss' || (n.type === 'prisoner' && n.company === 'kpp'))) removeNPC(n);
+      if (S.map === 'world') spawnHotelNpcs();
+      tsmAlert('ok', 'TSG Госпортал', '🔄 МИССИЯ ПЕРЕЗАПУЩЕНА', 'Босс снова отдыхает в отеле «Третьякова», комната №1.');
+    } else if (which === '2') {
+      p.boss2Done = false; p.boss2Mission = true; portalSave(p);
+      for (const n of npcs.filter(n => ['boss2', 'boss2guard', 'wife', 'son'].includes(n.type))) removeNPC(n);
+      if (S.map === 'world') spawnBoss2Npcs();
+      tsmAlert('ok', 'TSG Госпортал', '🔄 МИССИЯ ПЕРЕЗАПУЩЕНА', 'Второй босс снова отлёг в доме №4 в Север-Купине.');
+    } else if (which === '3') {
+      p.boss3Done = false; p.boss3Mission = true; portalSave(p);
+      for (const n of npcs.filter(n => ['boss3', 'boss3guard', 'boss3wife'].includes(n.type))) removeNPC(n);
+      if (S.map === 'world') spawnBoss3Npcs();
+      tsmAlert('ok', 'TSG Госпортал', '🔄 МИССИЯ ПЕРЕЗАПУЩЕНА', 'Третий босс снова спит на 4 этаже отеля. Лифт или лестница.');
+    } else if (which === '5') {
+      p.boss5Done = false; p.boss5Stage = 0; p.boss5Mission = true; portalSave(p);
+      boss5.yardDone = false; boss5.disco = false;
+      for (const n of npcs.filter(n => ['boss5', 'oktguard'].includes(n.type))) removeNPC(n);
+      giveItem('gun-rifle');
+      tsmAlert('ok', 'TSG Госпортал', '🔄 МИССИЯ ПЕРЕЗАПУЩЕНА', 'СОБР и полиция снова выезжают К ТЕБЕ. Жди пару секунд.');
       setTimeout(() => { if (boss5Stage() === 0 && !portalLoad().boss5Done) spawnBoss5Convoy(); }, 4000);
     }
     renderPortal();
