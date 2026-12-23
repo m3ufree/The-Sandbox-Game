@@ -5614,9 +5614,28 @@ btnCar.addEventListener('touchstart', (e) => {
   if (c) { enterCar(c); return; }
   const p = nearestPlane();
   if (p) { enterPlane(p); return; }
-  if (nearLiftPad()) useLift();
-  else if (nearWarSign()) joinWarSide();
+  if (nearLiftPad()) { useLift(); return; }
+  if (nearWarSign()) { joinWarSide(); return; }
+  summonCar();
 }, { passive: false });
+
+// вызов машины, если рядом ни одной нет (кнопка 🚗 на телефоне)
+function summonCar() {
+  const px = player.pos.x, pz = player.pos.z;
+  const offs = [[4, 0], [-4, 0], [0, 4], [0, -4], [6, 2], [-6, 2], [2, 6], [2, -6], [8, 0], [0, 8], [-8, 0], [0, -8]];
+  let spot = null;
+  for (const [ox, oz] of offs) {
+    if (!collides(px + ox, pz + oz)) { spot = [px + ox, pz + oz]; break; }
+  }
+  if (!spot) { showMsg('🚗 Тут тесно — отойди на открытое место и жми ещё раз.'); return; }
+  const car = buildCar(randKind());
+  car.position.set(spot[0], 0, spot[1]);
+  car.rotation.y = rand(0, Math.PI * 2);
+  worldGroup.add(car);
+  objects.push({ mesh: car, vel: new THREE.Vector3(), tnt: false, type: 'car', id: 'car' });
+  playPoof();
+  showMsg('🚗 АВТОРЫНОК: машина доставлена! Жми 🚗 — садись.');
+}
 
 // Стрелки вождения (телефон)
 const carBtn = { up: false, down: false, left: false, right: false };

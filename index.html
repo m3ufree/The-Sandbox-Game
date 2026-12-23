@@ -204,9 +204,10 @@
   #btn-del { right: 130px; bottom: 160px; }
   #btn-day { right: 216px; bottom: 140px; }
   #btn-car { right: 302px; bottom: 160px; display: none; }
-  body.touch #btn-car.nearest { display: flex; }
+  body.touch #btn-car { display: flex; }
+  body.touch #btn-car.nearest { border-color: #6adf6a; }
   #btn-car.can-enter { border-color: #6adf6a; background: rgba(40,120,40,0.5); }
-  #btn-car::after { content: ''; position: absolute; bottom: -20px; font-size: 10px; letter-spacing: 0.05em; color: #9adf9a; white-space: nowrap; }
+  #btn-car::after { content: 'ВЫЗВАТЬ МАШИНУ'; position: absolute; bottom: -20px; font-size: 10px; letter-spacing: 0.05em; color: #9adf9a; white-space: nowrap; }
   #btn-car.can-enter::after { content: 'СЕСТЬ В МАШИНУ'; }
   #btn-car.exit-mode::after { content: 'ВЫЙТИ'; color: #ffd870; }
   #btn-tv-watch { right: 388px; bottom: 140px; display: none; }
@@ -510,7 +511,7 @@
 <div id="menu-overlay" class="overlay">
   <h1 class="title">THE SANDBOX GAME</h1>
   <div class="subtitle">ПОСТРОЙ СВОЙ МИР</div>
-  <div class="verline">ВЕРСИЯ 2.20.0-CARBTN (КРОСС-ПЛАТФОРМА)</div>
+  <div class="verline">ВЕРСИЯ 2.20.1-CARANY (КРОСС-ПЛАТФОРМА)</div>
   <div class="map-row">
     <div class="map-card selected" data-map="world">
       <div class="map-icon">🌍</div>
@@ -639,7 +640,7 @@
 
 <div id="terminal-overlay" class="overlay hidden">
   <div id="terminal-box">
-    <div id="terminal-title"><span>TSG TERMINAL v2.20.0</span><span>120-GEN LINK: OK</span></div>
+    <div id="terminal-title"><span>TSG TERMINAL v2.20.1</span><span>120-GEN LINK: OK</span></div>
     <div id="terminal-log"></div>
     <div id="terminal-input-row"><b>&gt;</b><input id="terminal-input" autocomplete="off" spellcheck="false" placeholder="введи help"></div>
   </div>
@@ -766,6 +767,6 @@
   }
 })();
 </script>
-<script type="module" src="game.js?v=86"></script>
+<script type="module" src="game.js?v=87"></script>
 </body>
 </html>
