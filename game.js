@@ -1157,6 +1157,8 @@ function buildWorld(map) {
     buildBoss2House();
     buildBoss3Floor();
     buildTvcableServer();
+    buildAutoshow();
+    buildMyHome();
     armGeneratorEvent();
     spawnChickens();
     initSnow();
@@ -1168,6 +1170,7 @@ function buildWorld(map) {
   spawnedGroup = new THREE.Group();
   worldGroup.add(spawnedGroup);
   lampLights = 0;
+  if (map === 'world') restoreHomeItems();
 
   scene.add(worldGroup);
   worldGroup.traverse(o => {
@@ -1190,6 +1193,122 @@ function buildWorld(map) {
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
+}
+
+// ---------- Автосалон (Купино) ----------
+function buildAutoshow() {
+  const cx = 18.5 * TILE, cz = 26.5 * TILE;
+  const g = new THREE.Group();
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x223244, roughness: 0.15, metalness: 0.7, emissive: 0x33506a, emissiveIntensity: 0.3 });
+  const wallM = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.6 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 14), new THREE.MeshStandardMaterial({ color: 0xd4ccc0, roughness: 0.35, metalness: 0.1 }));
+  floor.position.set(cx, 0.1, cz);
+  floor.receiveShadow = true;
+  const backW = new THREE.Mesh(new THREE.BoxGeometry(16, 4, 0.5), wallM);
+  backW.position.set(cx, 2, cz - 7);
+  const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4, 14), wallM);
+  sideL.position.set(cx - 8, 2, cz);
+  const sideR = sideL.clone();
+  sideR.position.x = cx + 8;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(17, 0.4, 15), new THREE.MeshStandardMaterial({ color: 0x565e68, roughness: 0.8 }));
+  roof.position.set(cx, 4.2, cz);
+  const glassFrontL = new THREE.Mesh(new THREE.BoxGeometry(4, 2.6, 0.2), glassM);
+  glassFrontL.position.set(cx - 6, 1.3, cz + 7);
+  const glassFrontR = glassFrontL.clone();
+  glassFrontR.position.x = cx + 6;
+  const glassTop = new THREE.Mesh(new THREE.BoxGeometry(16, 1.2, 0.2), glassM);
+  glassTop.position.set(cx, 3.4, cz + 7);
+  const signA = makeSign('АВТОСАЛОН', 0x1a3a6a, 0xffd870);
+  signA.scale.set(0.85, 0.85, 1);
+  signA.position.set(cx, 5.2, cz + 7.3);
+  g.add(floor, backW, sideL, sideR, roof, glassFrontL, glassFrontR, glassTop, signA);
+  // витрины с машинами
+  const kinds = ['granta', 'fedralil', 'lariri'];
+  for (let k = 0; k < 3; k++) {
+    const stX = cx - 5 + k * 5;
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.8, 0.3, 18), new THREE.MeshStandardMaterial({ color: 0xe8e2d4, roughness: 0.4 }));
+    stand.position.set(stX, 0.25, cz - 3);
+    const car = buildCar(kinds[k]);
+    car.position.set(stX, 0.4, cz - 3);
+    car.rotation.y = [0.35, -0.25, 0.9][k];
+    g.add(stand, car);
+  }
+  const pl = new THREE.PointLight(0xffe8c8, 8, 20, 1.5);
+  pl.position.set(cx, 3.8, cz);
+  g.add(pl);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  worldGroup.add(g);
+  // стены с входом (юг — тайлы 18,19 / 28)
+  for (let i = 16; i <= 20; i++) for (let j = 24; j <= 28; j++) {
+    const edge = i === 16 || i === 20 || j === 24 || j === 28;
+    if (edge && !(i === 18 && j === 28) && !(i === 19 && j === 28)) grid[idx(i, j)] = 2;
+  }
+}
+
+// ---------- ТВОЙ ДОМ (Стеклянное): мебель сохраняется ----------
+const MYHOME_KEY = 'tsg-home';
+function homeRect(x, z) { return x >= 19 * TILE && x <= 24 * TILE && z >= 5 * TILE && z <= 9 * TILE; }
+function homeLoad() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(MYHOME_KEY) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+function homeSave(items) { try { localStorage.setItem(MYHOME_KEY, JSON.stringify(items)); } catch (e) {} }
+function restoreHomeItems() {
+  const items = homeLoad();
+  for (const it of items) {
+    const def = CATALOG.find(d => d.id === it.id);
+    if (!def || def.weapon) continue;
+    if ([it.x, it.z].some(Number.isNaN)) continue;
+    if (objects.some(o => o.id === it.id && Math.abs(o.mesh.position.x - it.x) < 0.5 && Math.abs(o.mesh.position.z - it.z) < 0.5)) continue;
+    try { addSpawned(def, it.x, it.y || 0, it.z, it.ry || 0); } catch (e) {}
+  }
+}
+function buildMyHome() {
+  const cx = 21.5 * TILE, cz = 7 * TILE;
+  const g = new THREE.Group();
+  const woodM = new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.85 });
+  const wallH = 3.2;
+  // северная, западная, восточная стены
+  const wN = new THREE.Mesh(new THREE.BoxGeometry(14, wallH, 0.4), woodM);
+  wN.position.set(cx, wallH / 2, cz - 7);
+  const wW = new THREE.Mesh(new THREE.BoxGeometry(0.4, wallH, 14), woodM);
+  wW.position.set(cx - 7, wallH / 2, cz);
+  const wE = wW.clone();
+  wE.position.x = cx + 7;
+  // южная стена с дверью (проём 3 м по центру)
+  const segW = (14 - 3) / 2;
+  const wS1 = new THREE.Mesh(new THREE.BoxGeometry(segW, wallH, 0.4), woodM);
+  wS1.position.set(cx - 1.5 - segW / 2, wallH / 2, cz + 7);
+  const wS2 = wS1.clone();
+  wS2.position.x = cx + 1.5 + segW / 2;
+  const wTop = new THREE.Mesh(new THREE.BoxGeometry(3, wallH - 2.4, 0.4), woodM);
+  wTop.position.set(cx, 2.4 + (wallH - 2.4) / 2, cz + 7);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(15, 0.5, 15), new THREE.MeshStandardMaterial({ color: 0x5a4028, roughness: 0.9 }));
+  roof.position.set(cx, wallH + 0.25, cz);
+  const floorH = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.12, 13.6), new THREE.MeshStandardMaterial({ color: 0xb99a6a, roughness: 0.6 }));
+  floorH.position.set(cx, 0.06, cz);
+  floorH.receiveShadow = true;
+  const signH = makeSign('ТВОЙ ДОМ', 0x2a5a2a, 0xffe8a0);
+  signH.scale.set(0.6, 0.6, 1);
+  signH.position.set(cx, 3.9, cz + 7.15);
+  // окно
+  const winH = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 0.1), new THREE.MeshStandardMaterial({ color: 0x223244, roughness: 0.15, metalness: 0.7, emissive: 0x33506a, emissiveIntensity: 0.25 }));
+  winH.position.set(cx - 3, 1.8, cz - 6.85);
+  // лампа внутри
+  const lampH = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.5), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2dc, emissiveIntensity: 1.1 }));
+  lampH.position.set(cx, wallH - 0.15, cz);
+  const plH = new THREE.PointLight(0xffe8c8, 6, 14, 1.5);
+  plH.position.set(cx, wallH - 0.6, cz);
+  g.add(wN, wW, wE, wS1, wS2, wTop, roof, floorH, signH, winH, lampH, plH);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  worldGroup.add(g);
+  // стены с дверью (юг — тайлы 21,22 / 8)
+  for (let i = 19; i <= 23; i++) for (let j = 5; j <= 8; j++) {
+    const edge = i === 19 || i === 23 || j === 5 || j === 8;
+    if (edge && !(i === 21 && j === 8) && !(i === 22 && j === 8)) grid[idx(i, j)] = 2;
+  }
 }
 
 // ---------- TVCable: серверная и вышка в Стеклянном ----------
@@ -1568,6 +1687,8 @@ const LANDMARK_RECTS = [
   [24, 14, 29, 18],   // отель «Третьякова» (ул. Третьякова)
   [30, 14, 34, 18],   // пристройка отеля — «4 этаж» (третий босс)
   [19, 11, 23, 15],   // серверная TVCable + вышка (Стеклянное)
+  [16, 24, 20, 28],   // автосалон (Купино)
+  [19, 4, 23, 9],     // твой дом (Стеклянное)
 ];
 
 function makeSign(text, bg, fg) {
@@ -2756,6 +2877,16 @@ function buildKupinoLandmarks() {
   mkStall(cx - 6.5, cz - 5.2, 0, 'ЕДА');
   mkStall(cx + 6.5, cz - 5.2, 0, 'ЭЛЕКТРОНИКА');
   mkStall(cx - 7, cz + 1, Math.PI / 2, 'ОДЕЖДА');
+  mkStall(cx + 7, cz + 1, Math.PI / 2, 'ОПТИКА');
+  mkStall(cx, cz - 5.2, 0, 'ЗООМАГАЗИН');
+  // аквариум у ЗООМАГАЗИНА
+  const aqGlass = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.6), new THREE.MeshStandardMaterial({ color: 0x9fc8e0, transparent: true, opacity: 0.3, roughness: 0.1, metalness: 0.3 }));
+  aqGlass.position.set(cx, 1.45, cz - 4.6);
+  const aqWater = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.7, 0.45), new THREE.MeshStandardMaterial({ color: 0x3388cc, transparent: true, opacity: 0.55 }));
+  aqWater.position.set(cx, 1.4, cz - 4.6);
+  const aqFish = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.06), new THREE.MeshStandardMaterial({ color: 0xff7a2a }));
+  aqFish.position.set(cx + 0.3, 1.5, cz - 4.6);
+  mallInt.add(aqGlass, aqWater, aqFish);
   // касса у выхода
   const cashM = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 0.8), shopWoodM);
   cashM.position.set(cx + 4.5, 0.5, cz + 6);
@@ -5601,6 +5732,7 @@ const CAR_KINDS = {
   fedralil: { len: 4.3, cabZ: -0.35, cabL: 2.0, hatch: false, pickup: false, colors: [0x8a2020, 0x204a8a, 0x2c2c2c, 0x8a7a20, 0x3a6a3a] },
   lariri: { len: 3.7, cabZ: 0.3, cabL: 2.3, hatch: true, pickup: false, colors: [0x2a7a4a, 0xa06a20, 0x4a4a8a, 0x8a2a4a, 0x6a6a6a] },
   titro: { len: 4.7, cabZ: -0.9, cabL: 1.7, hatch: false, pickup: true, colors: [0x3a5a8a, 0x6a4a2a, 0x4a5a3a, 0x8a8a8a, 0x2c2c30] },
+  granta: { len: 4.1, cabZ: -0.2, cabL: 2.1, hatch: false, pickup: false, colors: [0x8a2a2a, 0x2a4a6a, 0xd8d8d8, 0x3a3a3a, 0x6a2020] },
 };
 
 function buildMoto() {
@@ -5749,7 +5881,7 @@ function buildCar(kind) {
 }
 
 function randKind() {
-  return ['fedralil', 'lariri', 'titro'][randInt(3)];
+  return ['fedralil', 'lariri', 'titro', 'granta'][randInt(4)];
 }
 
 function buildTree() {
@@ -6273,6 +6405,7 @@ const CATALOG = [
   { id: 'car-fedralil', name: 'FEDRALIL', icon: '🚗', build: () => buildCar('fedralil'), drive: true },
   { id: 'car-lariri', name: 'LARIRI', icon: '🚙', build: () => buildCar('lariri'), drive: true },
   { id: 'car-titro', name: 'ТИТРО ПИКАП', icon: '🛻', build: () => buildCar('titro'), drive: true },
+  { id: 'car-granta', name: 'ГРАНТА', icon: '🚗', build: () => buildCar('granta'), drive: true },
   { id: 'car-moto', name: 'МОТОЦИКЛ', icon: '🏍️', build: buildMoto, drive: true },
   { id: 'car-pitbike', name: 'ПИТБАЙК', icon: '🏍️', build: buildPitbike, drive: true },
   { id: 'tree', name: 'ДЕРЕВО', icon: '🌳', build: buildTree },
@@ -6336,10 +6469,22 @@ function spawnSelected() {
   const x = player.pos.x + dir.x * 3, z = player.pos.z + dir.z * 3;
   const o = addSpawned(def, x, 0, z, player.yaw + Math.PI);
   playPop();
+  if (homeRect(x, z)) {
+    const items = homeLoad();
+    items.push({ id: def.id, x: +x.toFixed(2), y: 0, z: +z.toFixed(2), ry: +o.mesh.rotation.y.toFixed(3) });
+    if (items.length > 60) items.shift();
+    homeSave(items);
+    showMsg('🏠 Мебель сохранена в твоём доме');
+  }
   mpBroadcast({ t: 'spawn', id: def.id, x, y: 0, z, ry: o.mesh.rotation.y, uid: o.uid });
 }
 
 function removeObject(obj) {
+  if (obj && obj.mesh && obj.id && homeRect(obj.mesh.position.x, obj.mesh.position.z)) {
+    const hitems = homeLoad();
+    const hi = hitems.findIndex(it => it.id === obj.id && Math.abs(it.x - obj.mesh.position.x) < 0.5 && Math.abs(it.z - obj.mesh.position.z) < 0.5);
+    if (hi !== -1) { hitems.splice(hi, 1); homeSave(hitems); }
+  }
   if (S.tvObj === obj) stopTvScreen();
   if (S.sitting === obj) {
     S.sitting = null;
