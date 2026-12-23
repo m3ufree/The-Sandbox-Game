@@ -5609,10 +5609,13 @@ document.getElementById('btn-shout').addEventListener('touchstart', (e) => {
 btnCar.addEventListener('touchstart', (e) => {
   e.preventDefault();
   if (!S.playing) return;
-  if (S.driving) exitCar();
-  else if (nearLiftPad()) useLift();
+  if (S.driving) { exitCar(); return; }
+  const c = nearestCar(9);
+  if (c) { enterCar(c); return; }
+  const p = nearestPlane();
+  if (p) { enterPlane(p); return; }
+  if (nearLiftPad()) useLift();
   else if (nearWarSign()) joinWarSide();
-  else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } }
 }, { passive: false });
 
 // Стрелки вождения (телефон)
@@ -5700,7 +5703,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearLiftPad()) useLift(); else if (nearWarSign()) joinWarSide(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearWarSign()) joinWarSide(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -6890,8 +6893,8 @@ function updatePhysics(dt) {
 }
 
 // ---------- Driving ----------
-function nearestCar() {
-  let best = null, bestD = 3.6;
+function nearestCar(maxD) {
+  let best = null, bestD = maxD || 3.6;
   for (const o of objects) {
     if (o.type !== 'car') continue;
     const d = Math.hypot(o.mesh.position.x - player.pos.x, o.mesh.position.z - player.pos.z);
@@ -10013,7 +10016,7 @@ function loop(now) {
         document.body.classList.remove('driving');
         carArrowsEl.classList.remove('on');
         updatePlayer(dt);
-        const near = nearestCar();
+        const near = nearestCar(IS_TOUCH ? 9 : undefined);
         const aim = near ? null : findAimed();
         const tvAim = aim && aim.tv ? aim : null;
         const conAim = aim && aim.console ? aim : null;
@@ -10045,6 +10048,9 @@ function loop(now) {
           promptEl.style.opacity = 0;
         }
         btnCar.classList.toggle('nearest', !!near || !!S.driving);
+        btnCar.textContent = S.driving ? '\u{1F6AA}' : '\u{1F697}';
+        btnCar.classList.toggle('can-enter', !!near && !S.driving);
+        btnCar.classList.toggle('exit-mode', !!S.driving);
         btnTvWatch.classList.toggle('nearest', !!tvAim || !!(conAim && nearestTvTo(conAim)) || !!seatAim || !!S.sitting || nearGenLever());
         btnTvLink.classList.toggle('nearest', !!tvAim);
       }
