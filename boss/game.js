@@ -3,13 +3,15 @@ import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 
 // ---------- сохранение ----------
 function saveLoad() { try { return JSON.parse(localStorage.getItem('tsg-boss-save') || '{}'); } catch (e) { return {}; } }
-function saveSave() { try { localStorage.setItem('tsg-boss-save', JSON.stringify({ unlocked: S.unlocked, coins: S.coins, weapons: S.weapons })); } catch (e) {} }
+function saveSave() { try { localStorage.setItem('tsg-boss-save', JSON.stringify({ unlocked: S.unlocked, coins: S.coins, weapons: S.weapons, sens: S.sens, sound: S.sound })); } catch (e) {} }
 
-const S = { phase: 'menu', unlocked: 1, coins: 500, weapons: [true, false, false, false], weapon: 0, hp: 100, mission: 0, shakeT: 0 };
+const S = { phase: 'menu', unlocked: 1, coins: 500, weapons: [true, false, false, false], weapon: 0, hp: 100, mission: 0, shakeT: 0, sens: 1, sound: true };
 const sv = saveLoad();
 if (sv.unlocked) S.unlocked = sv.unlocked;
 if (sv.coins !== undefined) S.coins = sv.coins;
 if (sv.weapons) S.weapons = sv.weapons;
+if (sv.sens) S.sens = sv.sens;
+if (sv.sound !== undefined) S.sound = sv.sound;
 
 // ---------- сцена ----------
 const scene = new THREE.Scene();
@@ -36,6 +38,7 @@ scene.add(world);
 let AC = null;
 function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); return AC; }
 function sfx(kind) {
+  if (!S.sound) return;
   try {
     const c = ac(), t = c.currentTime;
     if (kind === 'shot' || kind === 'shot2') {
@@ -302,36 +305,86 @@ function updateHUD() {
 
 // ---------- оверлей ----------
 const overlay = document.getElementById('overlay'), panel = document.getElementById('panel');
-function showMenu() {
+function showTouchUI(on) { const t = document.getElementById('touchui'); if (t) t.style.display = (on && IS_TOUCH) ? 'block' : 'none'; }
+let menuSel = 0, menuLevel = 'root', menuMsg = '';
+const ROOT_ITEMS = [
+  { label: 'Новая игра', sub: null },
+  { label: 'Сетевая игра', net: true },
+  { label: 'Магазин оружия', sub: 'shop' },
+  { label: 'Настройка', sub: 'settings' },
+  { label: 'Просмотр', sub: 'view' }
+];
+function cycleSens() { S.sens = S.sens >= 3 ? 0.5 : Math.round((S.sens + 0.5) * 10) / 10; }
+function renderGtaMenu() {
   S.phase = 'menu';
+  panel.className = 'panel gta-full';
+  showTouchUI(false);
   document.getElementById('hud').style.display = 'none';
   document.getElementById('sub').style.display = 'none';
   dialogQueue = [];
   overlay.classList.remove('hidden');
-  let list = '';
-  for (let i = 0; i < MIS.length; i++) {
-    const cls = i + 1 < S.unlocked ? 'done' : (i + 1 === S.unlocked ? 'cur' : '');
-    list += '<div class="' + cls + '">' + (i + 1 < S.unlocked ? '✅' : (i + 1 === S.unlocked ? '▶' : '🔒')) + ' ' + (i + 1) + '. ' + MIS[i].title + '</div>';
+  let html = '';
+  if (menuLevel === 'root') {
+    html += '<div class="gta-title">ГЛАВНОЕ МЕНЮ</div><div class="gta-sub">ГОСЗАКАЗ: БОССЫ · 10 МИССИЙ</div><div class="gta-list">';
+    ROOT_ITEMS.forEach((it, i) => {
+      html += '<div class="gta-item' + (i === menuSel ? ' sel' : '') + (it.net ? ' dim' : '') + '" data-mi="' + i + '">' + (i === menuSel ? '▶ ' : '') + it.label + '</div>';
+    });
+    html += '</div>';
+    if (menuMsg) html += '<div class="gta-msg">' + menuMsg + '</div>';
+    html += '<div class="gta-coins">💰 ' + fmt(S.coins) + ' монет · Миссия ' + Math.min(S.unlocked, 10) + '/10</div>';
+    html += '<div class="gta-hint"><b>Enter</b> Выбор &nbsp;&nbsp; <b>Esc</b> Назад</div>';
+  } else if (menuLevel === 'shop') {
+    html += '<div class="gta-title" style="font-size:24px">МАГАЗИН ОРУЖИЯ</div><div class="gta-sub">💰 ' + fmt(S.coins) + ' монет</div><div class="shop">';
+    for (let k = 1; k < WEAPONS.length; k++) {
+      const own = S.weapons[k];
+      html += '<button class="graybtn" data-buy="' + k + '"' + (own || S.coins < WEAPONS[k].price ? ' disabled' : '') + '>' + WEAPONS[k].name + (own ? ' — КУПЛЕНО' : ' — ' + fmt(WEAPONS[k].price)) + '</button>';
+    }
+    html += '</div><div class="gta-hint"><b>Esc</b> Назад</div>';
+  } else if (menuLevel === 'settings') {
+    html += '<div class="gta-title" style="font-size:24px">НАСТРОЙКА</div><div class="gta-list" style="margin-top:14px">';
+    html += '<div class="gta-item' + (menuSel === 0 ? ' sel' : '') + '" data-set="sens">Чувствительность: ' + S.sens.toFixed(1) + '</div>';
+    html += '<div class="gta-item' + (menuSel === 1 ? ' sel' : '') + '" data-set="sound">Звук: ' + (S.sound ? 'ВКЛ' : 'ВЫКЛ') + '</div>';
+    html += '</div><div class="gta-hint"><b>Esc</b> Назад</div>';
+  } else if (menuLevel === 'view') {
+    html += '<div class="gta-title" style="font-size:24px">ПРОСМОТР · МИССИИ</div><div class="mission-list" style="margin-top:14px">';
+    for (let i = 0; i < MIS.length; i++) {
+      const open = i + 1 <= S.unlocked;
+      const cls = i + 1 < S.unlocked ? 'done' : (open ? 'cur' : '');
+      const mark = i + 1 < S.unlocked ? '✅' : (open ? '▶' : '🔒');
+      html += '<div class="' + cls + (open ? '" data-view="' + i : '') + '">' + mark + ' ' + (i + 1) + '. ' + MIS[i].title + '</div>';
+    }
+    html += '</div><div class="gta-hint"><b>Esc</b> Назад · нажми на миссию, чтобы начать</div>';
   }
-  let shop = '';
-  for (let k = 1; k < WEAPONS.length; k++) {
-    const own = S.weapons[k];
-    shop += '<button class="graybtn" data-buy="' + k + '"' + (own || S.coins < WEAPONS[k].price ? ' disabled' : '') + '>' + WEAPONS[k].name + (own ? ' — КУПЛЕНО' : ' — ' + fmt(WEAPONS[k].price) + ' монет') + '</button>';
-  }
-  panel.innerHTML = '<h1>🎯 ГОСЗАКАЗ: БОССЫ</h1><p>Арена на 10 миссий. Государство выдало пистолет. Остальное — купишь за монеты.</p><div class="mission-list">' + list + '</div><p>💰 <b>' + fmt(S.coins) + '</b> монет</p><div class="shop">' + shop + '</div><button class="bigbtn" id="go-mission">' + (S.unlocked > MIS.length ? 'ВСЁ ПРОЙДЕНО — СЫГРАТЬ СНОВА' : 'ПРИНЯТЬ МИССИЮ ' + Math.min(S.unlocked, 10)) + '</button>';
+  panel.innerHTML = html;
+  panel.querySelectorAll('[data-mi]').forEach(el => el.addEventListener('click', () => { menuSel = +el.getAttribute('data-mi'); gtaActivate(); }));
   panel.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
     const k = +b.getAttribute('data-buy');
-    if (!S.weapons[k] && S.coins >= WEAPONS[k].price) { S.coins -= WEAPONS[k].price; S.weapons[k] = true; saveSave(); sfx('coin'); showMenu(); }
+    if (!S.weapons[k] && S.coins >= WEAPONS[k].price) { S.coins -= WEAPONS[k].price; S.weapons[k] = true; saveSave(); sfx('coin'); renderGtaMenu(); }
   }));
-  document.getElementById('go-mission').addEventListener('click', () => {
-    S.mission = S.unlocked > MIS.length ? 0 : S.unlocked - 1;
+  panel.querySelectorAll('[data-set]').forEach(el => el.addEventListener('click', () => {
+    const a = el.getAttribute('data-set');
+    if (a === 'sens') cycleSens(); else S.sound = !S.sound;
+    saveSave(); renderGtaMenu();
+  }));
+  panel.querySelectorAll('[data-view]').forEach(el => el.addEventListener('click', () => {
+    S.mission = +el.getAttribute('data-view');
     showIntro();
-  });
+  }));
 }
+function gtaActivate() {
+  const it = ROOT_ITEMS[menuSel];
+  if (!it) return;
+  if (it.net) { menuMsg = 'Сетевые сервера TSG закрыты на обед. Приходите в 2150 году.'; sfx('hit'); renderGtaMenu(); return; }
+  sfx('coin');
+  if (it.sub) { menuLevel = it.sub; menuMsg = ''; renderGtaMenu(); return; }
+  S.mission = Math.min(S.unlocked, MIS.length) - 1;
+  showIntro();
+}
+function showMenu() { menuLevel = 'root'; menuSel = 0; menuMsg = ''; renderGtaMenu(); }
 function showIntro() {
   const m = MIS[S.mission];
   S.phase = 'intro';
-  overlay.classList.remove('hidden');
+  panel.className = 'panel'; showTouchUI(false); overlay.classList.remove('hidden');
   panel.innerHTML = '<h1>🎯 ГОСЗАКАЗ ' + (S.mission + 1) + '/10</h1><h2>' + m.title + '</h2><p>' + m.brief + '</p><p class="reward">Награда: ' + fmt(m.reward) + ' монет</p><p class="fee">Гос. сбор: уже удержан (государство всё помнит)</p><button class="bigbtn" id="go-play">НАЧАТЬ ОПЕРАЦИЮ</button>';
   document.getElementById('go-play').addEventListener('click', startMission);
 }
@@ -341,7 +394,7 @@ function showWin() {
   S.coins += m.reward;
   S.unlocked = Math.max(S.unlocked, S.mission + 2);
   saveSave();
-  overlay.classList.remove('hidden');
+  panel.className = 'panel'; showTouchUI(false); overlay.classList.remove('hidden');
   let dlg = '';
   for (const l of m.win) dlg += '<p>' + l + '</p>';
   panel.innerHTML = '<h1>✅ ГОСЗАКАЗ ВЫПОЛНЕН</h1><p class="reward">+' + fmt(m.reward) + ' монет</p>' + dlg + '<button class="bigbtn" id="go-next">' + (S.mission + 1 < MIS.length ? 'СЛЕДУЮЩИЙ ГОСЗАКАЗ' : 'ФИНАЛЬНЫЕ ТИТРЫ') + '</button>';
@@ -351,13 +404,13 @@ function showWin() {
 }
 function showFinal() {
   S.phase = 'final';
-  overlay.classList.remove('hidden');
+  panel.className = 'panel'; showTouchUI(false); overlay.classList.remove('hidden');
   panel.innerHTML = '<h1>🏆 ВСЕ ГОСЗАКАЗИ ВЫПОЛНЕНЫ</h1><p>Десять миссий. Десять боссов. Один сотрудник.</p><p>Государство благодарит тебя. Отпуск не положен.</p><p class="reward">Итоговый счёт: ' + fmt(S.coins) + ' монет</p><button class="bigbtn" id="go-menu">В МЕНЮ</button>';
   document.getElementById('go-menu').addEventListener('click', showMenu);
 }
 function showDead() {
   S.phase = 'dead';
-  overlay.classList.remove('hidden');
+  panel.className = 'panel'; showTouchUI(false); overlay.classList.remove('hidden');
   panel.innerHTML = '<h1>💀 ТЫ ПОГИБ</h1><p>Государство выражает соболезнования и выдаёт новое тело. Монеты остаются при тебе.</p><button class="bigbtn" id="go-retry">ПОПРОБОВАТЬ СНОВА</button> <button class="graybtn" id="go-menu2">В МЕНЮ</button>';
   document.getElementById('go-retry').addEventListener('click', startMission);
   document.getElementById('go-menu2').addEventListener('click', showMenu);
@@ -382,7 +435,16 @@ function startMission() {
   document.getElementById('hud').style.display = 'block';
   say(m.intro);
   updateHUD();
-  renderer.domElement.requestPointerLock();
+  if (IS_TOUCH) {
+    showTouchUI(true);
+    document.getElementById('btn-fire').style.display = 'flex';
+    document.getElementById('btn-jump').style.display = 'flex';
+    document.getElementById('btn-wep').style.display = 'flex';
+    document.getElementById('btn-f').style.display = (S.mission === 3) ? 'flex' : 'none';
+    document.getElementById('btn-e').style.display = (MIS[S.mission].special === 'execution') ? 'flex' : 'none';
+  } else {
+    renderer.domElement.requestPointerLock();
+  }
 }
 
 // ---------- выстрелы ----------
@@ -478,6 +540,19 @@ function checkWin() {
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (S.phase === 'menu') {
+    const n = menuLevel === 'root' ? ROOT_ITEMS.length : (menuLevel === 'shop' ? 3 : (menuLevel === 'settings' ? 2 : MIS.length));
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') { menuSel = (menuSel + n - 1) % n; renderGtaMenu(); }
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') { menuSel = (menuSel + 1) % n; renderGtaMenu(); }
+    else if (e.code === 'Enter' || e.code === 'Space') {
+      if (menuLevel === 'root') gtaActivate();
+      else if (menuLevel === 'shop') { const k = menuSel + 1; if (!S.weapons[k] && S.coins >= WEAPONS[k].price) { S.coins -= WEAPONS[k].price; S.weapons[k] = true; saveSave(); sfx('coin'); renderGtaMenu(); } }
+      else if (menuLevel === 'settings') { if (menuSel === 0) cycleSens(); else S.sound = !S.sound; saveSave(); renderGtaMenu(); }
+      else if (menuLevel === 'view') { const i = menuSel; if (i + 1 <= S.unlocked) { S.mission = i; showIntro(); } }
+    }
+    else if (e.code === 'Escape' && menuLevel !== 'root') { menuLevel = 'root'; menuSel = 0; menuMsg = ''; renderGtaMenu(); }
+    return;
+  }
   if (S.phase !== 'play') return;
   if (e.code === 'Digit1') S.weapon = 0;
   if (e.code === 'Digit2' && S.weapons[1]) S.weapon = 1;
@@ -495,10 +570,78 @@ renderer.domElement.addEventListener('mousedown', (e) => {
 });
 addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== renderer.domElement) return;
-  player.yaw -= e.movementX * 0.0024;
-  player.pitch -= e.movementY * 0.0022;
+  player.yaw -= e.movementX * 0.0024 * S.sens;
+  player.pitch -= e.movementY * 0.0022 * S.sens;
   player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch));
 });
+
+// ---------- сенсорное управление ----------
+const IS_TOUCH = (navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches;
+let joyId = null, joyOrigin = null, joyVec = { x: 0, y: 0 };
+let lookId = null, lookLast = null;
+let firing = false;
+const joyBase = document.getElementById('joy-base'), joyStick = document.getElementById('joy-stick');
+if (IS_TOUCH) {
+  renderer.domElement.addEventListener('touchstart', (e) => {
+    if (S.phase !== 'play' && S.phase !== 'dialog') return;
+    for (const t of e.changedTouches) {
+      if (t.clientX < innerWidth * 0.45 && joyId === null) {
+        joyId = t.identifier;
+        joyOrigin = { x: t.clientX, y: t.clientY };
+        joyBase.style.display = 'block';
+        joyBase.style.left = (t.clientX - 60) + 'px';
+        joyBase.style.top = (t.clientY - 60) + 'px';
+        joyStick.style.transform = 'translate(0px,0px)';
+      } else if (lookId === null) {
+        lookId = t.identifier;
+        lookLast = { x: t.clientX, y: t.clientY };
+      }
+    }
+    e.preventDefault();
+  }, { passive: false });
+  addEventListener('touchmove', (e) => {
+    let used = false;
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) {
+        let dx = t.clientX - joyOrigin.x, dy = t.clientY - joyOrigin.y;
+        const d = Math.hypot(dx, dy), max = 50;
+        if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+        joyVec = { x: dx / max, y: dy / max };
+        joyStick.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        used = true;
+      } else if (t.identifier === lookId) {
+        player.yaw -= (t.clientX - lookLast.x) * 0.005 * S.sens;
+        player.pitch -= (t.clientY - lookLast.y) * 0.005 * S.sens;
+        player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch));
+        lookLast = { x: t.clientX, y: t.clientY };
+        used = true;
+      }
+    }
+    if (used) e.preventDefault();
+  }, { passive: false });
+  const endTouch = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) { joyId = null; joyVec = { x: 0, y: 0 }; joyBase.style.display = 'none'; }
+      if (t.identifier === lookId) lookId = null;
+    }
+  };
+  addEventListener('touchend', endTouch);
+  addEventListener('touchcancel', endTouch);
+  const bindBtn = (id, down, up) => {
+    const el = document.getElementById(id);
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); down(); }, { passive: false });
+    if (up) el.addEventListener('touchend', (e) => { e.preventDefault(); up(); }, { passive: false });
+    el.addEventListener('touchcancel', () => { if (up) up(); });
+  };
+  bindBtn('btn-fire', () => { firing = true; }, () => { firing = false; });
+  bindBtn('btn-jump', () => { if (S.phase === 'play' && player.onGround) { player.vy = 4.6; player.onGround = false; } });
+  bindBtn('btn-wep', () => {
+    if (S.phase !== 'play') return;
+    for (let k = 1; k <= 4; k++) { const w = (S.weapon + k) % 4; if (S.weapons[w]) { S.weapon = w; break; } }
+  });
+  bindBtn('btn-f', () => shout());
+  bindBtn('btn-e', () => execNear());
+}
 
 function execNear() {
   if (S.phase !== 'play' || MIS[S.mission].special !== 'execution') return;
@@ -605,8 +748,8 @@ function updatePlayer(dt) {
   const sprint = (keys['ShiftLeft'] || keys['ShiftRight']) ? 1.7 : 1;
   const spd = 7.4 * sprint;
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-  const fwd = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
-  const str = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+  const fwd = ((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0)) - joyVec.y;
+  const str = ((keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0)) + joyVec.x;
   let vx = (-sin * fwd + cos * str), vz = (-cos * fwd - sin * str);
   const len = Math.hypot(vx, vz);
   if (len > 0) { vx /= len; vz /= len; }
@@ -648,6 +791,7 @@ function loop() {
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   updateTracers(dt);
+  if (firing && S.phase === 'play') playerShoot();
   if (S.phase === 'play' || S.phase === 'dialog') {
     missionT += dt;
     updatePlayer(dt);

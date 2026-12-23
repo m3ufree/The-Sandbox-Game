@@ -2,11 +2,11 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ГОСЗАКАЗ: БОССЫ — арена 10 миссий</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0c10; font-family: 'Segoe UI', system-ui, sans-serif; color: #dfe6f0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0c10; font-family: 'Segoe UI', system-ui, sans-serif; color: #dfe6f0; touch-action: none; }
   canvas { display: block; }
   .verline { position: fixed; top: 6px; left: 10px; font-size: 11px; color: #5a6a7a; z-index: 5; }
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; display: none; }
@@ -19,7 +19,7 @@
   #sub { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); max-width: 720px; width: 92%; background: rgba(8,10,16,.85); border: 1px solid #3a4a62; border-left: 4px solid #ffd66a; padding: 10px 16px; border-radius: 8px; font-size: 15px; z-index: 6; display: none; }
   #overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #10161f 0%, #05070b 100%); }
   #overlay.hidden { display: none; }
-  .panel { width: min(560px, 92%); background: #10161f; border: 1px solid #2a3648; border-radius: 14px; padding: 26px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .panel { width: min(560px, 92%); background: #10161f; border: 1px solid #2a3648; border-radius: 14px; padding: 26px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6); position: relative; }
   .panel h1 { font-size: 22px; margin-bottom: 6px; color: #ffd66a; }
   .panel h2 { font-size: 17px; margin: 10px 0; }
   .panel p { font-size: 14px; line-height: 1.55; color: #b8c6d8; margin: 8px 0; }
@@ -34,10 +34,34 @@
   .mission-list { text-align: left; margin: 10px auto; max-width: 420px; font-size: 13px; color: #9fb0c4; line-height: 1.7; }
   .mission-list .done { color: #7affa0; }
   .mission-list .cur { color: #ffd66a; font-weight: 700; }
+  .mission-list [data-view] { cursor: pointer; }
+  /* --- ГЛАВНОЕ МЕНЮ (как в образце) --- */
+  .panel.gta-full { width: 100%; max-width: none; height: 100%; border-radius: 0; border: none; background: linear-gradient(rgba(6,8,12,.45), rgba(4,6,9,.82)); box-shadow: none; padding-top: 9vh; display: flex; flex-direction: column; align-items: center; backdrop-filter: blur(2px); }
+  .gta-title { font-size: clamp(26px, 5vw, 38px); font-weight: 800; letter-spacing: 5px; color: #ffffff; text-shadow: 0 2px 14px #000; }
+  .gta-sub { font-size: 12px; color: #8fa2b8; letter-spacing: 3px; margin: 8px 0 30px; }
+  .gta-list { text-align: center; }
+  .gta-item { font-size: clamp(17px, 3vw, 21px); color: #c9d4e2; padding: 8px 26px; margin: 3px 0; cursor: pointer; letter-spacing: 1px; border-radius: 6px; user-select: none; -webkit-user-select: none; }
+  .gta-item.sel { color: #ffd66a; font-weight: 700; background: rgba(255,214,106,.08); text-shadow: 0 0 16px rgba(255,214,106,.35); }
+  .gta-item.dim { color: #5a6a7a; }
+  .gta-msg { margin-top: 18px; font-size: 13px; color: #ff9a9a; max-width: 440px; text-align: center; line-height: 1.5; }
+  .gta-coins { margin-top: 20px; font-size: 14px; color: #ffd66a; }
+  .gta-hint { position: absolute; bottom: 26px; left: 0; right: 0; text-align: center; font-size: 13px; color: #7a8a9c; }
+  .gta-hint b { color: #dfe6f0; }
+  /* --- сенсорное управление --- */
+  #touchui { position: fixed; inset: 0; pointer-events: none; z-index: 7; display: none; }
+  #joy-base { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.07); display: none; pointer-events: none; }
+  #joy-stick { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.45); }
+  .tbtn { position: fixed; width: 64px; height: 64px; border-radius: 50%; background: rgba(16,22,31,.72); border: 2px solid #3a4a62; color: #dfe6f0; font-size: 15px; font-weight: 700; pointer-events: auto; display: none; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .tbtn:active { background: rgba(255,214,106,.3); }
+  #btn-fire { right: 22px; bottom: 88px; width: 88px; height: 88px; font-size: 34px; border-color: #ff9a5a; }
+  #btn-jump { right: 124px; bottom: 26px; font-size: 26px; }
+  #btn-wep { right: 22px; bottom: 196px; }
+  #btn-f { right: 128px; bottom: 116px; border-color: #ffd66a; }
+  #btn-e { right: 128px; bottom: 116px; border-color: #7affa0; font-size: 20px; }
 </style>
 </head>
 <body>
-<div class="verline">ГОСЗАКАЗ: БОССЫ · ВЕРСИЯ 1.0.0-BOSSARENA (10 МИССИЙ)</div>
+<div class="verline">ГОСЗАКАЗ: БОССЫ · ВЕРСИЯ 1.1.0-MOBILE (10 МИССИЙ)</div>
 <div id="hud">
   <div class="mission" id="hud-mission"></div>
   <div class="stats" id="hud-stats"></div>
@@ -45,7 +69,15 @@
   <div class="hpwrap"><div class="hpbar" id="hud-hp"></div></div>
 </div>
 <div id="sub"></div>
+<div id="touchui">
+  <div id="joy-base"><div id="joy-stick"></div></div>
+  <div class="tbtn" id="btn-fire">🔥</div>
+  <div class="tbtn" id="btn-jump">⬆</div>
+  <div class="tbtn" id="btn-wep">🔫</div>
+  <div class="tbtn" id="btn-f">🗣 F</div>
+  <div class="tbtn" id="btn-e">⚡ E</div>
+</div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
-<script type="module" src="game.js?v=1"></script>
+<script type="module" src="game.js?v=2"></script>
 </body>
 </html>
