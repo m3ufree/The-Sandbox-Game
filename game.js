@@ -2068,11 +2068,11 @@ function spawnBoss5Convoy() {
 
 function boss5Arrive() {
   if (S.driving === boss5.car) exitCar();
-  boss5.car.mesh.position.set(OKT_ARRIVE.x, 0, OKT_ARRIVE.z);
+  boss5.car.mesh.position.set(OKT_ARRIVE.x - 2, 0, OKT_ARRIVE.z);
   boss5.car.mesh.rotation.y = 0;
-  player.pos.set(OKT_ARRIVE.x + 4, EYE_HEIGHT, OKT_ARRIVE.z);
+  player.pos.set(OKT_ARRIVE.x + 2, EYE_HEIGHT, OKT_ARRIVE.z - 2);
   player.yaw = Math.PI;
-  const spots = [[150, 199], [162, 199], [154, 201], [148, 201]];
+  const spots = [[148, 195], [152, 195], [160, 195], [164, 195]];
   boss5.cops.forEach((c, i) => { c.mesh.position.set(spots[i][0], 0, spots[i][1]); });
   boss5SetStage(2);
   showMsg('🚔 Приехали. Октилаевск. Ворота двора дома 4 — с юга.');
@@ -6406,6 +6406,12 @@ function updatePlayer(dt) {
     }
   }
   if (S.flying) { updateFlight(dt); return; }
+  if (!S.driving && collides(player.pos.x, player.pos.z)) {
+    const uo = [[0,0.6],[0,-0.6],[0.6,0],[-0.6,0],[1.2,0],[-1.2,0],[0,1.2],[0,-1.2],[2,0],[-2,0],[0,2],[0,-2],[3,0],[0,3],[-3,0],[0,-3],[4,0],[0,4],[-4,0],[0,-4],[4,4],[-4,4],[4,-4],[-4,-4]];
+    for (const [ox, oz] of uo) {
+      if (!collides(player.pos.x + ox, player.pos.z + oz)) { player.pos.x += ox; player.pos.z += oz; break; }
+    }
+  }
   const joyActive = touchInput.moveId !== null;
   const padMove = padState.active && (Math.abs(padState.moveX) > 0.01 || Math.abs(padState.moveZ) > 0.01);
   const fwd = joyActive ? -touchInput.moveZ : (padMove ? -padState.moveZ : ((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0)));
