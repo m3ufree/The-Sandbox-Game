@@ -1154,6 +1154,7 @@ function buildWorld(map) {
     buildGirovsk();
     buildHighwayProps();
     buildTSGA();
+    buildWarFront();
     buildBoss2House();
     buildBoss3Floor();
     buildTvcableServer();
@@ -1658,6 +1659,94 @@ function spawnCivIn(i0, j0, i1, j1, dMin, dMax) {
   }
   return false;
 }
+// ---------- ВОЙНА ПРИПОЛЬША <-> КУПИНО (v2.17.0-WAR) ----------
+const WAR_FRONT_Z0 = 45 * TILE, WAR_FRONT_Z1 = 53 * TILE; // полоса фронта вдоль границы
+const WAR_TRENCH_KX = 45.2 * TILE;  // окоп Купино (запад забора)
+const WAR_TRENCH_PX = 50.8 * TILE;  // окоп Припольши (восток забора)
+const WAR_WIN_SCORE = 20;
+let war = { k: 0, p: 0, side: '', announced: false, newsT: 30, respawn: [] };
+try { war = Object.assign(war, JSON.parse(localStorage.getItem('tsg-war') || '{}')); } catch (e) {}
+function warSave() { try { localStorage.setItem('tsg-war', JSON.stringify({ k: war.k, p: war.p, side: war.side, announced: war.announced })); } catch (e) {} }
+const WAR_RECRUIT = {
+  kupino: { x: WAR_TRENCH_KX - 3.3, z: 46 * TILE },
+  pripolsha: { x: WAR_TRENCH_PX + 3.3, z: 46 * TILE }
+};
+
+function buildWarFront() {
+  const sandbagM = new THREE.MeshStandardMaterial({ color: 0x9a8a66, roughness: 1 });
+  const woodM = new THREE.MeshStandardMaterial({ color: 0x5a4328, roughness: 1 });
+  const postM = new THREE.MeshStandardMaterial({ color: 0x4a3620, roughness: 1 });
+  const g = new THREE.Group();
+  for (let side = 0; side < 2; side++) {
+    const west = side === 0;
+    const tx = west ? WAR_TRENCH_KX : WAR_TRENCH_PX;
+    // мешки с песком (со стороны забора)
+    for (let r = 0; r < 2; r++) {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55 + r * 0.5, WAR_FRONT_Z1 - WAR_FRONT_Z0 - 2), sandbagM);
+      bag.position.set(tx + (west ? 1.4 : -1.4), (0.55 + r * 0.5) / 2, (WAR_FRONT_Z0 + WAR_FRONT_Z1) / 2);
+      g.add(bag);
+    }
+    // палатки
+    for (let t = 0; t < 2; t++) {
+      const tent = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.4, 4), woodM);
+      tent.position.set(tx + (west ? -3.4 : 3.4), 1.2, WAR_FRONT_Z0 + 6 + t * 9);
+      tent.rotation.y = Math.PI / 4;
+      g.add(tent);
+    }
+    // флагшток с флагом
+    const fp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 9, 6), postM);
+    fp.position.set(tx + (west ? -2 : 2), 4.5, WAR_FRONT_Z1 - 2);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), new THREE.MeshStandardMaterial({ color: west ? 0x2a4a8a : 0xb02030, emissive: west ? 0x101c38 : 0x380a10, emissiveIntensity: 0.3, side: THREE.DoubleSide, roughness: 0.8 }));
+    flag.position.set(fp.position.x + (west ? 1.4 : -1.4), 8.2, WAR_FRONT_Z1 - 2);
+    g.add(fp, flag);
+  }
+  // вербовочные пункты
+  const recK = makeSign('ВСТУПИТЬ В АРМИЮ КУПИНО [E]', 0x1a3a6a, 0xffe090);
+  recK.scale.set(0.7, 0.7, 1);
+  recK.position.set(WAR_RECRUIT.kupino.x, 2.1, WAR_RECRUIT.kupino.z);
+  recK.rotation.y = -Math.PI / 2;
+  const recP = makeSign('ВСТУПИТЬ В АРМИЮ ПРИПОЛЬШИ [E]', 0x6a1a1a, 0xffe090);
+  recP.scale.set(0.7, 0.7, 1);
+  recP.position.set(WAR_RECRUIT.pripolsha.x, 2.1, WAR_RECRUIT.pripolsha.z);
+  recP.rotation.y = Math.PI / 2;
+  for (const rx of [recK, recP]) {
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), postM);
+    p1.position.set(rx.position.x, 1.1, rx.position.z - 1.2);
+    const p2 = p1.clone(); p2.position.z = rx.position.z + 1.2;
+    g.add(p1, p2, rx);
+  }
+  // знаки фронта у забора
+  const fs1 = makeSign('ФРОНТ · КУПИНО <-> ПРИПОЛЬША', 0x2a2a2a, 0xffd050);
+  fs1.scale.set(0.85, 0.85, 1);
+  fs1.position.set(46.6 * TILE, 3, 49 * TILE);
+  fs1.rotation.y = -Math.PI / 2;
+  const fs2 = fs1.clone();
+  fs2.position.set(49.4 * TILE, 3, 49 * TILE);
+  fs2.rotation.y = Math.PI / 2;
+  g.add(fs1, fs2);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  worldGroup.add(g);
+  war.respawn.length = 0;
+  spawnWarNpcs();
+}
+
+function spawnWarNpcs() {
+  for (let k = 0; k < 6; k++) spawnWarSoldier('ksold', k);
+  for (let k = 0; k < 6; k++) spawnWarSoldier('psold', k);
+}
+
+function spawnWarSoldier(type, idx) {
+  const west = type === 'ksold';
+  const mesh = buildHumanoid(west
+    ? { shirt: 0x2a4a6a, pants: 0x1c2c3c, cap: 0x22301e }
+    : { shirt: 0x8a2020, pants: 0x4a1a1a, cap: 0x3a2a14 });
+  const z = WAR_FRONT_Z0 + 2 + idx * ((WAR_FRONT_Z1 - WAR_FRONT_Z0 - 4) / 5);
+  mesh.position.set(west ? WAR_TRENCH_KX : WAR_TRENCH_PX, 0, z);
+  mesh.rotation.y = west ? Math.PI / 2 : -Math.PI / 2;
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type, warT: rand(1, 3), hp: 80, respawnIdx: idx, animT: rand(0, 6) });
+}
+
 function spawnWorldCivs() {
   let placed = 0;
   // Стеклянное: 2 рядом со спавном + 6 по селу
@@ -3357,6 +3446,13 @@ function armGeneratorEvent() {
       tsmAlert('info', 'TSGES \u00b7 TSM', '\u2705 \u0422\u0415\u0421\u0422 \u0421\u0418\u0421\u0422\u0415\u041c\u042b \u041e\u041f\u041e\u0412\u0415\u0429\u0415\u041d\u0418\u042f', '\u042d\u0442\u043e \u0442\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0441\u0438\u0433\u043d\u0430\u043b \u0441\u0438\u0441\u0442\u0435\u043c\u044b TSM. \u0420\u0435\u0430\u0433\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u043d\u0435 \u043d\u0443\u0436\u043d\u043e. \u0422\u0435\u043b\u0435\u0444\u043e\u043d: P \u0438\u043b\u0438 \U0001f4f1.', false);
     }
   }, 6000);
+  setTimeout(() => {
+    if (S.started && S.map === 'world' && !war.announced) {
+      war.announced = true;
+      warSave();
+      tsmAlert('crit', 'TSGES · СРОЧНО', '⚔️ ВОЙНА: ПРИПОЛЬША ↔ КУПИНО', 'Припольша обвинила Купино в краже пельменей. Купино обвиняет Припольшу во всём остальном. Фронт у границы: вербовочные пункты обеих армий ждут добровольцев. [E] у таблички — вступай в армию!', true);
+    }
+  }, 11000);
   hackUnits.length = 0;
   hackT = Date.now() >= TSGES_HACK_DATE.getTime() ? rand(20, 40) : -1;
   cityFiresStarted = false;
@@ -5412,6 +5508,7 @@ btnCar.addEventListener('touchstart', (e) => {
   if (!S.playing) return;
   if (S.driving) exitCar();
   else if (nearLiftPad()) useLift();
+  else if (nearWarSign()) joinWarSide();
   else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } }
 }, { passive: false });
 
@@ -5500,7 +5597,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearLiftPad()) useLift(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else if (nearLiftPad()) useLift(); else if (nearWarSign()) joinWarSide(); else { const p = nearestPlane(); if (p) enterPlane(p); else { const c = nearestCar(); if (c) enterCar(c); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -7389,6 +7486,110 @@ function updateGod(n, dt) {
   if (d < 1.7 && smiteCd <= 0) smite(n);
 }
 
+// ---------- ВОЙНА: AI и вербовка (v2.17.0-WAR) ----------
+function warKill(n) {
+  if (n.dead) return;
+  const west = n.type === 'ksold';
+  if (west) war.p++; else war.k++;
+  warSave();
+  n.dead = true;
+  n.dieT = 2.2;
+  playEek();
+  playPoof();
+  panicPos.copy(n.mesh.position);
+  panicT = 3;
+  war.respawn.push({ type: n.type, idx: n.respawnIdx, t: 12 });
+}
+
+function warVictoryCheck() {
+  if (war.k < WAR_WIN_SCORE && war.p < WAR_WIN_SCORE) return;
+  const kupinoWon = war.k >= WAR_WIN_SCORE;
+  flashScreen();
+  tsmAlert('crit', 'TSGES · ФРОНТ', kupinoWon ? '🏆 КУПИНО ПОБЕДИЛО В ВОЙНЕ' : '🏆 ПРИПОЛЬША ПОБЕДИЛА В ВОЙНЕ', kupinoWon ? 'Припольша капитулировала. Граница останется закрытой, но флаг Купино теперь вешают выше всех. Война закончена... пока что.' : 'Купино капитулировало. Припольша требует открыть границу, пельмени возвращены. Война закончена... пока что.', true);
+  war.k = 0;
+  war.p = 0;
+  warSave();
+}
+
+function updateWarSoldier(n, dt) {
+  const west = n.type === 'ksold';
+  const enemyType = west ? 'psold' : 'ksold';
+  let target = null, best = 1e9;
+  for (const m of npcs) {
+    if (m.dead || m.type !== enemyType) continue;
+    const d = Math.hypot(m.mesh.position.x - n.mesh.position.x, m.mesh.position.z - n.mesh.position.z);
+    if (d < best) { best = d; target = m; }
+  }
+  const playerEnemy = war.side && ((west && war.side === 'pripolsha') || (!west && war.side === 'kupino'));
+  const pd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+  n.warT = (n.warT || 0) - dt;
+  if (n.warT <= 0) {
+    n.warT = rand(1.4, 3.2);
+    const from = n.mesh.position.clone();
+    from.y = 1.25;
+    if (playerEnemy && pd < 34 && !S.dead) {
+      addTracer(from, player.pos.clone(), west ? 0xffd060 : 0xff7050);
+      playShot('rifle');
+      if (Math.random() < 0.3) damagePlayer(6, 'war');
+    } else if (target) {
+      const to = target.mesh.position.clone();
+      to.y = 1.1;
+      addTracer(from, to, west ? 0xffd060 : 0xff7050);
+      playShot('rifle');
+      if (Math.random() < 0.18) warKill(target);
+    }
+  }
+  let face = west ? Math.PI / 2 : -Math.PI / 2;
+  if (playerEnemy && pd < 34) face = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+  else if (target) face = Math.atan2(target.mesh.position.x - n.mesh.position.x, target.mesh.position.z - n.mesh.position.z);
+  n.mesh.rotation.y = face;
+  n.animT = (n.animT || 0) + dt * 2;
+  const l = n.mesh.userData.limbs;
+  if (l) { l.armR.rotation.x = -1.35; l.armL.rotation.x = -0.7; }
+}
+
+function warSignSide() {
+  for (const s of ['kupino', 'pripolsha']) {
+    const r = WAR_RECRUIT[s];
+    if (Math.hypot(player.pos.x - r.x, player.pos.z - r.z) < 4) return s;
+  }
+  return null;
+}
+
+function nearWarSign() { return !!warSignSide(); }
+
+function joinWarSide() {
+  const s = warSignSide();
+  if (!s) return;
+  if (war.side === s) { showMsg('🫡 Ты уже в армии ' + (s === 'kupino' ? 'Купино' : 'Припольши') + '! Враг у границы!'); return; }
+  war.side = s;
+  warSave();
+  giveItem('gun-rifle');
+  flashScreen();
+  tsmAlert(s === 'kupino' ? 'info' : 'warn', 'ВЕРБОВОЧНЫЙ ПУНКТ ' + (s === 'kupino' ? 'КУПИНО' : 'ПРИПОЛЬШИ'), '🪖 ТЫ В АРМИИ', 'Ты вступил в армию ' + (s === 'kupino' ? 'Купино. Автомат выдан. Стреляй по солдатам Припольши (красная форма) — за каждого +200 монет. Своих не трогай!' : 'Припольши. Автомат выдан. Стреляй по солдатам Купино (синяя форма) — за каждого +200 монет. Своих не трогай!'), false);
+  showMsg('🪖 Ты в армии ' + (s === 'kupino' ? 'Купино' : 'Припольши') + '! Автомат в рюкзаке');
+}
+
+const WAR_NEWS = [
+  'Хлебный Монстр мобилизован обеими сторонами. Ест пайки с двух фронтов.',
+  'Танки не участвуют: ГРАНТА не доехала до фронта.',
+  'Солдат Припольши перепутал окопы и воюет за Купино. Уже повышен.',
+  'Авиация TSGA бомбит... мимо. Опять мимо.',
+  'Курицы эвакуированы из зоны боевых действий. Вернулись сами.',
+  'Президент Купино заявил, что войны нет. TSGES сообщает обратное.',
+  'Перестрелка через двойной забор. Забор целее всех.',
+  'Вербовка продолжается: [E] у табличек на фронте.'
+];
+
+function updateWarNews(dt) {
+  if (S.map !== 'world' || !war.side) return;
+  war.newsT = (war.newsT === undefined ? 40 : war.newsT) - dt;
+  if (war.newsT <= 0) {
+    war.newsT = rand(70, 110);
+    tsmAlert('info', 'TSGES · СВОДКА С ФРОНТА', '⚔️ КУПИНО ' + war.k + ' : ' + war.p + ' ПРИПОЛЬША', WAR_NEWS[Math.floor(Math.random() * WAR_NEWS.length)], false);
+  }
+}
+
 function updateNPCs(dt) {
   arrestCd = Math.max(0, arrestCd - dt);
   smiteCd = Math.max(0, smiteCd - dt);
@@ -7408,6 +7609,11 @@ function updateNPCs(dt) {
     if (copSpawnT <= 0) { spawnCop(); copSpawnT = 3; }
   }
   if (crimes >= 4 && !npcs.some(n => n.type === 'god') && smiteCd <= 0) spawnGod();
+  for (let wi = war.respawn.length - 1; wi >= 0; wi--) {
+    const wr = war.respawn[wi];
+    wr.t -= dt;
+    if (wr.t <= 0) { war.respawn.splice(wi, 1); if (S.map === 'world') spawnWarSoldier(wr.type, wr.idx); }
+  }
 
   for (const n of [...npcs]) {
     if (n.dead) {
@@ -7424,9 +7630,11 @@ function updateNPCs(dt) {
     else if (n.type === 'cop') updateCop(n, dt);
     else if (n.type === 'bread') updateBreadMonster(n, dt);
     else if (n.type === 'prisoner') { n.animT += dt; n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 1.5) * 0.2; }
+    else if (n.type === 'ksold' || n.type === 'psold') updateWarSoldier(n, dt);
     else updateCiv(n, dt);
   }
   if (copCount > 0 && sirenT <= 0) { playSiren(); sirenT = 1.6; }
+  updateWarNews(dt);
 }
 
 function commitCrime() {
@@ -8987,6 +9195,21 @@ function killNPC(n) {
   n.dieT = 2.2;
   playEek();
   playPoof();
+  if ((n.type === 'ksold' || n.type === 'psold') && war.side) {
+    const isEnemy = (n.type === 'ksold') === (war.side === 'pripolsha');
+    if (isEnemy) {
+      if (n.type === 'ksold') war.k++; else war.p++;
+      warSave();
+      addCoins(200);
+      showMsg('⚔️ Вражеский солдат уничтожен! +200 · счёт ' + war.k + ' : ' + war.p);
+      warVictoryCheck();
+    } else {
+      showMsg('🫡 Своих не убивают! Военный трибунал уже выехал...');
+      commitCrime();
+    }
+    war.respawn.push({ type: n.type, idx: n.respawnIdx, t: 12 });
+    return;
+  }
   addCoins(n.type === 'cop' ? 50 : 25);
   commitCrime();
   if (n.type === 'cop') commitCrime();
