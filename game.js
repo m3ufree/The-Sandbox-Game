@@ -1156,6 +1156,7 @@ function buildWorld(map) {
     buildTSGA();
     buildBoss2House();
     buildBoss3Floor();
+    buildTvcableServer();
     armGeneratorEvent();
     spawnChickens();
     initSnow();
@@ -1185,10 +1186,116 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') { spawnWorldCivs(); }
+  if (map === 'world') { spawnWorldCivs(); tvcableNewsOnce(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
+}
+
+// ---------- TVCable: серверная и вышка в Стеклянном ----------
+const TVCABLE_POS = { x: 21.5 * TILE, z: 13.5 * TILE };   // серверная (тайлы 20-22 / 12-14)
+const TVCABLE_TOWER = { x: 17.5 * TILE, z: 13.5 * TILE }; // вещательная вышка TVCable
+let tvcLampM = null;
+
+function buildTvcableServer() {
+  const cx = TVCABLE_POS.x, cz = TVCABLE_POS.z;
+  const g = new THREE.Group();
+  const wallM = new THREE.MeshStandardMaterial({ color: 0x8a939e, roughness: 0.6, metalness: 0.2 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(12, 5, 11), wallM);
+  body.position.set(cx, 2.5, cz);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.4, 11.6), new THREE.MeshStandardMaterial({ color: 0x565e68, roughness: 0.8 }));
+  roof.position.set(cx, 5.2, cz);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 0.15), new THREE.MeshStandardMaterial({ color: 0x223244, roughness: 0.4, metalness: 0.6 }));
+  door.position.set(cx, 1.3, cz + 5.55);
+  const dishM = new THREE.MeshStandardMaterial({ color: 0xd8dde2, roughness: 0.5 });
+  for (const ds of [[-3.5, -2, 0.4], [2.5, 1.5, -0.7], [3.8, -3, 1.2]]) {
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.12, 0.5, 14), dishM);
+    dish.position.set(cx + ds[0], 6.1, cz + ds[1]);
+    dish.rotation.x = 1.1;
+    dish.rotation.y = ds[2];
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 6), dishM);
+    leg.position.set(cx + ds[0], 5.6, cz + ds[1]);
+    g.add(dish, leg);
+  }
+  const winM = new THREE.MeshStandardMaterial({ color: 0x0e1420, emissive: 0x66aaff, emissiveIntensity: 0.9, roughness: 0.2 });
+  for (let k = 0; k < 3; k++) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(2, 0.7, 0.1), winM);
+    w.position.set(cx - 3.5 + k * 3.5, 3.6, cz + 5.52);
+    g.add(w);
+  }
+  const signS = makeSign('СЕРВЕРНАЯ TVCABLE', 0x0a2036, 0x7fd0ff);
+  signS.scale.set(0.8, 0.8, 1);
+  signS.position.set(cx, 6.4, cz + 5.7);
+  g.add(body, roof, door, signS);
+  // вышка связи TVCable
+  const tx = TVCABLE_TOWER.x, tz = TVCABLE_TOWER.z;
+  const mastM = new THREE.MeshStandardMaterial({ color: 0xb03535, roughness: 0.6, metalness: 0.5 });
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.7, 19, 8), mastM);
+  mast.position.set(tx, 9.5, tz);
+  g.add(mast);
+  for (const hy of [5, 9, 13]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.16), mastM);
+    bar.position.set(tx, hy, tz);
+    const bar2 = bar.clone();
+    bar2.rotation.y = Math.PI / 2;
+    g.add(bar, bar2);
+  }
+  const antM = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.7 });
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.2, 6), antM);
+  ant.position.set(tx, 20.5, tz);
+  const tvcDish = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 0.15, 0.6, 14), dishM);
+  tvcDish.position.set(tx, 16.5, tz);
+  tvcDish.rotation.z = Math.PI / 2.4;
+  g.add(ant, tvcDish);
+  tvcLampM = new THREE.MeshStandardMaterial({ color: 0x300808, emissive: 0xff2020, emissiveIntensity: 2 });
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), tvcLampM);
+  lamp.position.set(tx, 22.2, tz);
+  g.add(lamp);
+  const signT = makeSign('ВЫШКА TVCable', 0x0a2036, 0x7fd0ff);
+  signT.scale.set(0.5, 0.5, 1);
+  signT.position.set(tx, 4, tz);
+  g.add(signT);
+  const cable = new THREE.Mesh(new THREE.BoxGeometry(cx - tx + 1.2, 0.12, 0.12), new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.9 }));
+  cable.position.set((tx + cx) / 2, 0.4, cz + 3.2);
+  g.add(cable);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  worldGroup.add(g);
+  // стены серверной с дверью (юг — тайл 21,14), вышка — колонна
+  for (let i = 20; i <= 22; i++) for (let j = 12; j <= 14; j++) {
+    const edge = i === 20 || i === 22 || j === 12 || j === 14;
+    if (edge && !(i === 21 && j === 14)) grid[idx(i, j)] = 2;
+  }
+  grid[idx(17, 13)] = 2;
+}
+
+let tvcNewsShown = false;
+function tvcableNewsOnce() {
+  if (tvcNewsShown) return;
+  tvcNewsShown = true;
+  setTimeout(() => tsmAlert('info', 'TSGES · TVCable', '📺 TVCable запущен', 'В Стеклянном запущены сервера TVCable и Smart TV. Доступно в Купино, Стеклянном и Филекарле. В Припольше — нет.', false), 5000);
+}
+
+// ULTRA TV — Smart TV модель
+function buildTvUltra() {
+  const g = new THREE.Group();
+  const dark = new THREE.MeshStandardMaterial({ color: 0x0a0b0e, roughness: 0.25, metalness: 0.5 });
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.45, 0.09), dark);
+  panel.position.y = 1.55;
+  const screen = tvScreenMesh(2.32, 1.3);
+  screen.position.set(0, 1.56, -0.055);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.035, 0.02), new THREE.MeshBasicMaterial({ color: 0x37a6ff }));
+  strip.position.set(0, 0.86, -0.05);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 0.22), dark);
+  neck.position.y = 0.72;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.07, 0.5), new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.4, metalness: 0.5 }));
+  base.position.y = 0.35;
+  const logo = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.012), new THREE.MeshBasicMaterial({ color: 0x9fd8ff }));
+  logo.position.set(0, 0.9, -0.052);
+  g.add(panel, screen, strip, neck, base, logo);
+  g.userData.screen = screen;
+  g.userData.screenW = 2.32;
+  g.userData.screenH = 1.3;
+  return g;
 }
 
 // ---------- Отель «Третьякова» и миссия «Напади на босса» ----------
@@ -1460,6 +1567,7 @@ const LANDMARK_RECTS = [
   [36, 33, 42, 38],   // школа №1 (Купино)
   [24, 14, 29, 18],   // отель «Третьякова» (ул. Третьякова)
   [30, 14, 34, 18],   // пристройка отеля — «4 этаж» (третий босс)
+  [19, 11, 23, 15],   // серверная TVCable + вышка (Стеклянное)
 ];
 
 function makeSign(text, bg, fg) {
@@ -5243,6 +5351,10 @@ window.addEventListener('keydown', (e) => {
   ozBuf = ((ozBuf || '') + (e.key || '')).toUpperCase().slice(-8);
   if (ozBuf.endsWith('ОЗОЗОЗОЗ') || ozBuf.endsWith('OZOZOZOZ')) { ozBuf = ''; ozoz(); }
   if (!settingsOverlay.classList.contains('hidden') || !mpOverlay.classList.contains('hidden')) return;
+  if (!smartOverlay.classList.contains('hidden')) {
+    if (e.code === 'Escape' || e.code === 'KeyC') smartTvClose();
+    return;
+  }
   if (S.sitting) {
     if (e.code === 'KeyC') sleepNow();
     if (e.code === 'Space') standUp();
@@ -5261,7 +5373,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
-    else if (e.code === 'KeyC' && S.tvObj) watchTv(S.tvObj);
+    else if (e.code === 'KeyC' && S.tvObj) { if (S.tvChan === 'tvcable') tvcNextChannel(S.tvObj); else watchTv(S.tvObj); }
     else if (o && o.seat && e.code === 'KeyC') sitOn(o);
     else if (o && o.console && e.code === 'KeyC') {
       const tv = nearestTvTo(o);
@@ -6175,6 +6287,7 @@ const CATALOG = [
   { id: 'tv-flat', name: 'ТВ ПЛОСКИЙ', icon: '📺', build: buildTvFlat, tv: true },
   { id: 'tv-big', name: 'ТВ КИНОТЕАТР', icon: '📺', build: buildTvBig, tv: true },
   { id: 'tv-retro', name: 'ТВ РЕТРО', icon: '📺', build: buildTvRetro, tv: true },
+  { id: 'tv-ultra', name: 'ULTRA TV · SMART', icon: '📺', build: buildTvUltra, tv: true, smart: true },
   { id: 'console', name: 'ПРИСТАВКА', icon: '🎮', build: buildConsole, console: true },
   { id: 'connector', name: 'КОННЕКТОР', icon: '🔌', build: buildConnector },
   { id: 'sofa', name: 'ДИВАН', icon: '🛋️', build: buildSofa, seat: true },
@@ -7644,6 +7757,7 @@ function ensureTvVideo() {
   tvVideo.playsInline = true;
   tvVideo.setAttribute('playsinline', '');
   tvVideo.addEventListener('error', () => {
+    if (S.tvChan === 'tvcable' && tvcState.cur) { tvcNoSignal(tvcState.cur); return; }
     if (S.tvObj) showMsg('⚠️ Не удалось загрузить видео с этой ссылки (нет доступа/CORS)');
     stopTvScreen();
   });
@@ -7653,6 +7767,9 @@ function ensureTvVideo() {
 function stopTvScreen() {
   S.gameOn = false;
   S.tvChan = null;
+  smartTvDestroyHls();
+  tvcState.noSig = false;
+  smartTvClose(true);
   if (S.tvObj) {
     const scr = S.tvObj.mesh.userData.screen;
     if (scr) {
@@ -7785,7 +7902,7 @@ const newsCtx = newsCanvas.getContext('2d');
 let newsTexture = null;
 const newsSt = { t: 0, ticker: 0 };
 
-const CHAN_NAME = { video: '📺 ВИДЕО', news: '📢 12.0 НОВОСТИ', game: '🎮 ПОНГ' };
+const CHAN_NAME = { video: '📺 ВИДЕО', news: '📢 12.0 НОВОСТИ', game: '🎮 ПОНГ', tvcable: '📺 TVCABLE' };
 
 function startNewsMode(tvObj) {
   S.tvObj = tvObj;
@@ -7897,6 +8014,7 @@ function startVideoMode(o, p) {
 }
 
 function watchTv(o) {
+  if (o.smart) { smartTvToggle(o); return; }
   const p = parseVideo(o.url);
   if (S.tvObj !== o) {
     stopTvScreen();
@@ -8005,6 +8123,360 @@ btnTvLink.addEventListener('touchstart', (e) => {
   const o = findAimed();
   if (o && o.tv) setTvLink(o);
 }, { passive: false });
+
+
+// ---------- TVCable + Smart TV ----------
+const TVCABLE_BASE = 'https://raw.githubusercontent.com/m3ufree/TVCable/main/';
+const TVCABLE_PLAYLISTS = [
+  { id: 'all', name: 'ВСЕ', url: TVCABLE_BASE + 'all.m3u' },
+  { id: 'federal', name: 'ФЕДЕРАЛЬНЫЕ', url: TVCABLE_BASE + 'federal.m3u' },
+  { id: 'znanie', name: 'ПОЗНАВАТЕЛЬНЫЕ', url: TVCABLE_BASE + 'znanie.m3u' },
+  { id: 'premiumserials', name: 'СЕРИАЛЫ', url: TVCABLE_BASE + 'premiumserials.m3u' },
+];
+const smartTvSt = (() => {
+  let st = { volume: 0.9, wifi: true, pl: 'all' };
+  try { const raw = localStorage.getItem('tsg-smarttv'); if (raw) st = Object.assign(st, JSON.parse(raw)); } catch (e) {}
+  return st;
+})();
+function smartTvSave() { try { localStorage.setItem('tsg-smarttv', JSON.stringify(smartTvSt)); } catch (e) {} }
+const tvcState = { cur: null, hls: null, noSig: false, err: '', cache: {} };
+
+const smartOverlay = document.getElementById('smarttv-overlay');
+const smartView = document.getElementById('smarttv-view');
+const smartStatus = document.getElementById('smarttv-status');
+let smartObj = null;
+let smartViewName = 'home';
+
+document.getElementById('smarttv-home').addEventListener('click', () => { smartViewName = 'home'; smartTvRender(); });
+document.getElementById('smarttv-back').addEventListener('click', () => { smartViewName = 'home'; smartTvRender(); });
+document.getElementById('smarttv-off').addEventListener('click', () => { stopTvScreen(); });
+
+function smartTvOpen(o) {
+  smartObj = o;
+  smartViewName = 'home';
+  smartOverlay.classList.remove('hidden');
+  if (!IS_TOUCH && document.pointerLockElement === canvas) document.exitPointerLock();
+  S.playing = false;
+  smartTvRender();
+}
+function smartTvClose(silent) {
+  if (smartOverlay.classList.contains('hidden')) return;
+  smartOverlay.classList.add('hidden');
+  if (!silent && S.started && !S.dead) {
+    if (IS_TOUCH) S.playing = true;
+    else { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  }
+}
+function smartTvToggle(o) {
+  if (!smartOverlay.classList.contains('hidden')) { smartTvClose(); return; }
+  if (S.tvObj !== o) stopTvScreen();
+  smartTvOpen(o);
+}
+function smartTvDestroyHls() {
+  if (tvcState.hls) { try { tvcState.hls.destroy(); } catch (e) {} tvcState.hls = null; }
+}
+
+function loadHls(cb) {
+  if (window.Hls) { cb(window.Hls); return; }
+  if (!loadHls.waiting) {
+    loadHls.waiting = true;
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';
+    s.onload = () => { loadHls.waiting = false; };
+    s.onerror = () => { loadHls.waiting = false; showMsg('⚠️ TVCable: не удалось загрузить видеоплеер (hls.js)'); };
+    document.head.appendChild(s);
+  }
+  const iv = setInterval(() => {
+    if (window.Hls) { clearInterval(iv); cb(window.Hls); }
+  }, 250);
+  setTimeout(() => clearInterval(iv), 20000);
+}
+
+function parseM3U(text) {
+  const out = [];
+  let cur = null;
+  for (const raw of String(text).split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('#EXTINF')) {
+      let group = '';
+      const gi = line.indexOf('tvg-group="');
+      if (gi !== -1) {
+        const gs = gi + 11;
+        const ge = line.indexOf('"', gs);
+        if (ge !== -1) group = line.slice(gs, ge);
+      }
+      const ci = line.lastIndexOf(',');
+      cur = { name: ci !== -1 ? line.slice(ci + 1).trim() : 'Канал', group: group };
+    } else if (!line.startsWith('#') && cur) {
+      out.push({ name: cur.name, group: cur.group, url: line, dead: /tvcable-node/.test(line) });
+      cur = null;
+    }
+  }
+  return out;
+}
+
+function tvcFetch(pid, cb) {
+  if (tvcState.cache[pid]) { cb(tvcState.cache[pid]); return; }
+  const pl = TVCABLE_PLAYLISTS.find(p => p.id === pid) || TVCABLE_PLAYLISTS[0];
+  fetch(pl.url).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(t => {
+      tvcState.cache[pid] = parseM3U(t);
+      cb(tvcState.cache[pid]);
+    })
+    .catch(() => {
+      tvcState.err = 'Серверы TVCable не отвечают (нет сети)';
+      cb(null);
+    });
+}
+
+let tvcNoiseCv = null, tvcNoiseTex = null, tvcNoiseT = 0;
+function tvcNoiseTexture() {
+  if (!tvcNoiseTex) {
+    tvcNoiseCv = document.createElement('canvas');
+    tvcNoiseCv.width = 128;
+    tvcNoiseCv.height = 96;
+    tvcNoiseTex = new THREE.CanvasTexture(tvcNoiseCv);
+    tvcNoiseTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  return tvcNoiseTex;
+}
+function updateTvcNoise(dt) {
+  if (S.tvChan !== 'tvcable' || !tvcState.noSig || !tvcNoiseTex) return;
+  tvcNoiseT += dt;
+  if (tvcNoiseT < 0.07) return;
+  tvcNoiseT = 0;
+  const c = tvcNoiseCv.getContext('2d');
+  const img = c.createImageData(128, 96);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = Math.floor(Math.random() * 190);
+    d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  c.fillStyle = '#0a0a0a';
+  c.fillRect(28, 40, 72, 16);
+  c.fillStyle = '#ff5540';
+  c.font = 'bold 10px monospace';
+  c.textAlign = 'center';
+  c.fillText('НЕТ СИГНАЛА', 64, 51);
+  tvcNoiseTex.needsUpdate = true;
+}
+
+function tvcNoSignal(ch) {
+  tvcState.noSig = true;
+  showMsg('⚠️ Нет сигнала: «' + (ch ? ch.name : 'канал') + '» недоступен');
+  if (S.tvObj) {
+    const scr = S.tvObj.mesh.userData.screen;
+    if (scr) {
+      scr.material.map = tvcNoiseTexture();
+      scr.material.color.set(0xffffff);
+      scr.material.needsUpdate = true;
+    }
+  }
+}
+
+function tvcPlay(o, ch) {
+  if (netRegion() === 'pripolsha') { showMsg('📺 Нет сигнала TVCable — в Припольше нет серверов'); return; }
+  if (!smartTvSt.wifi) { showMsg('📡 Нет Wi-Fi — включи его в Настройках Smart TV'); return; }
+  tvcState.noSig = false;
+  tvcState.cur = ch;
+  stopTvScreen();
+  S.tvObj = o;
+  S.tvChan = 'tvcable';
+  S.gameOn = false;
+  smartTvClose();
+  showMsg('📺 TVCABLE · ' + ch.name + ' · C — след. канал');
+  loadHls((Hls) => {
+    if (S.tvChan !== 'tvcable' || tvcState.cur !== ch) return;
+    const v = ensureTvVideo();
+    v.volume = smartTvSt.volume;
+    v.muted = false;
+    if (Hls && Hls.isSupported()) {
+      smartTvDestroyHls();
+      tvcState.hls = new Hls();
+      tvcState.hls.loadSource(ch.url);
+      tvcState.hls.attachMedia(v);
+      tvcState.hls.on(Hls.Events.ERROR, (ev, data) => {
+        if (data && data.fatal && S.tvChan === 'tvcable' && tvcState.cur === ch) tvcNoSignal(ch);
+      });
+    } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+      v.src = ch.url;
+    } else {
+      tvcNoSignal(ch);
+      return;
+    }
+    tvTexture = new THREE.VideoTexture(v);
+    tvTexture.colorSpace = THREE.SRGBColorSpace;
+    const scr = o.mesh.userData.screen;
+    if (scr) {
+      scr.material.map = tvTexture;
+      scr.material.color.set(0xffffff);
+      scr.material.needsUpdate = true;
+    }
+    v.play().catch(() => {});
+  });
+}
+
+function tvcNextChannel(o) {
+  const chs = tvcState.cache[smartTvSt.pl];
+  if (!chs || !chs.length) { smartTvOpen(o); return; }
+  let i = -1;
+  if (tvcState.cur) i = chs.findIndex(c => c.url === tvcState.cur.url && c.name === tvcState.cur.name);
+  tvcPlay(o, chs[(i + 1) % chs.length]);
+}
+
+function escHtml(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+function smartRegionName() {
+  const r = netRegion();
+  return r === 'glass' ? 'Стеклянное' : r === 'kupino' ? 'Купино' : r === 'pripolsha' ? 'Припольша' : r === 'filekarl' ? 'Филекарле' : 'Город';
+}
+
+function smartTvRender() {
+  if (!smartObj) return;
+  if (smartStatus) smartStatus.textContent = netName() + ' · ' + smartRegionName();
+  smartView.innerHTML = '';
+  if (smartViewName === 'tvcable') smartTvRenderTvc();
+  else if (smartViewName === 'settings') smartTvRenderSettings();
+  else smartTvRenderHome();
+}
+
+function smartTvRenderHome() {
+  const d = document.createElement('div');
+  d.className = 'stv-tiles';
+  const noSig = netRegion() === 'pripolsha';
+  const mk = (icon, label, sub, fn) => {
+    const t = document.createElement('div');
+    t.className = 'stv-tile';
+    t.innerHTML = '<div class="stv-ticon">' + icon + '</div><div class="stv-tname">' + label + '</div><div class="stv-tsub">' + sub + '</div>';
+    t.addEventListener('click', fn);
+    d.appendChild(t);
+  };
+  const cached = tvcState.cache[smartTvSt.pl];
+  mk('📺', 'TVCable', noSig ? 'Нет сигнала' : (cached ? cached.length + ' каналов' : 'кабельное ТВ'), () => { smartViewName = 'tvcable'; smartTvRender(); });
+  mk('📢', 'Новости', '12.0 Новости игры', () => {
+    if (netRegion() === 'pripolsha') { showMsg('📺 Нет сигнала TVCable'); return; }
+    smartTvClose();
+    startNewsMode(smartObj);
+    showMsg('📢 12.0 НОВОСТИ · C — след. канал');
+  });
+  mk('⚙️', 'Настройки', 'громкость · источник · Wi-Fi', () => { smartViewName = 'settings'; smartTvRender(); });
+  smartView.appendChild(d);
+  const info = document.createElement('div');
+  info.className = 'stv-info';
+  info.textContent = 'ULTRA TV 4K · SmartTSG 5.0 · ' + smartRegionName() + (noSig ? ' · 📺 Нет сигнала TVCable' : ' · 📺 TVCable: OK');
+  smartView.appendChild(info);
+}
+
+function smartTvRenderTvc() {
+  const noSig = netRegion() === 'pripolsha';
+  const head = document.createElement('div');
+  head.className = 'stv-plrow';
+  for (const pl of TVCABLE_PLAYLISTS) {
+    const b = document.createElement('button');
+    b.className = 'stv-pl' + (pl.id === smartTvSt.pl ? ' act' : '');
+    b.textContent = pl.name;
+    b.addEventListener('click', () => { smartTvSt.pl = pl.id; smartTvSave(); smartTvRenderTvc(); });
+    head.appendChild(b);
+  }
+  smartView.appendChild(head);
+  const list = document.createElement('div');
+  list.className = 'stv-chlist';
+  smartView.appendChild(list);
+  if (noSig) {
+    list.innerHTML = '<div class="stv-off"><div class="stv-big">📺</div><div class="stv-t1">Нет сигнала TVCable</div><div class="stv-t2">В Припольше нет серверов TVCable. Кабель тянут только до Филекарле.</div></div>';
+    return;
+  }
+  if (!smartTvSt.wifi) {
+    list.innerHTML = '<div class="stv-off"><div class="stv-big">📡</div><div class="stv-t1">Нет Wi-Fi</div><div class="stv-t2">Включи Wi-Fi в Настройках Smart TV</div></div>';
+    return;
+  }
+  list.innerHTML = '<div class="stv-load">⏳ Загрузка плейлиста TVCable…</div>';
+  tvcFetch(smartTvSt.pl, (chs) => {
+    if (smartViewName !== 'tvcable' || !smartObj) return;
+    list.innerHTML = '';
+    if (!chs) {
+      list.innerHTML = '<div class="stv-off"><div class="stv-big">⚠️</div><div class="stv-t1">TVCable недоступен</div><div class="stv-t2">' + escHtml(tvcState.err || 'Серверы не отвечают') + '</div></div>';
+      return;
+    }
+    if (!chs.length) {
+      list.innerHTML = '<div class="stv-load">Плейлист пуст</div>';
+      return;
+    }
+    for (let i = 0; i < chs.length; i++) {
+      const ch = chs[i];
+      const row = document.createElement('div');
+      row.className = 'stv-ch' + (tvcState.cur && tvcState.cur.url === ch.url ? ' act' : '') + (ch.dead ? ' dead' : '');
+      row.innerHTML = '<span class="stv-chname">' + (i + 1) + '. ' + escHtml(ch.name) + '</span><span class="stv-chsub">' + escHtml(ch.group || '') + (ch.dead ? ' · нет вещания' : '') + '</span>';
+      row.addEventListener('click', () => tvcPlay(smartObj, ch));
+      list.appendChild(row);
+    }
+  });
+}
+
+function smartTvRenderSettings() {
+  const d = document.createElement('div');
+  d.className = 'stv-set';
+  const vol = document.createElement('div');
+  vol.className = 'stv-row';
+  vol.innerHTML = '<span>🔊 Громкость: <b id="stv-volnum">' + Math.round(smartTvSt.volume * 100) + '%</b></span>';
+  const rng = document.createElement('input');
+  rng.type = 'range';
+  rng.min = 0;
+  rng.max = 100;
+  rng.value = Math.round(smartTvSt.volume * 100);
+  rng.addEventListener('input', () => {
+    smartTvSt.volume = rng.value / 100;
+    smartTvSave();
+    if (tvVideo) tvVideo.volume = smartTvSt.volume;
+    const num = document.getElementById('stv-volnum');
+    if (num) num.textContent = rng.value + '%';
+  });
+  vol.appendChild(rng);
+  d.appendChild(vol);
+  const srcRow = document.createElement('div');
+  srcRow.className = 'stv-row';
+  srcRow.innerHTML = '<span>🔌 Источник:</span>';
+  const mkSrc = (label, act, fn) => {
+    const b = document.createElement('button');
+    b.className = 'stv-btn' + (act ? ' act' : '');
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    srcRow.appendChild(b);
+  };
+  mkSrc('📺 ТВ Cable', S.tvChan === 'tvcable', () => { smartViewName = 'tvcable'; smartTvRender(); });
+  mkSrc('🔗 Видео-ссылка', S.tvChan === 'video', () => {
+    setTvLink(smartObj);
+    const p = parseVideo(smartObj.url);
+    if (p) { smartTvClose(); startVideoMode(smartObj, p); }
+  });
+  mkSrc('🎮 Консоль', S.gameOn, () => {
+    if (!nearestConsoleTo(smartObj)) { showMsg('⚠️ Рядом с ULTRA TV нет приставки (до 5 м)'); return; }
+    smartTvClose();
+    startGameMode(smartObj);
+  });
+  d.appendChild(srcRow);
+  const wf = document.createElement('div');
+  wf.className = 'stv-row';
+  const wb = document.createElement('button');
+  wb.className = 'stv-btn' + (smartTvSt.wifi ? ' act' : '');
+  wb.textContent = smartTvSt.wifi ? '📶 Wi-Fi: ВКЛ (fg-Selo)' : '📶 Wi-Fi: ВЫКЛ';
+  wb.addEventListener('click', () => {
+    smartTvSt.wifi = !smartTvSt.wifi;
+    smartTvSave();
+    smartTvRenderSettings();
+    showMsg(smartTvSt.wifi ? '📶 Wi-Fi подключён (fg-Selo)' : '📡 Wi-Fi отключён');
+  });
+  wf.appendChild(wb);
+  d.appendChild(wf);
+  const info = document.createElement('div');
+  info.className = 'stv-info';
+  info.textContent = 'Модель: ULTRA TV 4K · Прошивка: SmartTSG 5.0 · Сеть: ' + netName() + ' · Регион: ' + smartRegionName();
+  d.appendChild(info);
+  smartView.appendChild(d);
+}
 
 // ---------- Backpack (inventory) ----------
 const bagOverlay = document.getElementById('bag-overlay');
@@ -9100,6 +9572,7 @@ function loop(now) {
       ozCd = Math.max(0, ozCd - dt);
       if (S.gameOn && S.tvObj) updateTvGame(dt);
       if (S.tvChan === 'news' && S.tvObj) updateNews(dt);
+      if (S.tvChan === 'tvcable' && S.tvObj) updateTvcNoise(dt);
     } else {
       camera.position.set(player.pos.x, player.pos.y, player.pos.z);
       camera.rotation.set(player.pitch, player.yaw, 0);
@@ -9150,6 +9623,7 @@ function loop(now) {
     if (phoneView === 'net' && Math.random() < 0.02) renderNet();
   }
   if (towerLampM) towerLampM.emissiveIntensity = Math.sin(performance.now() * 0.004) > 0 ? 2.2 : 0.15;
+  if (tvcLampM) tvcLampM.emissiveIntensity = Math.sin(performance.now() * 0.0035) > 0 ? 2.2 : 0.15;
   if (!S.started && menuScene && menuSpin) {
     menuSpin.rotation.y += dt * 0.45;
     renderer.render(menuScene, menuCam);

@@ -11,6 +11,40 @@
   html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'Arial Black', 'Segoe UI', Arial, sans-serif; }
   #game-canvas { display: block; }
 
+  /* Smart TV (ULTRA TV) */
+  #smarttv-overlay { z-index: 40; }
+  #smarttv-body { width: min(560px, 94vw); max-height: 86vh; background: #0b0d12; border: 2px solid #223244; border-radius: 12px; box-shadow: 0 0 40px #000; display: flex; flex-direction: column; overflow: hidden; }
+  #smarttv-head { display: flex; justify-content: space-between; padding: 10px 14px; background: #10141c; color: #7fd0ff; font: bold 13px 'Courier New',monospace; letter-spacing: 0.08em; }
+  #smarttv-view { flex: 1; overflow-y: auto; padding: 14px; }
+  #smarttv-foot { display: flex; gap: 8px; padding: 10px 14px; background: #10141c; }
+  #smarttv-foot button { flex: 1; background: #16202e; color: #cfe6ff; border: 1px solid #2a3c52; border-radius: 6px; padding: 8px; font: bold 12px 'Courier New',monospace; cursor: pointer; }
+  .stv-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stv-tile { background: linear-gradient(160deg,#141c28,#0d1119); border: 1px solid #24344a; border-radius: 10px; padding: 16px 8px; cursor: pointer; text-align: center; transition: transform .08s, border-color .08s; }
+  .stv-tile:hover { border-color: #37a6ff; transform: translateY(-2px); }
+  .stv-ticon { font-size: 30px; }
+  .stv-tname { color: #e8f2ff; font: bold 13px Arial; margin-top: 6px; }
+  .stv-tsub { color: #6a7f96; font: 10px 'Courier New',monospace; margin-top: 3px; }
+  .stv-info { color: #54697f; font: 10px 'Courier New',monospace; text-align: center; margin-top: 12px; }
+  .stv-plrow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .stv-pl { background: #16202e; color: #9fb6cc; border: 1px solid #2a3c52; border-radius: 6px; padding: 6px 10px; font: bold 11px 'Courier New',monospace; cursor: pointer; }
+  .stv-pl.act { background: #0a2036; color: #7fd0ff; border-color: #37a6ff; }
+  .stv-chlist { display: flex; flex-direction: column; gap: 4px; }
+  .stv-ch { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #121824; border: 1px solid #1e2c3e; border-radius: 6px; padding: 8px 10px; cursor: pointer; }
+  .stv-ch:hover { border-color: #37a6ff; }
+  .stv-ch.act { border-color: #37a6ff; background: #0a2036; }
+  .stv-ch.dead { opacity: 0.55; }
+  .stv-chname { color: #dcebff; font: bold 12px Arial; }
+  .stv-chsub { color: #5c7288; font: 10px 'Courier New',monospace; text-align: right; }
+  .stv-load { color: #7fd0ff; font: bold 12px 'Courier New',monospace; text-align: center; padding: 18px; }
+  .stv-off { text-align: center; padding: 26px 10px; }
+  .stv-big { font-size: 44px; }
+  .stv-t1 { color: #ff8060; font: bold 16px Arial; margin-top: 8px; }
+  .stv-t2 { color: #7c8ea2; font: 11px 'Courier New',monospace; margin-top: 6px; }
+  .stv-set { display: flex; flex-direction: column; gap: 14px; }
+  .stv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #cfe0f0; font: bold 13px Arial; }
+  .stv-row input[type=range] { width: 100%; accent-color: #37a6ff; }
+  .stv-btn { background: #16202e; color: #9fb6cc; border: 1px solid #2a3c52; border-radius: 6px; padding: 7px 12px; font: bold 11px 'Courier New',monospace; cursor: pointer; }
+  .stv-btn.act { background: #0a2036; color: #7fd0ff; border-color: #37a6ff; }
   .overlay {
     position: fixed; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center;
@@ -472,7 +506,7 @@
 <div id="menu-overlay" class="overlay">
   <h1 class="title">THE SANDBOX GAME</h1>
   <div class="subtitle">ПОСТРОЙ СВОЙ МИР</div>
-  <div class="verline">ВЕРСИЯ 2.14.0-CLEAN (КРОСС-ПЛАТФОРМА)</div>
+  <div class="verline">ВЕРСИЯ 2.15.0-TVCABLE (КРОСС-ПЛАТФОРМА)</div>
   <div class="map-row">
     <div class="map-card selected" data-map="world">
       <div class="map-icon">🌍</div>
@@ -589,11 +623,19 @@
   </div>
 </div>
 
+<div id="smarttv-overlay" class="overlay hidden">
+  <div id="smarttv-body">
+    <div id="smarttv-head"><span>📺 ULTRA TV · SMART TV</span><span id="smarttv-status">TSG 5G</span></div>
+    <div id="smarttv-view"></div>
+    <div id="smarttv-foot"><button id="smarttv-home">🏠 HOME</button><button id="smarttv-back">◀ НАЗАД</button><button id="smarttv-off">⏻ ВЫКЛ ТЕЛЕВИЗОР</button></div>
+  </div>
+</div>
+
 <div id="tsm-banner" class="hidden"><div id="tsm-banner-head">📟 TSM · ЭКСТРЕННОЕ ОПОВЕЩЕНИЕ TSGES</div><div id="tsm-banner-text"></div></div>
 
 <div id="terminal-overlay" class="overlay hidden">
   <div id="terminal-box">
-    <div id="terminal-title"><span>TSG TERMINAL v2.14.0</span><span>120-GEN LINK: OK</span></div>
+    <div id="terminal-title"><span>TSG TERMINAL v2.15.0</span><span>120-GEN LINK: OK</span></div>
     <div id="terminal-log"></div>
     <div id="terminal-input-row"><b>&gt;</b><input id="terminal-input" autocomplete="off" spellcheck="false" placeholder="введи help"></div>
   </div>
@@ -720,6 +762,6 @@
   }
 })();
 </script>
-<script type="module" src="game.js?v=79"></script>
+<script type="module" src="game.js?v=80"></script>
 </body>
 </html>
