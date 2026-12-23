@@ -1765,10 +1765,15 @@ function buildOccupation() {
   if (!war.occupied) return;
   const g = new THREE.Group();
   if (war.occupied === 'pripolsha') {
-    const s1 = makeSign('ТЕРРИТОРИЯ КУПИНО', 0x1a3a6a, 0xffe090);
+    const s1 = makeSign('СЕВЕР-КУПИНО', 0x1a3a6a, 0xffe090);
     s1.scale.set(0.9, 0.9, 1);
     s1.position.set(53 * TILE, 3.2, 50.5 * TILE);
     s1.rotation.y = -Math.PI / 2;
+    const s3 = makeSign('БЫВШАЯ ПРИПОЛЬША · ПЕРЕИМЕНОВАНА В СЕВЕР-КУПИНО', 0x1a3a6a, 0xffe090);
+    s3.scale.set(0.55, 0.55, 1);
+    s3.position.set(56.5 * TILE, 4.6, 47.5 * TILE);
+    s3.rotation.y = -Math.PI / 2;
+    g.add(s3);
     const s2 = makeSign('ВОЕННАЯ АДМИНИСТРАЦИЯ КУПИНО · ПЕЛЬМЕНИ КОНФИСКОВАНЫ', 0x2a2a2a, 0xffd050);
     s2.scale.set(0.5, 0.5, 1);
     s2.position.set(56 * TILE, 2.4, 48.5 * TILE);
@@ -3500,7 +3505,7 @@ function armGeneratorEvent() {
   setTimeout(() => {
     if (S.started && S.map === 'world' && war.occupied && !war.occNews) {
       war.occNews = true;
-      tsmAlert(war.occupied === 'pripolsha' ? 'warn' : 'crit', 'TSGES · ОККУПАЦИЯ', war.occupied === 'pripolsha' ? '🚩 ПРИПОЛЬША ПОД КОНТРОЛЕМ КУПИНО' : '🚩 КУПИНО ПОД КОНТРОЛЕМ ПРИПОЛЬШИ', war.occupied === 'pripolsha' ? 'После проигранной войны Припольша оккупирована. На улицах патрули Купино, пельмени конфискованы. Отдельные красные отряды у границы продолжают сопротивление.' : 'После проигранной войны Купино оккупировано. На улицах патрули Припольши. Президент работает из соседнего двора.', true);
+      tsmAlert(war.occupied === 'pripolsha' ? 'warn' : 'crit', 'TSGES · ОККУПАЦИЯ', war.occupied === 'pripolsha' ? '🚩 ОБРАЗОВАНА СЕВЕР-КУПИНО' : '🚩 КУПИНО ПОД КОНТРОЛЕМ ПРИПОЛЬШИ', war.occupied === 'pripolsha' ? 'После проигранной войны Припольша оккупирована и официально переименована в СЕВЕР-КУПИНО. На улицах патрули Купино, пельмени конфискованы. Отдельные красные отряды у границы продолжают сопротивление.' : 'После проигранной войны Купино оккупировано. На улицах патрули Припольши. Президент работает из соседнего двора.', true);
     }
   }, 14000);
   hackUnits.length = 0;
@@ -3843,7 +3848,7 @@ function netName() {
   if (!s) return 'НЕТ СЕТИ';
   if (r === 'glass') return 'TSG 4G';
   if (r === 'kupino') return s > 3 ? 'TSG 5G' : 'TSG 4G+5G';
-  if (r === 'pripolsha') return 'PPH ROAMING';
+  if (r === 'pripolsha') return war.occupied === 'pripolsha' ? 'SEVER-KUPINO 5G (Купино)' : 'PPH ROAMING';
   return 'TSG 5G';
 }
 
@@ -7556,7 +7561,7 @@ function warVictoryCheck() {
   const kupinoWon = war.k >= WAR_WIN_SCORE;
   war.occupied = kupinoWon ? 'pripolsha' : 'kupino';
   flashScreen();
-  tsmAlert('crit', 'TSGES · ФРОНТ', kupinoWon ? '🏆 КУПИНО ПОБЕДИЛО В ВОЙНЕ' : '🏆 ПРИПОЛЬША ПОБЕДИЛА В ВОЙНЕ', kupinoWon ? 'Припольша капитулировала и переходит под контроль Купино. Граница теперь просто линия на карте. Оккупационная администрация уже на месте.' : 'Купино капитулировало и переходит под контроль Припольши. Президент Купино эвакуирован... в соседний двор. Оккупационная администрация уже на месте.', true);
+  tsmAlert('crit', 'TSGES · ФРОНТ', kupinoWon ? '🏆 КУПИНО ПОБЕДИЛО В ВОЙНЕ' : '🏆 ПРИПОЛЬША ПОБЕДИЛА В ВОЙНЕ', kupinoWon ? 'Припольша капитулировала и переходит под контроль Купино. Новая территория получает название СЕВЕР-КУПИНО. Оккупационная администрация уже на месте.' : 'Купино капитулировало и переходит под контроль Припольши. Президент Купино эвакуирован... в соседний двор. Оккупационная администрация уже на месте.', true);
   war.k = 0;
   war.p = 0;
   warSave();
@@ -8741,7 +8746,7 @@ function escHtml(s) {
 }
 function smartRegionName() {
   const r = netRegion();
-  return r === 'glass' ? 'Стеклянное' : r === 'kupino' ? 'Купино' : r === 'pripolsha' ? 'Припольша' : r === 'filekarl' ? 'Филекарле' : 'Город';
+  return r === 'glass' ? 'Стеклянное' : r === 'kupino' ? (war.occupied === 'kupino' ? 'Юг-Припольша' : 'Купино') : r === 'pripolsha' ? (war.occupied === 'pripolsha' ? 'Север-Купино' : 'Припольша') : r === 'filekarl' ? 'Филекарле' : 'Город';
 }
 
 function smartTvRender() {
