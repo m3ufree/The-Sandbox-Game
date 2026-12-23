@@ -1155,6 +1155,7 @@ function buildWorld(map) {
     buildHighwayProps();
     buildTSGA();
     buildWarFront();
+    buildOccupation();
     buildBoss2House();
     buildBoss3Floor();
     buildTvcableServer();
@@ -1666,7 +1667,8 @@ const WAR_TRENCH_PX = 50.8 * TILE;  // окоп Припольши (восток
 const WAR_WIN_SCORE = 20;
 let war = { k: 0, p: 0, side: '', announced: false, newsT: 30, respawn: [] };
 try { war = Object.assign(war, JSON.parse(localStorage.getItem('tsg-war') || '{}')); } catch (e) {}
-function warSave() { try { localStorage.setItem('tsg-war', JSON.stringify({ k: war.k, p: war.p, side: war.side, announced: war.announced })); } catch (e) {} }
+if (war.announced && war.occupied === undefined) war.occupied = 'pripolsha'; // Купино уже победило — территория захвачена
+function warSave() { try { localStorage.setItem('tsg-war', JSON.stringify({ k: war.k, p: war.p, side: war.side, announced: war.announced, occupied: war.occupied })); } catch (e) {} }
 const WAR_RECRUIT = {
   kupino: { x: WAR_TRENCH_KX - 3.3, z: 46 * TILE },
   pripolsha: { x: WAR_TRENCH_PX + 3.3, z: 46 * TILE }
@@ -1745,6 +1747,48 @@ function spawnWarSoldier(type, idx) {
   mesh.rotation.y = west ? Math.PI / 2 : -Math.PI / 2;
   scene.add(shadowify(mesh));
   npcs.push({ mesh, type, warT: rand(1, 3), hp: 80, respawnIdx: idx, animT: rand(0, 6) });
+}
+
+function spawnGarrison(type, cx, cz, count) {
+  const west = type === 'ksold';
+  for (let k = 0; k < count; k++) {
+    const mesh = buildHumanoid(west
+      ? { shirt: 0x2a4a6a, pants: 0x1c2c3c, cap: 0x22301e }
+      : { shirt: 0x8a2020, pants: 0x4a1a1a, cap: 0x3a2a14 });
+    mesh.position.set(cx + rand(-7, 7), 0, cz + rand(-7, 7));
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type, warT: rand(2, 5), hp: 80, respawnIdx: -1, patrol: true, dir: rand(0, Math.PI * 2), animT: rand(0, 6) });
+  }
+}
+
+function buildOccupation() {
+  if (!war.occupied) return;
+  const g = new THREE.Group();
+  if (war.occupied === 'pripolsha') {
+    const s1 = makeSign('ТЕРРИТОРИЯ КУПИНО', 0x1a3a6a, 0xffe090);
+    s1.scale.set(0.9, 0.9, 1);
+    s1.position.set(53 * TILE, 3.2, 50.5 * TILE);
+    s1.rotation.y = -Math.PI / 2;
+    const s2 = makeSign('ВОЕННАЯ АДМИНИСТРАЦИЯ КУПИНО · ПЕЛЬМЕНИ КОНФИСКОВАНЫ', 0x2a2a2a, 0xffd050);
+    s2.scale.set(0.5, 0.5, 1);
+    s2.position.set(56 * TILE, 2.4, 48.5 * TILE);
+    s2.rotation.y = Math.PI / 2;
+    g.add(s1, s2);
+    spawnGarrison('ksold', 54.5 * TILE, 51 * TILE, 4);
+  } else {
+    const s1 = makeSign('ТЕРРИТОРИЯ ПРИПОЛЬШИ', 0x6a1a1a, 0xffe090);
+    s1.scale.set(0.9, 0.9, 1);
+    s1.position.set(45.5 * TILE, 3.2, 28.5 * TILE);
+    s1.rotation.y = -Math.PI / 2;
+    const s2 = makeSign('ВОЕННАЯ АДМИНИСТРАЦИЯ ПРИПОЛЬШИ', 0x2a2a2a, 0xffd050);
+    s2.scale.set(0.5, 0.5, 1);
+    s2.position.set(46.5 * TILE, 2.4, 30.5 * TILE);
+    s2.rotation.y = Math.PI / 2;
+    g.add(s1, s2);
+    spawnGarrison('psold', 46 * TILE, 30 * TILE, 4);
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  worldGroup.add(g);
 }
 
 function spawnWorldCivs() {
@@ -3453,6 +3497,12 @@ function armGeneratorEvent() {
       tsmAlert('crit', 'TSGES · СРОЧНО', '⚔️ ВОЙНА: ПРИПОЛЬША ↔ КУПИНО', 'Припольша обвинила Купино в краже пельменей. Купино обвиняет Припольшу во всём остальном. Фронт у границы: вербовочные пункты обеих армий ждут добровольцев. [E] у таблички — вступай в армию!', true);
     }
   }, 11000);
+  setTimeout(() => {
+    if (S.started && S.map === 'world' && war.occupied && !war.occNews) {
+      war.occNews = true;
+      tsmAlert(war.occupied === 'pripolsha' ? 'warn' : 'crit', 'TSGES · ОККУПАЦИЯ', war.occupied === 'pripolsha' ? '🚩 ПРИПОЛЬША ПОД КОНТРОЛЕМ КУПИНО' : '🚩 КУПИНО ПОД КОНТРОЛЕМ ПРИПОЛЬШИ', war.occupied === 'pripolsha' ? 'После проигранной войны Припольша оккупирована. На улицах патрули Купино, пельмени конфискованы. Отдельные красные отряды у границы продолжают сопротивление.' : 'После проигранной войны Купино оккупировано. На улицах патрули Припольши. Президент работает из соседнего двора.', true);
+    }
+  }, 14000);
   hackUnits.length = 0;
   hackT = Date.now() >= TSGES_HACK_DATE.getTime() ? rand(20, 40) : -1;
   cityFiresStarted = false;
@@ -7504,8 +7554,9 @@ function warKill(n) {
 function warVictoryCheck() {
   if (war.k < WAR_WIN_SCORE && war.p < WAR_WIN_SCORE) return;
   const kupinoWon = war.k >= WAR_WIN_SCORE;
+  war.occupied = kupinoWon ? 'pripolsha' : 'kupino';
   flashScreen();
-  tsmAlert('crit', 'TSGES · ФРОНТ', kupinoWon ? '🏆 КУПИНО ПОБЕДИЛО В ВОЙНЕ' : '🏆 ПРИПОЛЬША ПОБЕДИЛА В ВОЙНЕ', kupinoWon ? 'Припольша капитулировала. Граница останется закрытой, но флаг Купино теперь вешают выше всех. Война закончена... пока что.' : 'Купино капитулировало. Припольша требует открыть границу, пельмени возвращены. Война закончена... пока что.', true);
+  tsmAlert('crit', 'TSGES · ФРОНТ', kupinoWon ? '🏆 КУПИНО ПОБЕДИЛО В ВОЙНЕ' : '🏆 ПРИПОЛЬША ПОБЕДИЛА В ВОЙНЕ', kupinoWon ? 'Припольша капитулировала и переходит под контроль Купино. Граница теперь просто линия на карте. Оккупационная администрация уже на месте.' : 'Купино капитулировало и переходит под контроль Припольши. Президент Купино эвакуирован... в соседний двор. Оккупационная администрация уже на месте.', true);
   war.k = 0;
   war.p = 0;
   warSave();
@@ -7513,6 +7564,11 @@ function warVictoryCheck() {
 
 function updateWarSoldier(n, dt) {
   const west = n.type === 'ksold';
+  if (n.patrol) {
+    if (n.dir === undefined) n.dir = rand(0, Math.PI * 2);
+    if (Math.random() < 0.008) n.dir = rand(0, Math.PI * 2);
+    npcWalk(n, dt, 1.1);
+  }
   const enemyType = west ? 'psold' : 'ksold';
   let target = null, best = 1e9;
   for (const m of npcs) {
@@ -7531,7 +7587,7 @@ function updateWarSoldier(n, dt) {
       addTracer(from, player.pos.clone(), west ? 0xffd060 : 0xff7050);
       playShot('rifle');
       if (Math.random() < 0.3) damagePlayer(6, 'war');
-    } else if (target) {
+    } else if (target && best < 30) {
       const to = target.mesh.position.clone();
       to.y = 1.1;
       addTracer(from, to, west ? 0xffd060 : 0xff7050);
@@ -7541,7 +7597,8 @@ function updateWarSoldier(n, dt) {
   }
   let face = west ? Math.PI / 2 : -Math.PI / 2;
   if (playerEnemy && pd < 34) face = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-  else if (target) face = Math.atan2(target.mesh.position.x - n.mesh.position.x, target.mesh.position.z - n.mesh.position.z);
+  else if (target && best < 30) face = Math.atan2(target.mesh.position.x - n.mesh.position.x, target.mesh.position.z - n.mesh.position.z);
+  else if (n.patrol) face = n.dir;
   n.mesh.rotation.y = face;
   n.animT = (n.animT || 0) + dt * 2;
   const l = n.mesh.userData.limbs;
@@ -7612,7 +7669,7 @@ function updateNPCs(dt) {
   for (let wi = war.respawn.length - 1; wi >= 0; wi--) {
     const wr = war.respawn[wi];
     wr.t -= dt;
-    if (wr.t <= 0) { war.respawn.splice(wi, 1); if (S.map === 'world') spawnWarSoldier(wr.type, wr.idx); }
+    if (wr.t <= 0) { war.respawn.splice(wi, 1); if (wr.idx >= 0 && S.map === 'world') spawnWarSoldier(wr.type, wr.idx); }
   }
 
   for (const n of [...npcs]) {
