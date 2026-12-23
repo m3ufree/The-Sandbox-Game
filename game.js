@@ -2380,7 +2380,8 @@ function buildExecutionBuilding() {
 // ---------- Regional NPC spawn
 // ---------- Final world: Стеклянное / Купино / Филекарл ----------
 const LANDMARK_RECTS = [
-  [5, 24, 14, 31],    // ТЦ Пётр + фонтан
+  [5, 24, 14, 31],
+  [5, 33, 12, 38],   // ТЦ Григорий (через дорогу от «Пётра»)    // ТЦ Пётр + фонтан
   [43, 23, 51, 28],   // здание Президента
   [13, 33, 20, 38],   // полицейский участок
   [33, 24, 39, 29],   // больница
@@ -3517,6 +3518,82 @@ function updateSchool(dt) {
   }
 }
 
+// ---------- ТЦ «ГРИГОРИЙ» — сестра ТЦ «Пётр», через дорогу ----------
+function buildGrigoriyMall() {
+  const cx = 9 * TILE, cz = 36 * TILE; // (36, 144)
+  const gm = new THREE.Group();
+  const wallM = new THREE.MeshStandardMaterial({ color: 0xc4a884, roughness: 0.7 });
+  const halfD = 2.5 * TILE;
+  // северная стена с входом (вход смотрит на ТЦ «Пётр»)
+  const gN1 = new THREE.Mesh(new THREE.BoxGeometry(2 * TILE, 8, 0.5), wallM);
+  gN1.position.set(cx - 2 * TILE, 4, cz - halfD + 0.25);
+  const gN2 = gN1.clone(); gN2.position.x = cx + 2 * TILE;
+  const gNHead = new THREE.Mesh(new THREE.BoxGeometry(2 * TILE + 0.5, 5, 0.5), wallM);
+  gNHead.position.set(cx, 5.25, cz - halfD + 0.25);
+  // юг, запад, восток
+  const gS = new THREE.Mesh(new THREE.BoxGeometry(5 * TILE, 8, 0.5), wallM);
+  gS.position.set(cx, 4, cz + halfD - 0.25);
+  const gE = new THREE.Mesh(new THREE.BoxGeometry(0.5, 8, 5 * TILE), wallM);
+  gE.position.set(cx + halfD - 0.25, 4, cz);
+  const gW = gE.clone(); gW.position.x = cx - halfD + 0.25;
+  // крыша + световой фонарь
+  const gRoof = new THREE.Mesh(new THREE.BoxGeometry(5 * TILE, 0.4, 5 * TILE), new THREE.MeshStandardMaterial({ color: 0x8a5040, roughness: 0.8 }));
+  gRoof.position.set(cx, 8.2, cz);
+  const gSky = new THREE.Mesh(new THREE.BoxGeometry(5, 0.2, 5), new THREE.MeshStandardMaterial({ color: 0xffe2b0, emissive: 0xffd090, emissiveIntensity: 0.6, roughness: 0.2 }));
+  gSky.position.set(cx, 8.0, cz);
+  // пол
+  const gFloor = new THREE.Mesh(new THREE.BoxGeometry(5 * TILE - 1, 0.1, 5 * TILE - 1), new THREE.MeshStandardMaterial({ color: 0xb89a6a, roughness: 0.4 }));
+  gFloor.position.set(cx, 0.05, cz);
+  gFloor.receiveShadow = true;
+  // стеклянный пояс
+  const gBand = new THREE.Mesh(new THREE.BoxGeometry(5 * TILE + 0.15, 1.4, 0.3), new THREE.MeshStandardMaterial({ color: 0x2a4030, roughness: 0.15, metalness: 0.7, emissive: 0x3a5a42, emissiveIntensity: 0.35 }));
+  gBand.position.set(cx, 6.4, cz - halfD + 0.05);
+  gm.add(gN1, gN2, gNHead, gS, gE, gW, gRoof, gSky, gFloor, gBand);
+  // магазины-прилавки
+  const woodM = new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.85 });
+  const mkStall = (x, z, rotY, col) => {
+    const st = new THREE.Group();
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.4, 0.5), woodM);
+    shelf.position.y = 1.2;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.2, 1.2), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
+    top.position.set(0, 2.5, -0.3);
+    st.add(shelf, top);
+    st.position.set(x, 0, z);
+    st.rotation.y = rotY;
+    return st;
+  };
+  gm.add(mkStall(cx - 6, cz - 6, 0, 0xd8b040));       // ЭЛЕКТРОНИКА
+  gm.add(mkStall(cx + 6, cz - 6, 0, 0xd85a8a));       // ОБУВЬ
+  gm.add(mkStall(cx, cz + 6, Math.PI, 0x5ad8a0));     // КАЗИНО «ВАЗ 2114»
+  // скамейки и растения
+  for (const [bx, bz] of [[cx - 6, cz], [cx + 6, cz]]) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 0.8), woodM);
+    bench.position.set(bx, 0.25, bz);
+    gm.add(bench);
+  }
+  for (const [px2, pz2] of [[cx - 8, cz + 7], [cx + 8, cz + 7]]) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.6, 8), new THREE.MeshStandardMaterial({ color: 0x8a5a3a }));
+    pot.position.set(px2, 0.3, pz2);
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), new THREE.MeshStandardMaterial({ color: 0x2a6a3a }));
+    bush.position.set(px2, 0.9, pz2);
+    gm.add(pot, bush);
+  }
+  // касса
+  const cash = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 0.7), new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.4, metalness: 0.5 }));
+  cash.position.set(cx, 0.5, cz - halfD + 2);
+  gm.add(cash);
+  // лампы
+  for (const lx of [cx - 6, cx, cx + 6]) {
+    const pl = new THREE.PointLight(0xffe8c0, 0.7, 18);
+    pl.position.set(lx, 7, cz);
+    gm.add(pl);
+  }
+  gm.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const signGrig = makeSign('ТЦ ГРИГОРИЙ', 0x5a3a1a, 0xffe2a0);
+  signGrig.position.set(cx, 9.4, cz - halfD - 0.1);
+  worldGroup.add(gm, signGrig);
+}
+
 function buildKupinoLandmarks() {
   // ТЦ "Пётр" — настоящий торговый центр: стены, вход, интерьер с магазинами
   const cx = 10 * TILE, cz = 26.5 * TILE;
@@ -3631,6 +3708,7 @@ function buildKupinoLandmarks() {
   signMall.position.set(cx, 10.4, cz + halfD + 0.15);
   worldGroup.add(mall, signMall);
   kupinoLand = { mall, glassBand, signMall };
+  buildGrigoriyMall();
   // коллизия ТЦ: периметр (2) = стены, интерьер (0) = зал, вход с юга
   for (let i = 7; i <= 12; i++) for (let j = 24; j <= 28; j++) {
     const edge = i === 7 || i === 12 || j === 24 || j === 28;
@@ -4940,6 +5018,7 @@ const WIFI_NETS = [
   { id: 'police', ssid: 'tsg_router_669687', pass: 'hyuy', pos: { x: 68, z: 158 }, note: 'отдел полиции Купино ⚠' },
   { id: 'school', ssid: 'kupino_school', pass: 'ggg11g', pos: { x: 158, z: 162 }, note: 'Школа №1 · нужна регистрация в Госпортале TSG' },
   { id: 'tpete', ssid: 'tpete', pass: 'router_g_11', pos: { x: 40, z: 132 }, note: 'ТЦ «Пётр», бесплатный для покупателей' },
+  { id: 'tgrig', ssid: 'tgrig', pass: 'greg2024', pos: { x: 36, z: 133 }, note: 'ТЦ «Григорий», бесплатный для покупателей' },
 ];
 function wifiConnectedId() { return localStorage.getItem('tsg-wifi') || null; }
 function wifiDist(n) { return Math.hypot(player.pos.x - n.pos.x, player.pos.z - n.pos.z); }
@@ -9157,6 +9236,7 @@ function updateTvGame(dt) {
 
 // ---------- Channel: 12.0 GAME NEWS ----------
 const NEWS_ITEMS = [
+  'В КУПИНО ОТКРЫЛСЯ ТЦ «ГРИГОРИЙ»! ПРОСТО НАПРОТИВ ТЦ «ПЁТР». МАМА ОДОБРИЛА.',
   'ФИНАЛЬНАЯ СБОРКА! ОТКРЫТЫЙ МИР: СТЕКЛЯННОЕ - КУПИНО - ФИЛЕКАРЛ!',
   'В КУПИНО ОТКРЫЛСЯ ТЦ «ПЁТР». ФОНТАН УЖЕ ВКЛЮЧИЛИ!',
   'СНЕГ В СТЕКЛЯННОМ НЕ ПРЕКРАЩАЕТСЯ ТРЕТИЙ ГОД. КУРЫ ДОВОЛЬНЫ.',
