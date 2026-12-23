@@ -306,6 +306,8 @@ function updateHUD() {
 // ---------- оверлей ----------
 const overlay = document.getElementById('overlay'), panel = document.getElementById('panel');
 function showTouchUI(on) { const t = document.getElementById('touchui'); if (t) t.style.display = (on && IS_TOUCH) ? 'block' : 'none'; }
+function hidePlayButtons() { ['btn-restart', 'btn-home'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; }); }
+function showPlayButtons() { if (!IS_TOUCH) return; ['btn-restart', 'btn-home'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'flex'; }); }
 let menuSel = 0, menuLevel = 'root', menuMsg = '';
 const ROOT_ITEMS = [
   { label: 'Новая игра', sub: null },
@@ -319,6 +321,7 @@ function renderGtaMenu() {
   S.phase = 'menu';
   panel.className = 'panel gta-full';
   showTouchUI(false);
+  hidePlayButtons();
   document.getElementById('hud').style.display = 'none';
   document.getElementById('sub').style.display = 'none';
   dialogQueue = [];
@@ -384,7 +387,7 @@ function showMenu() { menuLevel = 'root'; menuSel = 0; menuMsg = ''; renderGtaMe
 function showIntro() {
   const m = MIS[S.mission];
   S.phase = 'intro';
-  panel.className = 'panel'; showTouchUI(false); overlay.classList.remove('hidden');
+  panel.className = 'panel'; showTouchUI(false); hidePlayButtons(); overlay.classList.remove('hidden');
   panel.innerHTML = '<h1>🎯 ГОСЗАКАЗ ' + (S.mission + 1) + '/10</h1><h2>' + m.title + '</h2><p>' + m.brief + '</p><p class="reward">Награда: ' + fmt(m.reward) + ' монет</p><p class="fee">Гос. сбор: уже удержан (государство всё помнит)</p><button class="bigbtn" id="go-play">НАЧАТЬ ОПЕРАЦИЮ</button>';
   document.getElementById('go-play').addEventListener('click', startMission);
 }
@@ -394,7 +397,7 @@ function showWin() {
   S.coins += m.reward;
   S.unlocked = Math.max(S.unlocked, S.mission + 2);
   saveSave();
-  panel.className = 'panel'; showTouchUI(false); overlay.classList.remove('hidden');
+  panel.className = 'panel'; showTouchUI(false); hidePlayButtons(); overlay.classList.remove('hidden');
   let dlg = '';
   for (const l of m.win) dlg += '<p>' + l + '</p>';
   panel.innerHTML = '<h1>✅ ГОСЗАКАЗ ВЫПОЛНЕН</h1><p class="reward">+' + fmt(m.reward) + ' монет</p>' + dlg + '<button class="bigbtn" id="go-next">' + (S.mission + 1 < MIS.length ? 'СЛЕДУЮЩИЙ ГОСЗАКАЗ' : 'ФИНАЛЬНЫЕ ТИТРЫ') + '</button>';
@@ -404,13 +407,13 @@ function showWin() {
 }
 function showFinal() {
   S.phase = 'final';
-  panel.className = 'panel'; showTouchUI(false); overlay.classList.remove('hidden');
+  panel.className = 'panel'; showTouchUI(false); hidePlayButtons(); overlay.classList.remove('hidden');
   panel.innerHTML = '<h1>🏆 ВСЕ ГОСЗАКАЗИ ВЫПОЛНЕНЫ</h1><p>Десять миссий. Десять боссов. Один сотрудник.</p><p>Государство благодарит тебя. Отпуск не положен.</p><p class="reward">Итоговый счёт: ' + fmt(S.coins) + ' монет</p><button class="bigbtn" id="go-menu">В МЕНЮ</button>';
   document.getElementById('go-menu').addEventListener('click', showMenu);
 }
 function showDead() {
   S.phase = 'dead';
-  panel.className = 'panel'; showTouchUI(false); overlay.classList.remove('hidden');
+  panel.className = 'panel'; showTouchUI(false); hidePlayButtons(); overlay.classList.remove('hidden');
   panel.innerHTML = '<h1>💀 ТЫ ПОГИБ</h1><p>Государство выражает соболезнования и выдаёт новое тело. Монеты остаются при тебе.</p><button class="bigbtn" id="go-retry">ПОПРОБОВАТЬ СНОВА</button> <button class="graybtn" id="go-menu2">В МЕНЮ</button>';
   document.getElementById('go-retry').addEventListener('click', startMission);
   document.getElementById('go-menu2').addEventListener('click', showMenu);
@@ -428,7 +431,7 @@ function startMission() {
   S.hp = 100;
   S.weapon = S.weapons[3] ? 3 : (S.weapons[2] ? 2 : (S.weapons[1] ? 1 : 0));
   player.pos.set(0, 1.7, arenaBox.d / 2 - 6);
-  player.yaw = Math.PI; player.pitch = 0;
+  player.yaw = 0; player.pitch = 0;
   missionT = 0;
   S.phase = 'play';
   overlay.classList.add('hidden');
@@ -437,13 +440,21 @@ function startMission() {
   updateHUD();
   if (IS_TOUCH) {
     showTouchUI(true);
+    showPlayButtons();
+    joyBase.style.display = 'block';
+    joyBase.style.opacity = '0.4';
+    joyBase.style.left = '26px';
+    joyBase.style.top = (innerHeight - 170) + 'px';
+    joyStick.style.transform = 'translate(0px,0px)';
     document.getElementById('btn-fire').style.display = 'flex';
     document.getElementById('btn-jump').style.display = 'flex';
     document.getElementById('btn-wep').style.display = 'flex';
     document.getElementById('btn-f').style.display = (S.mission === 3) ? 'flex' : 'none';
     document.getElementById('btn-e').style.display = (MIS[S.mission].special === 'execution') ? 'flex' : 'none';
   } else {
-    renderer.domElement.requestPointerLock();
+    document.getElementById('btn-restart').style.display = 'flex';
+    document.getElementById('btn-home').style.display = 'flex';
+    try { const pl = renderer.domElement.requestPointerLock(); if (pl && pl.catch) pl.catch(() => {}); } catch (e) {}
   }
 }
 
@@ -553,6 +564,7 @@ addEventListener('keydown', (e) => {
     else if (e.code === 'Escape' && menuLevel !== 'root') { menuLevel = 'root'; menuSel = 0; menuMsg = ''; renderGtaMenu(); }
     return;
   }
+  if (S.phase === 'dialog' && (e.code === 'Space' || e.code === 'Enter')) { nextLine(); return; }
   if (S.phase !== 'play') return;
   if (e.code === 'Digit1') S.weapon = 0;
   if (e.code === 'Digit2' && S.weapons[1]) S.weapon = 1;
@@ -576,7 +588,7 @@ addEventListener('mousemove', (e) => {
 });
 
 // ---------- сенсорное управление ----------
-const IS_TOUCH = (navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches;
+const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
 let joyId = null, joyOrigin = null, joyVec = { x: 0, y: 0 };
 let lookId = null, lookLast = null;
 let firing = false;
@@ -589,6 +601,7 @@ if (IS_TOUCH) {
         joyId = t.identifier;
         joyOrigin = { x: t.clientX, y: t.clientY };
         joyBase.style.display = 'block';
+        joyBase.style.opacity = '0.9';
         joyBase.style.left = (t.clientX - 60) + 'px';
         joyBase.style.top = (t.clientY - 60) + 'px';
         joyStick.style.transform = 'translate(0px,0px)';
@@ -621,7 +634,7 @@ if (IS_TOUCH) {
   }, { passive: false });
   const endTouch = (e) => {
     for (const t of e.changedTouches) {
-      if (t.identifier === joyId) { joyId = null; joyVec = { x: 0, y: 0 }; joyBase.style.display = 'none'; }
+      if (t.identifier === joyId) { joyId = null; joyVec = { x: 0, y: 0 }; joyBase.style.opacity = '0.4'; joyStick.style.transform = 'translate(0px,0px)'; }
       if (t.identifier === lookId) lookId = null;
     }
   };
@@ -641,6 +654,11 @@ if (IS_TOUCH) {
   });
   bindBtn('btn-f', () => shout());
   bindBtn('btn-e', () => execNear());
+} 
+for (const [pid, pfn] of [['btn-restart', () => { if (S.phase === 'play' || S.phase === 'dialog') startMission(); }], ['btn-home', () => { if (S.phase === 'play' || S.phase === 'dialog') { try { document.exitPointerLock(); } catch (e) {} showMenu(); } }]]) {
+  const pel = document.getElementById(pid);
+  pel.addEventListener('click', (e) => { e.stopPropagation(); pfn(); });
+  pel.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); pfn(); }, { passive: false });
 }
 
 function execNear() {

@@ -8,15 +8,18 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0c10; font-family: 'Segoe UI', system-ui, sans-serif; color: #dfe6f0; touch-action: none; }
   canvas { display: block; }
-  .verline { position: fixed; top: 6px; left: 10px; font-size: 11px; color: #5a6a7a; z-index: 5; }
+  .verline { position: fixed; top: 6px; left: 10px; font-size: 11px; color: #5a6a7a; z-index: 5; pointer-events: none; }
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; display: none; }
-  #hud .mission { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(10,14,22,.72); border: 1px solid #2a3648; padding: 6px 14px; border-radius: 8px; font-size: 13px; text-align: center; }
+  #hud .mission { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(10,14,22,.72); border: 1px solid #2a3648; padding: 6px 14px; border-radius: 8px; font-size: 13px; text-align: center; max-width: 62vw; }
   #hud .mission b { color: #ffd66a; }
   #hud .stats { position: absolute; top: 10px; right: 10px; background: rgba(10,14,22,.72); border: 1px solid #2a3648; padding: 6px 12px; border-radius: 8px; font-size: 13px; }
   #hud .hpwrap { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); width: 260px; height: 14px; background: #1a222e; border: 1px solid #2a3648; border-radius: 7px; overflow: hidden; }
   #hud .hpbar { height: 100%; background: linear-gradient(90deg, #3aff7a, #baff3a); width: 100%; transition: width .15s; }
   #hud .wep { position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #9fb0c4; }
-  #sub { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); max-width: 720px; width: 92%; background: rgba(8,10,16,.85); border: 1px solid #3a4a62; border-left: 4px solid #ffd66a; padding: 10px 16px; border-radius: 8px; font-size: 15px; z-index: 6; display: none; }
+  #sub { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); max-width: 720px; width: 92%; background: rgba(8,10,16,.85); border: 1px solid #3a4a62; border-left: 4px solid #ffd66a; padding: 10px 16px; border-radius: 8px; font-size: 15px; z-index: 6; display: none; pointer-events: none; }
+  .pbtn { position: fixed; left: 10px; width: 40px; height: 40px; border-radius: 10px; background: rgba(16,22,31,.72); border: 1px solid #3a4a62; color: #dfe6f0; font-size: 19px; display: none; align-items: center; justify-content: center; z-index: 6; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
+  #btn-restart { top: 34px; }
+  #btn-home { top: 80px; }
   #overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #10161f 0%, #05070b 100%); }
   #overlay.hidden { display: none; }
   .panel { width: min(560px, 92%); background: #10161f; border: 1px solid #2a3648; border-radius: 14px; padding: 26px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.6); position: relative; }
@@ -35,7 +38,7 @@
   .mission-list .done { color: #7affa0; }
   .mission-list .cur { color: #ffd66a; font-weight: 700; }
   .mission-list [data-view] { cursor: pointer; }
-  /* --- ГЛАВНОЕ МЕНЮ (как в образце) --- */
+  /* --- ГЛАВНОЕ МЕНЮ --- */
   .panel.gta-full { width: 100%; max-width: none; height: 100%; border-radius: 0; border: none; background: linear-gradient(rgba(6,8,12,.45), rgba(4,6,9,.82)); box-shadow: none; padding-top: 9vh; display: flex; flex-direction: column; align-items: center; backdrop-filter: blur(2px); }
   .gta-title { font-size: clamp(26px, 5vw, 38px); font-weight: 800; letter-spacing: 5px; color: #ffffff; text-shadow: 0 2px 14px #000; }
   .gta-sub { font-size: 12px; color: #8fa2b8; letter-spacing: 3px; margin: 8px 0 30px; }
@@ -49,7 +52,7 @@
   .gta-hint b { color: #dfe6f0; }
   /* --- сенсорное управление --- */
   #touchui { position: fixed; inset: 0; pointer-events: none; z-index: 7; display: none; }
-  #joy-base { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.07); display: none; pointer-events: none; }
+  #joy-base { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.07); display: none; pointer-events: none; opacity: .4; }
   #joy-stick { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.45); }
   .tbtn { position: fixed; width: 64px; height: 64px; border-radius: 50%; background: rgba(16,22,31,.72); border: 2px solid #3a4a62; color: #dfe6f0; font-size: 15px; font-weight: 700; pointer-events: auto; display: none; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; touch-action: none; }
   .tbtn:active { background: rgba(255,214,106,.3); }
@@ -61,13 +64,15 @@
 </style>
 </head>
 <body>
-<div class="verline">ГОСЗАКАЗ: БОССЫ · ВЕРСИЯ 1.1.0-MOBILE (10 МИССИЙ)</div>
+<div class="verline">ГОСЗАКАЗ: БОССЫ · ВЕРСИЯ 1.1.1-FIX (10 МИССИЙ)</div>
 <div id="hud">
   <div class="mission" id="hud-mission"></div>
   <div class="stats" id="hud-stats"></div>
   <div class="wep" id="hud-wep"></div>
   <div class="hpwrap"><div class="hpbar" id="hud-hp"></div></div>
 </div>
+<div class="pbtn" id="btn-restart">🔄</div>
+<div class="pbtn" id="btn-home">🏠</div>
 <div id="sub"></div>
 <div id="touchui">
   <div id="joy-base"><div id="joy-stick"></div></div>
@@ -78,6 +83,6 @@
   <div class="tbtn" id="btn-e">⚡ E</div>
 </div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
-<script type="module" src="game.js?v=2"></script>
+<script type="module" src="game.js?v=3"></script>
 </body>
 </html>
