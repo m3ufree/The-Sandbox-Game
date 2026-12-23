@@ -4441,9 +4441,12 @@ function phoneShow(view) {
   if (view === 'kengeamm') renderKengeamm();
   if (view === 'wifi') renderWifi();
   if (view === 'portal') renderPortal();
+  if (view === 'bosses') renderBossesApp();
   if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
 }
+const _bossCloseBtn = document.getElementById('boss-frame-close');
+if (_bossCloseBtn) _bossCloseBtn.addEventListener('click', closeBossArena);
 
 // ----- статус сети -----
 function renderNet() {
@@ -5014,6 +5017,35 @@ function portalLoad() {
 }
 function portalSave(p) { try { localStorage.setItem('tsg-portal', JSON.stringify(p)); } catch (e) {} }
 const PORTAL_VACC = ['От хлебной аллергии 🍞', 'От укуса сороконожки 🐛', 'От 3G-излучения 📡', 'От прогулов (плацебо) 📓'];
+// ----- приложение БОССЫ (арена 10 миссий) -----
+const BOSS_MISSIONS = ['НАПАДИ НА БОССА', 'ВТОРОЙ БОСС', 'РЕЗНЯ НА 3 БОССА', 'БОСС 5: ДИСКОТЕКА', 'БОСС 6: БУНКЕР', 'БОСС 7: КОРОЛЬ ВАЗ', 'БОСС 8: КЛОУН В ТЦ', 'БОСС 9: ДВОЙНИК', 'БОСС 10: АБСОЛЮТНЫЙ', 'ФИНАЛ: КАЗНЬ ВСЕХ'];
+function openBossArena(n) {
+  const w = document.getElementById('boss-frame-wrap');
+  const f = document.getElementById('boss-frame');
+  if (!w || !f) return;
+  f.src = 'bossarena.html?mission=' + n;
+  w.classList.add('open');
+  try { document.exitPointerLock(); } catch (e) {}
+}
+function closeBossArena() {
+  const w = document.getElementById('boss-frame-wrap');
+  const f = document.getElementById('boss-frame');
+  if (!w || !f) return;
+  w.classList.remove('open');
+  setTimeout(() => { f.src = 'about:blank'; }, 200);
+}
+function renderBossesApp() {
+  const b = document.getElementById('bosses-body');
+  if (!b) return;
+  let html = '<div style="text-align:center;font-weight:800;font-size:12px;color:#ffd66a;margin:4px 0">😈 ГОСЗАКАЗ: БОССЫ</div>';
+  html += '<div style="text-align:center;font-size:10px;color:#8a96a4;margin-bottom:6px">Арена на 10 миссий. Выбирай любую. Монеты и оружие — внутри.</div>';
+  for (let i = 1; i <= BOSS_MISSIONS.length; i++) {
+    html += '<button class="pt-btn" data-bossarena="' + i + '" style="display:block;width:92%;margin:4px auto">🎯 МИССИЯ ' + i + ': ' + BOSS_MISSIONS[i - 1] + '</button>';
+  }
+  b.innerHTML = html;
+  b.querySelectorAll('[data-bossarena]').forEach(el => el.addEventListener('click', () => { playClick(); openBossArena(+el.getAttribute('data-bossarena')); }));
+}
+
 function renderPortal() {
   const b = document.getElementById('portal-body');
   if (!b) return;

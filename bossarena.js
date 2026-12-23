@@ -829,5 +829,6 @@ function loop() {
   renderer.render(scene, camera);
 }
 buildArena('hotel');
-showMenu();
+const urlMiss = parseInt(new URLSearchParams(location.search).get('mission') || '0', 10);
+if (urlMiss >= 1 && urlMiss <= MIS.length) { S.mission = urlMiss - 1; startMission(); } else showMenu();
 loop();
