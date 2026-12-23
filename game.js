@@ -533,9 +533,11 @@ function generateGrid(map) {
     placeHouse(51, 46, 4, 4);
     placeHouse(55, 54, 4, 4);
     placeHouse(50, 55, 3, 3);
-    // ГРАНИЦА ЗАКРЫТА — двойной сплошной забор вокруг Припольши (вход только самолётом TSGA)
-    for (let j = 42; j <= 59; j++) { grid[idx(47, j)] = 3; grid[idx(48, j)] = 3; }
-    for (let i = 48; i <= 59; i++) { grid[idx(i, 42)] = 3; grid[idx(i, 43)] = 3; }
+    // ГРАНИЦА ЗАКРЫТА — двойной сплошной забор вокруг Припольши (после захвата границы больше нет — Север-Купино)
+    if (!war.occupied) {
+      for (let j = 42; j <= 59; j++) { grid[idx(47, j)] = 3; grid[idx(48, j)] = 3; }
+      for (let i = 48; i <= 59; i++) { grid[idx(i, 42)] = 3; grid[idx(i, 43)] = 3; }
+    }
     // Дом Разработчика (Стеклянное) + деревенские дома
     for (let j = 5; j <= 15; j++) for (let i = 5; i <= 17; i++) grid[idx(i, j)] = 0;
     placeHouse(7, 7, 7, 6);
@@ -1156,6 +1158,7 @@ function buildWorld(map) {
     buildTSGA();
     buildWarFront();
     buildOccupation();
+    buildBorderCeremony();
     buildBoss2House();
     buildBoss3Floor();
     buildTvcableServer();
@@ -1747,6 +1750,45 @@ function spawnWarSoldier(type, idx) {
   mesh.rotation.y = west ? Math.PI / 2 : -Math.PI / 2;
   scene.add(shadowify(mesh));
   npcs.push({ mesh, type, warT: rand(1, 3), hp: 80, respawnIdx: idx, animT: rand(0, 6) });
+}
+
+function buildBorderCeremony() {
+  if (!war.occupied) return;
+  const g = new THREE.Group();
+  const gateX = 48 * TILE, gateZ = 49 * TILE;
+  const postM = new THREE.MeshStandardMaterial({ color: 0x4a3620, roughness: 1 });
+  for (const dz of [-3, 3]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.3, 6), postM);
+    p.position.set(gateX, 0.65, gateZ + dz);
+    g.add(p);
+  }
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 6), new THREE.MeshStandardMaterial({ color: 0xc02030, roughness: 0.6 }));
+  ribbon.position.set(gateX, 1.05, gateZ);
+  g.add(ribbon);
+  const b1 = makeSign('ПРЯМОЙ ЭФИР TSGES · ОТКРЫТИЕ ГРАНИЦЫ', 0x1a3a6a, 0xffe090);
+  b1.scale.set(0.75, 0.75, 1);
+  b1.position.set(gateX - 2.2, 3.6, gateZ);
+  b1.rotation.y = -Math.PI / 2;
+  const b2 = b1.clone();
+  b2.position.set(gateX + 2.2, 3.6, gateZ);
+  b2.rotation.y = Math.PI / 2;
+  g.add(b1, b2);
+  const guardM = { shirt: 0x2a4a6a, pants: 0x1c2c3c, cap: 0x22301e };
+  const suitM = { shirt: 0x1a1a1e, pants: 0x101014, hair: 0x222222 };
+  for (let k = 0; k < 3; k++) {
+    const s1 = shadowify(buildHumanoid(guardM));
+    s1.position.set(gateX - 3.2, 0, gateZ - 2 + k * 2);
+    s1.rotation.y = Math.PI / 2;
+    g.add(s1);
+  }
+  for (let k = 0; k < 2; k++) {
+    const o1 = shadowify(buildHumanoid(k === 0 ? suitM : { shirt: 0x3a3a44, pants: 0x101014, hair: 0x554433 }));
+    o1.position.set(gateX + 3, 0, gateZ - 1.2 + k * 2.4);
+    o1.rotation.y = -Math.PI / 2;
+    g.add(o1);
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  worldGroup.add(g);
 }
 
 function spawnGarrison(type, cx, cz, count) {
@@ -2645,10 +2687,10 @@ function buildTSGA() {
   const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.1), new THREE.MeshStandardMaterial({ color: 0xb02030, emissive: 0x5a1018, emissiveIntensity: 0.25, side: THREE.DoubleSide, roughness: 0.8 }));
   flag.position.set(50.5 * TILE + 1.8, 10.8, 50 * TILE);
   worldGroup.add(flag);
-  mountSign('ДОБРО ПОЖАЛОВАТЬ В ПРИПОЛЬША', 0x1a5a2a, 0xffee88, 56.5 * TILE, 47.5 * TILE, Math.PI, 3.4);
+  mountSign(war.occupied === 'pripolsha' ? 'ДОБРО ПОЖАЛОВАТЬ В СЕВЕР-КУПИНО' : 'ДОБРО ПОЖАЛОВАТЬ В ПРИПОЛЬША', war.occupied === 'pripolsha' ? 0x1a3a6a : 0x1a5a2a, 0xffee88, 56.5 * TILE, 47.5 * TILE, Math.PI, 3.4);
   // таблички на границе (лицом наружу)
-  mountSign('ГРАНИЦА ЗАКРЫТА', 0x7a1a1a, 0xffffff, 48 * TILE, 49 * TILE, -Math.PI / 2, 3.2);
-  mountSign('ГРАНИЦА ЗАКРЫТА', 0x7a1a1a, 0xffffff, 52 * TILE, 42 * TILE + 1.5, Math.PI, 3.2);
+  mountSign(war.occupied ? 'ГРАНИЦА ОТКРЫТА' : 'ГРАНИЦА ЗАКРЫТА', war.occupied ? 0x1a3a6a : 0x7a1a1a, 0xffffff, 48 * TILE, 49 * TILE, -Math.PI / 2, 3.2);
+  mountSign(war.occupied ? 'ГРАНИЦА ОТКРЫТА' : 'ГРАНИЦА ЗАКРЫТА', war.occupied ? 0x1a3a6a : 0x7a1a1a, 0xffffff, 52 * TILE, 42 * TILE + 1.5, Math.PI, 3.2);
   spawnTSGAPlane('pripolsha');
 }
 
@@ -3508,6 +3550,12 @@ function armGeneratorEvent() {
       tsmAlert(war.occupied === 'pripolsha' ? 'warn' : 'crit', 'TSGES · ОККУПАЦИЯ', war.occupied === 'pripolsha' ? '🚩 ОБРАЗОВАНА СЕВЕР-КУПИНО' : '🚩 КУПИНО ПОД КОНТРОЛЕМ ПРИПОЛЬШИ', war.occupied === 'pripolsha' ? 'После проигранной войны Припольша оккупирована и официально переименована в СЕВЕР-КУПИНО. На улицах патрули Купино, пельмени конфискованы. Отдельные красные отряды у границы продолжают сопротивление.' : 'После проигранной войны Купино оккупировано. На улицах патрули Припольши. Президент работает из соседнего двора.', true);
     }
   }, 14000);
+  setTimeout(() => {
+    if (S.started && S.map === 'world' && war.occupied && !war.ceremonyNews) {
+      war.ceremonyNews = true;
+      tsmAlert('crit', 'TSGES · ПРЯМОЙ ЭФИР', '📺 ОТКРЫТИЕ ГРАНИЦЫ СЕВЕР-КУПИНО', 'Прямая трансляция на всех телевизорах TSG: граница между Купино и Север-Купино официально открыта. Забор демонтирован, пропускной режим отменён. Включи ULTRA TV → канал «Прямой эфир: Открытие границы». Церемония — у бывшего КПП.', true);
+    }
+  }, 17000);
   hackUnits.length = 0;
   hackT = Date.now() >= TSGES_HACK_DATE.getTime() ? rand(20, 40) : -1;
   cityFiresStarted = false;
@@ -7592,7 +7640,7 @@ function updateWarSoldier(n, dt) {
       addTracer(from, player.pos.clone(), west ? 0xffd060 : 0xff7050);
       playShot('rifle');
       if (Math.random() < 0.3) damagePlayer(6, 'war');
-    } else if (target && best < 30) {
+    } else if (!war.occupied && target && best < 30) {
       const to = target.mesh.position.clone();
       to.y = 1.1;
       addTracer(from, to, west ? 0xffd060 : 0xff7050);
@@ -7602,7 +7650,7 @@ function updateWarSoldier(n, dt) {
   }
   let face = west ? Math.PI / 2 : -Math.PI / 2;
   if (playerEnemy && pd < 34) face = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
-  else if (target && best < 30) face = Math.atan2(target.mesh.position.x - n.mesh.position.x, target.mesh.position.z - n.mesh.position.z);
+  else if (!war.occupied && target && best < 30) face = Math.atan2(target.mesh.position.x - n.mesh.position.x, target.mesh.position.z - n.mesh.position.z);
   else if (n.patrol) face = n.dir;
   n.mesh.rotation.y = face;
   n.animT = (n.animT || 0) + dt * 2;
@@ -7632,6 +7680,15 @@ function joinWarSide() {
   showMsg('🪖 Ты в армии ' + (s === 'kupino' ? 'Купино' : 'Припольши') + '! Автомат в рюкзаке');
 }
 
+const WAR_PEACE = [
+  'Граница открыта: очередь из Купино в Север-Купино уже 3 км. В обратную сторону никому не надо.',
+  'Пельмени возвращены владельцам. Владельцы пока не нашлись.',
+  'Бывший забор Припольши продаётся по частям. Спрос нулевой.',
+  'Первый турист из Купино сфотографировался на месте бывшей границы. Получилось размыто.',
+  'Валюта Север-Купино — монета Купино. Курс: 1 к 1.',
+  'Гимн Север-Купино утверждён. Мелодия — из рекламы Хрумки.'
+];
+
 const WAR_NEWS = [
   'Хлебный Монстр мобилизован обеими сторонами. Ест пайки с двух фронтов.',
   'Танки не участвуют: ГРАНТА не доехала до фронта.',
@@ -7648,7 +7705,8 @@ function updateWarNews(dt) {
   war.newsT = (war.newsT === undefined ? 40 : war.newsT) - dt;
   if (war.newsT <= 0) {
     war.newsT = rand(70, 110);
-    tsmAlert('info', 'TSGES · СВОДКА С ФРОНТА', '⚔️ КУПИНО ' + war.k + ' : ' + war.p + ' ПРИПОЛЬША', WAR_NEWS[Math.floor(Math.random() * WAR_NEWS.length)], false);
+    if (war.occupied) tsmAlert('info', 'TSGES · СЕВЕР-КУПИНО', '🕊 ГРАНИЦА ОТКРЫТА', WAR_PEACE[Math.floor(Math.random() * WAR_PEACE.length)], false);
+    else tsmAlert('info', 'TSGES · СВОДКА С ФРОНТА', '⚔️ КУПИНО ' + war.k + ' : ' + war.p + ' ПРИПОЛЬША', WAR_NEWS[Math.floor(Math.random() * WAR_NEWS.length)], false);
   }
 }
 
@@ -8541,13 +8599,43 @@ btnTvLink.addEventListener('touchstart', (e) => {
 
 
 // ---------- TVCable + Smart TV ----------
-const TVCABLE_BASE = 'https://raw.githubusercontent.com/m3ufree/TVCable/main/';
 const TVCABLE_PLAYLISTS = [
-  { id: 'all', name: 'ВСЕ', url: TVCABLE_BASE + 'all.m3u' },
-  { id: 'federal', name: 'ФЕДЕРАЛЬНЫЕ', url: TVCABLE_BASE + 'federal.m3u' },
-  { id: 'znanie', name: 'ПОЗНАВАТЕЛЬНЫЕ', url: TVCABLE_BASE + 'znanie.m3u' },
-  { id: 'premiumserials', name: 'СЕРИАЛЫ', url: TVCABLE_BASE + 'premiumserials.m3u' },
+  { id: 'all', name: 'ВСЕ' },
+  { id: 'federal', name: 'ФЕДЕРАЛЬНЫЕ' },
+  { id: 'znanie', name: 'ПОЗНАВАТЕЛЬНЫЕ' },
+  { id: 'premiumserials', name: 'СЕРИАЛЫ' },
 ];
+// Каналы зашиты прямо в игру — никакие .m3u файлы не нужны
+const TVCABLE_CHANNELS = {
+  all: [
+    { name: 'Прямой эфир: Открытие границы (TSG)', group: 'Прямой эфир', url: 'https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8' },
+    { name: 'НТВ', group: 'Федеральные', url: 'https://cdn.ntv.ru/ntv0/tracks-v3a1/mono.m3u8' },
+    { name: 'France 24 (англ.)', group: 'Новости', url: 'https://static.france24.com/live/F24_EN_LO_HLS/live_web.m3u8' },
+    { name: 'DW English', group: 'Новости', url: 'https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8' },
+    { name: 'Big Buck Bunny (мультик)', group: 'Мультики', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
+    { name: 'Tears of Steel (фантастика)', group: 'Кино', url: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8' },
+    { name: 'BipBop (тестовая сетка)', group: 'Тест', url: 'https://d2zihajmogu5jn.cloudfront.net/bipbop-advanced/bipbop_16x9_variant.m3u8' },
+    { name: 'Apple BipBop (демо)', group: 'Демо', url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8' }
+  ],
+  federal: [
+    { name: 'Прямой эфир: Открытие границы (TSG)', group: 'Прямой эфир', url: 'https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8' },
+    { name: 'НТВ', group: 'Федеральные', url: 'https://cdn.ntv.ru/ntv0/tracks-v3a1/mono.m3u8' },
+    { name: 'France 24 (англ.)', group: 'Новости', url: 'https://static.france24.com/live/F24_EN_LO_HLS/live_web.m3u8' },
+    { name: 'DW English', group: 'Новости', url: 'https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8' },
+    { name: 'Big Buck Bunny (мультик)', group: 'Мультики', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
+    { name: 'Tears of Steel (фантастика)', group: 'Кино', url: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8' }
+  ],
+  znanie: [
+    { name: 'Big Buck Bunny (мультик)', group: 'Мультики', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
+    { name: 'Tears of Steel (фантастика)', group: 'Фантастика', url: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8' },
+    { name: 'BipBop (тестовая сетка)', group: 'Тест', url: 'https://d2zihajmogu5jn.cloudfront.net/bipbop-advanced/bipbop_16x9_variant.m3u8' }
+  ],
+  premiumserials: [
+    { name: 'Tears of Steel (фильм)', group: 'Фильмы', url: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8' },
+    { name: 'Big Buck Bunny (мультфильм)', group: 'Фильмы', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
+    { name: 'Apple BipBop (демо)', group: 'Демо', url: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8' }
+  ]
+};
 const smartTvSt = (() => {
   let st = { volume: 0.9, wifi: true, pl: 'all' };
   try { const raw = localStorage.getItem('tsg-smarttv'); if (raw) st = Object.assign(st, JSON.parse(raw)); } catch (e) {}
@@ -8607,42 +8695,9 @@ function loadHls(cb) {
   setTimeout(() => clearInterval(iv), 20000);
 }
 
-function parseM3U(text) {
-  const out = [];
-  let cur = null;
-  for (const raw of String(text).split('\n')) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith('#EXTINF')) {
-      let group = '';
-      const gi = line.indexOf('tvg-group="');
-      if (gi !== -1) {
-        const gs = gi + 11;
-        const ge = line.indexOf('"', gs);
-        if (ge !== -1) group = line.slice(gs, ge);
-      }
-      const ci = line.lastIndexOf(',');
-      cur = { name: ci !== -1 ? line.slice(ci + 1).trim() : 'Канал', group: group };
-    } else if (!line.startsWith('#') && cur) {
-      out.push({ name: cur.name, group: cur.group, url: line, dead: /tvcable-node/.test(line) });
-      cur = null;
-    }
-  }
-  return out;
-}
-
 function tvcFetch(pid, cb) {
-  if (tvcState.cache[pid]) { cb(tvcState.cache[pid]); return; }
-  const pl = TVCABLE_PLAYLISTS.find(p => p.id === pid) || TVCABLE_PLAYLISTS[0];
-  fetch(pl.url).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
-    .then(t => {
-      tvcState.cache[pid] = parseM3U(t);
-      cb(tvcState.cache[pid]);
-    })
-    .catch(() => {
-      tvcState.err = 'Серверы TVCable не отвечают (нет сети)';
-      cb(null);
-    });
+  // каналы встроены в игру — загрузка мгновенная, без внешних .m3u
+  cb(TVCABLE_CHANNELS[pid] || TVCABLE_CHANNELS.all);
 }
 
 let tvcNoiseCv = null, tvcNoiseTex = null, tvcNoiseT = 0;
@@ -8692,7 +8747,7 @@ function tvcNoSignal(ch) {
 }
 
 function tvcPlay(o, ch) {
-  if (netRegion() === 'pripolsha') { showMsg('📺 Нет сигнала TVCable — в Припольше нет серверов'); return; }
+  if (netRegion() === 'pripolsha' && war.occupied !== 'pripolsha') { showMsg('📺 Нет сигнала TVCable — в Припольше нет серверов'); return; }
   if (!smartTvSt.wifi) { showMsg('📡 Нет Wi-Fi — включи его в Настройках Smart TV'); return; }
   tvcState.noSig = false;
   tvcState.cur = ch;
@@ -8761,7 +8816,7 @@ function smartTvRender() {
 function smartTvRenderHome() {
   const d = document.createElement('div');
   d.className = 'stv-tiles';
-  const noSig = netRegion() === 'pripolsha';
+  const noSig = netRegion() === 'pripolsha' && war.occupied !== 'pripolsha';
   const mk = (icon, label, sub, fn) => {
     const t = document.createElement('div');
     t.className = 'stv-tile';
@@ -8772,7 +8827,7 @@ function smartTvRenderHome() {
   const cached = tvcState.cache[smartTvSt.pl];
   mk('📺', 'TVCable', noSig ? 'Нет сигнала' : (cached ? cached.length + ' каналов' : 'кабельное ТВ'), () => { smartViewName = 'tvcable'; smartTvRender(); });
   mk('📢', 'Новости', '12.0 Новости игры', () => {
-    if (netRegion() === 'pripolsha') { showMsg('📺 Нет сигнала TVCable'); return; }
+    if (netRegion() === 'pripolsha' && war.occupied !== 'pripolsha') { showMsg('📺 Нет сигнала TVCable'); return; }
     smartTvClose();
     startNewsMode(smartObj);
     showMsg('📢 12.0 НОВОСТИ · C — след. канал');
@@ -8786,7 +8841,7 @@ function smartTvRenderHome() {
 }
 
 function smartTvRenderTvc() {
-  const noSig = netRegion() === 'pripolsha';
+  const noSig = netRegion() === 'pripolsha' && war.occupied !== 'pripolsha';
   const head = document.createElement('div');
   head.className = 'stv-plrow';
   for (const pl of TVCABLE_PLAYLISTS) {
@@ -8808,7 +8863,7 @@ function smartTvRenderTvc() {
     list.innerHTML = '<div class="stv-off"><div class="stv-big">📡</div><div class="stv-t1">Нет Wi-Fi</div><div class="stv-t2">Включи Wi-Fi в Настройках Smart TV</div></div>';
     return;
   }
-  list.innerHTML = '<div class="stv-load">⏳ Загрузка плейлиста TVCable…</div>';
+  list.innerHTML = '<div class="stv-load">📺 Каналы TVCable</div>';
   tvcFetch(smartTvSt.pl, (chs) => {
     if (smartViewName !== 'tvcable' || !smartObj) return;
     list.innerHTML = '';
@@ -8823,8 +8878,8 @@ function smartTvRenderTvc() {
     for (let i = 0; i < chs.length; i++) {
       const ch = chs[i];
       const row = document.createElement('div');
-      row.className = 'stv-ch' + (tvcState.cur && tvcState.cur.url === ch.url ? ' act' : '') + (ch.dead ? ' dead' : '');
-      row.innerHTML = '<span class="stv-chname">' + (i + 1) + '. ' + escHtml(ch.name) + '</span><span class="stv-chsub">' + escHtml(ch.group || '') + (ch.dead ? ' · нет вещания' : '') + '</span>';
+      row.className = 'stv-ch' + (tvcState.cur && tvcState.cur.url === ch.url ? ' act' : '');
+      row.innerHTML = '<span class="stv-chname">' + (i + 1) + '. ' + escHtml(ch.name) + '</span><span class="stv-chsub">' + escHtml(ch.group || '') + '</span>';
       row.addEventListener('click', () => tvcPlay(smartObj, ch));
       list.appendChild(row);
     }
