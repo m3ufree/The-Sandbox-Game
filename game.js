@@ -538,6 +538,22 @@ function generateGrid(map) {
       for (let j = 42; j <= 59; j++) { grid[idx(47, j)] = 3; grid[idx(48, j)] = 3; }
       for (let i = 48; i <= 59; i++) { grid[idx(i, 42)] = 3; grid[idx(i, 43)] = 3; }
     }
+    // СЕЛО ОКТИЛАЕВСК (миссия «Босс 5»): двор с забором, ворота и дом 4
+    for (let j = 43; j <= 49; j++) for (let i = 35; i <= 42; i++) grid[idx(i, j)] = 0;
+    for (let j = 50; j <= 51; j++) for (let i = 37; i <= 39; i++) grid[idx(i, j)] = 0;
+    for (let i = 35; i <= 42; i++) for (let j = 43; j <= 49; j++) {
+      const edge = i === 35 || i === 42 || j === 43 || j === 49;
+      if (edge && !(i === 38 && j === 49)) grid[idx(i, j)] = 3;
+    }
+    for (let i = 37; i <= 40; i++) for (let j = 44; j <= 47; j++) {
+      const edge = i === 37 || i === 40 || j === 44 || j === 47;
+      if (edge && !(i === 38 && j === 47)) grid[idx(i, j)] = 2;
+    }
+    // ЗДАНИЕ КАЗНИ (Купино, за участком полиции): дверь — тайл 18,34
+    for (let i = 18; i <= 20; i++) for (let j = 33; j <= 35; j++) {
+      const edge = i === 18 || i === 20 || j === 33 || j === 35;
+      if (edge && !(i === 18 && j === 34)) grid[idx(i, j)] = 2;
+    }
     // Дом Разработчика (Стеклянное) + деревенские дома
     for (let j = 5; j <= 15; j++) for (let i = 5; i <= 17; i++) grid[idx(i, j)] = 0;
     placeHouse(7, 7, 7, 6);
@@ -1164,6 +1180,8 @@ function buildWorld(map) {
     buildTvcableServer();
     buildAutoshow();
     buildMyHome();
+    buildOktilaevsk();
+    buildExecutionBuilding();
     armGeneratorEvent();
     spawnChickens();
     initSnow();
@@ -1194,7 +1212,7 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') { spawnWorldCivs(); tvcableNewsOnce(); }
+  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss2Npcs(); spawnBoss3Npcs(); restoreBoss5(); tvcableNewsOnce(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
@@ -1855,6 +1873,510 @@ function spawnWorldCivs() {
   console.log('[TSG] world NPCs placed:', placed, '+ 3 guards');
 }
 
+function spawnHotelNpcs() {
+  // стражники КПП — пропускают, потому что ты работаешь с государством
+  for (const [kx, kz] of [[KPP_POS.x - 4, KPP_POS.z], [KPP_POS.x + 4, KPP_POS.z]]) {
+    const mesh = buildHumanoid({ shirt: 0x2a3a2a, pants: 0x1c241c, cap: 0x1a241a });
+    const tag = makeSign('КПП', 0x1a2a1a, 0x8aff8a);
+    tag.scale.set(0.0032, 0.0032, 1);
+    tag.position.set(0, 2.2, 0);
+    mesh.add(tag);
+    mesh.position.set(kx, 0, kz);
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type: 'prisoner', company: 'kpp', baseRy: Math.PI, animT: rand(0, 6) });
+  }
+  // босс в отпуске — номер 1
+  if (portalLoad().bossDone) return;
+  const mesh = buildHumanoid({ shirt: 0xf0e8d8, pants: 0xd8b878, hair: 0x2c2c2c });
+  const tag = makeSign('БОСС (В ОТПУСКЕ)', 0x3a2a1a, 0xffd88a);
+  tag.scale.set(0.0032, 0.0032, 1);
+  tag.position.set(0, 2.25, 0);
+  mesh.add(tag);
+  mesh.position.set(BOSS_POS.x, 0, BOSS_POS.z);
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'boss', hp: 350, animT: rand(0, 6), downT: 0, talkCd: 0 });
+}
+function spawnBoss2Npcs() {
+  const tagFor = (mesh, text, bg, fg) => {
+    const tag = makeSign(text, bg, fg);
+    tag.scale.set(0.0032, 0.0032, 1);
+    tag.position.set(0, 2.2, 0);
+    mesh.add(tag);
+  };
+  // сын босса — свалил в Стеклянное в 19 лет
+  const sonMesh = buildHumanoid({ shirt: 0x3a6a8a, pants: 0x2c2c34, hair: 0x2c2c2c });
+  tagFor(sonMesh, 'СЫН БОССА (19)', 0x1a2a3a, 0x8acaff);
+  const sonC = tileCenter(16, 12);
+  sonMesh.position.set(sonC.x, 0, sonC.z);
+  scene.add(shadowify(sonMesh));
+  npcs.push({ mesh: sonMesh, type: 'son', baseRy: Math.PI, animT: rand(0, 6), talkCd: 0 });
+  // жена — внутри дома №4
+  const wifeMesh = buildHumanoid({ shirt: 0xd86a8a, pants: 0x6a4a5a, hair: 0x8a5a2c });
+  tagFor(wifeMesh, 'ЖЕНА БОССА', 0x3a1a2a, 0xffa8c8);
+  wifeMesh.position.set(HOUSE4_POS.x - 2.5, 0, HOUSE4_POS.z + 3.5);
+  scene.add(shadowify(wifeMesh));
+  npcs.push({ mesh: wifeMesh, type: 'wife', baseRy: 0, animT: rand(0, 6), talkCd: 0 });
+  // охрана — уже боится тебя (2 внутри, 1 у двери)
+  for (const [gx, gz] of [[HOUSE4_POS.x, HOUSE4_POS.z + 2], [HOUSE4_POS.x + 3.5, HOUSE4_POS.z + 3], [HOUSE4_POS.x - 2, HOUSE4_POS.z + 8.5]]) {
+    const mesh = buildHumanoid({ shirt: 0x2a2a3a, pants: 0x1c1c24, cap: 0x14141c });
+    tagFor(mesh, 'ОХРАНА БОССА', 0x1a1a24, 0xd8d8ff);
+    mesh.position.set(gx, 0, gz);
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type: 'boss2guard', baseRy: Math.PI, animT: rand(0, 6), talkCd: 0 });
+  }
+  // второй босс — лежит на кровати (если ещё жив)
+  if (portalLoad().boss2Done) return;
+  const mesh = buildHumanoid({ shirt: 0xf0e8d8, pants: 0xd8b878, hair: 0x2c2c2c });
+  mesh.position.set(BOSS2_POS.x, 1.05, BOSS2_POS.z);
+  mesh.rotation.x = -Math.PI / 2;
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'boss2', hp: 500, animT: 0, downT: 0, talkCd: 0 });
+}
+function spawnBoss3Npcs() {
+  if (portalLoad().boss3Done) return;
+  const tagFor = (mesh, text, bg, fg) => {
+    const tag = makeSign(text, bg, fg);
+    tag.scale.set(0.0032, 0.0032, 1);
+    tag.position.set(0, 2.2, 0);
+    mesh.add(tag);
+  };
+  // охрана с оружием — стреляет, но не туда
+  for (const [gx, gz, first] of [[126, 62, true], [131, 66, false]]) {
+    const mesh = buildHumanoid({ shirt: 0x2a2a3a, pants: 0x1c1c24, cap: 0x14141c });
+    tagFor(mesh, 'ОХРАНА БОССА №3', 0x1a1a24, 0xffd8d8);
+    mesh.position.set(gx, 0, gz);
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type: 'boss3guard', first, baseRy: Math.PI, animT: rand(0, 6), talkCd: 0, shootT: rand(1, 2), reloading: false, fled: false });
+  }
+  // жена третьего босса — у входа в спальню
+  const wifeMesh = buildHumanoid({ shirt: 0xd8a83a, pants: 0x6a5a2a, hair: 0x1a1410 });
+  tagFor(wifeMesh, 'ЖЕНА БОССА №3', 0x3a2a1a, 0xffd88a);
+  wifeMesh.position.set(129, 0, 65);
+  scene.add(shadowify(wifeMesh));
+  npcs.push({ mesh: wifeMesh, type: 'boss3wife', baseRy: 0, animT: rand(0, 6), talkCd: 0, met: false, understood: false });
+  // третий босс — спит на кровати
+  const mesh = buildHumanoid({ shirt: 0xf0e8d8, pants: 0xd8b878, hair: 0x2c2c2c });
+  mesh.position.set(133.5, 1.05, 62);
+  mesh.rotation.x = -Math.PI / 2;
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'boss3', hp: 300, animT: 0, downT: 0, awake: false, scriptT: 0, talkCd: 0 });
+}
+function wakeBoss3(n) {
+  if (n.awake) return;
+  n.awake = true;
+  n.mesh.rotation.x = 0;
+  n.mesh.position.y = 0;
+  n.scriptT = 0;
+  n.mesh.rotation.y = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+}
+function updateBoss3Guard(n, dt) {
+  n.animT += dt;
+  n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+  const gd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+  if (n.fled) {
+    // убегает домой (в Гировск)
+    const hx = 10 * TILE, hz = 50 * TILE;
+    n.dir = Math.atan2(hx - n.mesh.position.x, hz - n.mesh.position.z);
+    npcWalk(n, dt, 4.4);
+    return;
+  }
+  // смотрит на тебя и дрожит — стреляет, но не туда
+  n.mesh.rotation.y = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z) + Math.sin(n.animT * 13) * 0.14;
+  if (gd < 14 && !n.reloading) {
+    n.shootT -= dt;
+    if (n.shootT <= 0) {
+      n.shootT = rand(1.6, 2.8);
+      playShot('pistol');
+      const from = n.mesh.position.clone(); from.y = 1.5;
+      const to = player.pos.clone(); to.x += rand(-4, 4); to.y += rand(-0.5, 2); to.z += rand(-4, 4);
+      addTracer(from, to);
+      if (Math.random() < 0.25) showMsg('😬 Охрана стреляет… и снова не туда!');
+    }
+  }
+  if (n.first && !n.reloadDone && gd < 12) {
+    n.reloadDone = true;
+    n.reloading = true;
+    showMsg('🔫 Охранник перезаряжает пистолет… щёлк-щёлк!');
+    setTimeout(() => showMsg('🎯 Он беззащитен — стреляй в него в голову!'), 1200);
+    setTimeout(() => { n.reloading = false; }, 4000);
+  }
+}
+// ---------- Миссия «Босс 5»: село Октилаевск + здание казни ----------
+const OKT_POS = { x: 156, z: 184 };   // центр дома 4 в Октилаевске
+const OKT_GATE = { x: 154, z: 198 };  // ворота двора (юг)
+const OKT_ARRIVE = { x: 156, z: 203 };// куда приезжает колонна
+const EXEC_POS = { x: 78, z: 138 };   // центр здания казни (Купино)
+const EXEC_DOOR = { x: 74, z: 138 };  // дверь здания казни
+let boss5 = { car: null, cops: [], dancers: [], lights: [], yardDone: false, scriptT: 0, retT: 0, d: {}, disco: false };
+
+function boss5Stage() { const p = portalLoad(); return p.boss5Stage || 0; }
+function boss5SetStage(s) { const p = portalLoad(); p.boss5Stage = s; portalSave(p); }
+
+function inOktYard() { const x = player.pos.x, z = player.pos.z; return x > 141 && x < 171 && z > 173 && z < 200; }
+function inHouse5() { const x = player.pos.x, z = player.pos.z; return x > 151 && x < 161 && z > 179 && z < 189; }
+function nearBoss5Shout() { return boss5Stage() === 4 && inHouse5(); }
+function nearBoss5Exec() { return boss5Stage() === 6 && Math.hypot(player.pos.x - EXEC_DOOR.x, player.pos.z - EXEC_DOOR.z) < 5; }
+
+function boss5Tag(mesh, text, bg, fg) {
+  const t = makeSign(text, bg, fg);
+  t.scale.setScalar(0.0032);
+  t.position.set(0, 2.2, 0);
+  mesh.add(t);
+}
+
+function spawnOktGuards() {
+  const spots = [[146, 174], [166, 174], [146, 194], [166, 194]];
+  for (const [gx, gz] of spots) {
+    const m = buildHumanoid({ shirt: 0x1d2b23, pants: 0x14181c, hair: 0x222222, cap: true });
+    m.position.set(gx, 0, gz);
+    m.rotation.y = Math.PI;
+    shadowify(m);
+    worldGroup.add(m);
+    boss5Tag(m, 'ОХРАНА ДОМА 4', '#3a1f1f', '#ffd0d0');
+    npcs.push({ mesh: m, type: 'oktguard', animT: rand(0, 6) });
+  }
+}
+
+function spawnBoss5Convoy() {
+  if (S.map !== 'world' || S.dead) return;
+  const px = player.pos.x, pz = player.pos.z;
+  const car = buildCar('fedralil');
+  car.position.set(px + 2, 0, pz + 2.6);
+  car.rotation.y = Math.PI;
+  worldGroup.add(car);
+  const cobj = { mesh: car, vel: new THREE.Vector3(), tnt: false, type: 'car', id: 'car', boss5car: true };
+  objects.push(cobj);
+  boss5.car = cobj;
+  const offs = [[-2.5, 1.5], [2.5, 1.5], [0, 5], [-5, 5]];
+  boss5.cops = [];
+  for (let k = 0; k < 4; k++) {
+    const isPol = k === 3;
+    const m = buildHumanoid({ shirt: isPol ? 0x2a3a6a : 0x22282e, pants: 0x14181c, hair: 0x101010, cap: true });
+    m.position.set(px + offs[k][0], 0, pz + offs[k][1]);
+    m.rotation.y = Math.PI;
+    shadowify(m);
+    worldGroup.add(m);
+    boss5Tag(m, isPol ? 'ПОЛИЦИЯ' : 'СОБР', isPol ? '#1f2a55' : '#22282e', '#cfe0ff');
+    npcs.push({ mesh: m, type: isPol ? 'pol5' : 'sobr', animT: rand(0, 6) });
+    boss5.cops.push(npcs[npcs.length - 1]);
+  }
+  playPoof();
+  boss5SetStage(1);
+  showMsg('🚔 СОБР: Здорово! Госзаказ — босс №5 устроил дискотеку. Село Октилаевск, дом 4.');
+  setTimeout(() => showMsg('🚔 Садись в нашу машину [E] (или кнопка 🚗) — поехали!'), 2600);
+}
+
+function boss5Arrive() {
+  if (S.driving === boss5.car) exitCar();
+  boss5.car.mesh.position.set(OKT_ARRIVE.x, 0, OKT_ARRIVE.z);
+  boss5.car.mesh.rotation.y = 0;
+  player.pos.set(OKT_ARRIVE.x + 4, EYE_HEIGHT, OKT_ARRIVE.z);
+  player.yaw = Math.PI;
+  const spots = [[150, 199], [162, 199], [154, 201], [148, 201]];
+  boss5.cops.forEach((c, i) => { c.mesh.position.set(spots[i][0], 0, spots[i][1]); });
+  boss5SetStage(2);
+  showMsg('🚔 Приехали. Октилаевск. Ворота двора дома 4 — с юга.');
+}
+
+function kneelOktGuards() {
+  boss5.yardDone = true;
+  const guards = npcs.filter(n => n.type === 'oktguard');
+  for (const g of guards) {
+    try {
+      const l = g.mesh.userData.limbs;
+      if (l) { l.legL.rotation.x = -1.6; l.legR.rotation.x = -1.6; }
+      g.mesh.position.y = -0.45;
+    } catch (e) {}
+  }
+  showMsg('🙏 Охрана дома 4 встала на колени.');
+  const arr = guards.slice();
+  const arrest = (i) => {
+    if (i >= arr.length) {
+      showMsg('👮 Полиция арестовала всю охрану (' + arr.length + '). Чисто.');
+      boss5SetStage(3);
+      setTimeout(() => showMsg('🚪 Заходим в дом 4. Осторожно — там МУЗЫКА.'), 2400);
+      return;
+    }
+    const g = arr[i];
+    const cop = boss5.cops[3];
+    if (cop) cop.mesh.position.set(g.mesh.position.x + 1, 0, g.mesh.position.z);
+    playPoof();
+    removeNPC(g);
+    setTimeout(() => arrest(i + 1), 650);
+  };
+  setTimeout(() => arrest(0), 2000);
+}
+
+function startDisco() {
+  boss5.disco = true;
+  boss5SetStage(4);
+  const spots = [[153, 181], [159, 181], [152, 186], [160, 186], [155, 187]];
+  const colors = [0xff3aa0, 0x3affd0, 0xffe23a, 0x7a5cff, 0x3a9bff];
+  boss5.dancers = [];
+  for (let k = 0; k < spots.length; k++) {
+    const m = buildHumanoid({ shirt: colors[k], pants: 0x2a2a3a, hair: 0x303030 });
+    m.position.set(spots[k][0], 0, spots[k][1]);
+    m.rotation.y = rand(0, Math.PI * 2);
+    shadowify(m);
+    worldGroup.add(m);
+    boss5Tag(m, 'ТАНЦОР', '#2a1f3a', '#ffccff');
+    npcs.push({ mesh: m, type: 'dancer5', animT: rand(0, 6) });
+    boss5.dancers.push(npcs[npcs.length - 1]);
+  }
+  const bm = buildHumanoid({ shirt: 0x8a1fd0, pants: 0x1a0a2a, hair: 0x501050 });
+  bm.position.set(OKT_POS.x, 0, OKT_POS.z);
+  bm.rotation.y = Math.PI;
+  shadowify(bm);
+  boss5Tag(bm, 'БОСС №5', '#4a0a6a', '#ffccff');
+  worldGroup.add(bm);
+  npcs.push({ mesh: bm, type: 'boss5', hp: 300, animT: 0 });
+  boss5.lights = [];
+  for (let k = 0; k < 3; k++) {
+    const L = new THREE.PointLight(0xff3aff, 2.2, 20);
+    L.position.set(153 + k * 3, 2.6, 181 + k * 2);
+    worldGroup.add(L);
+    boss5.lights.push(L);
+  }
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.7, 20, 20), new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 1, roughness: 0.15 }));
+  ball.position.set(156, 2.9, 184);
+  worldGroup.add(ball);
+  boss5.ball = ball;
+  playPoof();
+  showMsg('🎵 В доме 4 — ДИСКОТЕКА! Подойди к боссу и крикни [E]: «ЛОЖИТЕСЬ ВСЕ!»');
+}
+
+function boss5Shout() {
+  playScream();
+  vmKick = 1;
+  for (const d of npcs.filter(n => n.type === 'dancer5')) {
+    try {
+      d.mesh.rotation.x = -Math.PI / 2;
+      d.mesh.position.y = 0.35;
+      d.down = true;
+    } catch (e) {}
+  }
+  boss5SetStage(5);
+  boss5.scriptT = 0;
+  boss5.d = {};
+  showMsg('🗣 ТЫ: «ЛОЖИТЕСЬ ВСЕ!»');
+}
+
+function boss5ExecEnter() {
+  boss5SetStage(6);
+  boss5ExecEnter2();
+}
+function boss5ExecEnter2() {
+  boss5SetStage(7);
+  boss5.scriptT = 0;
+  const bossN = npcs.find(n => n.type === 'boss5');
+  const sobrN = npcs.find(n => n.type === 'sobr');
+  if (bossN) bossN.mesh.position.set(EXEC_POS.x, 0, EXEC_POS.z - 1.6);
+  if (sobrN) sobrN.mesh.position.set(EXEC_POS.x - 1.6, 0, EXEC_POS.z + 1.2);
+  player.pos.set(EXEC_POS.x, EYE_HEIGHT, EXEC_POS.z + 1.2);
+  player.yaw = 0;
+  showMsg('🔒 Босс №5 привязан к стулу…');
+}
+
+function updateBoss5(dt) {
+  if (!S.started || S.map !== 'world' || S.dead) return;
+  const st = boss5Stage();
+  const p = portalLoad();
+  if (st === 1) {
+    if (S.driving === boss5.car) {
+      boss5.driveT = (boss5.driveT || 0) + dt;
+      if (boss5.driveT > 1.2) { boss5.driveT = 0; boss5Arrive(); }
+    }
+  } else if (st === 2) {
+    if (inOktYard() && !boss5.yardDone) kneelOktGuards();
+  } else if (st === 3) {
+    if (inHouse5() && !boss5.disco) startDisco();
+  } else if (st === 5) {
+    boss5.scriptT += dt;
+    if (!boss5.d.s1 && boss5.scriptT > 1.2) { boss5.d.s1 = 1; showMsg('😆 Босс №5: «Вы на дискотеку пришли?»'); }
+    if (!boss5.d.s2 && boss5.scriptT > 3.8) { boss5.d.s2 = 1; showMsg('👮 Полиция: «Нам не до этого. Кстати, на ВАЗ заказывали казнь.»'); }
+    if (!boss5.d.s3 && boss5.scriptT > 6.2) {
+      boss5.d.s3 = 1;
+      showMsg('🔒 Полиция надевает ручники…');
+      const b = npcs.find(n => n.type === 'boss5');
+      if (b) { b.captured = true; try { const l = b.mesh.userData.limbs; if (l) { l.armL.rotation.x = 2.6; l.armR.rotation.x = 2.6; } } catch (e) {} }
+    }
+    if (!boss5.d.s4 && boss5.scriptT > 8.2) { boss5.d.s4 = 1; showMsg('🚔 Босс №5 посажен в машину СОБР. Едем обратно в Купино…'); }
+    if (boss5.scriptT > 10.2) {
+      for (const L of boss5.lights) { try { worldGroup.remove(L); } catch (e) {} }
+      boss5.lights = [];
+      player.pos.set(66, EYE_HEIGHT, 150);
+      player.yaw = 0;
+      const b = npcs.find(n => n.type === 'boss5');
+      if (b) b.mesh.position.set(66, 0, 147.5);
+      const spots = [[60, 149], [72, 149], [63, 153], [69, 153]];
+      boss5.cops.forEach((c, i) => { if (c.mesh.parent) c.mesh.position.set(spots[i][0], 0, spots[i][1]); });
+      if (boss5.car) { boss5.car.mesh.position.set(74, 0, 154); boss5.car.mesh.rotation.y = 0; }
+      boss5SetStage(6);
+      boss5.retT = 0;
+      showMsg('🚔 Ты в Купино, у участка полиции.');
+    }
+  } else if (st === 6) {
+    boss5.retT = (boss5.retT || 0) + dt;
+    if (!boss5.d.r1 && boss5.retT > 1.5) { boss5.d.r1 = 1; showMsg('😰 Босс №5: «За что? Почему? Я больше не буду!»'); }
+    if (!boss5.d.r2 && boss5.retT > 4.2) { boss5.d.r2 = 1; showMsg('🗣 ТЫ: «Это твоё последнее „больше не буду"»'); }
+    if (!boss5.d.r3 && boss5.retT > 7.0) { boss5.d.r3 = 1; showMsg('🚔 СОБР: Веди его в здание казни — рядом с участком полиции. [E] у двери.'); }
+  } else if (st === 7) {
+    boss5.scriptT += dt;
+    if (boss5.scriptT > 2.8 && boss5.scriptT < 100) {
+      boss5.scriptT = -999;
+      playShot('rifle');
+      vmKick = 1;
+      S.shakeT = 0.4;
+      flashScreen();
+      const b = npcs.find(n => n.type === 'boss5');
+      if (b) killNPC(b);
+    }
+  }
+  // стробоскоп дискотеки
+  if (boss5.lights.length) {
+    const t = performance.now() / 1000;
+    boss5.lights.forEach((L, i) => {
+      L.color.setHSL((t * 0.6 + i * 0.33) % 1, 0.9, 0.55);
+      L.intensity = 1.6 + Math.sin(t * 9 + i) * 0.9;
+    });
+    if (boss5.ball) boss5.ball.rotation.y += dt * 2.5;
+  }
+}
+
+function restoreBoss5() {
+  boss5 = { car: null, cops: [], dancers: [], lights: [], yardDone: false, scriptT: 0, retT: 0, d: {}, disco: false };
+  const p = portalLoad();
+  if (!p.boss5Mission || p.boss5Done) return;
+  const st = boss5Stage();
+  if (st <= 1) {
+    setTimeout(() => { if (boss5Stage() === 0 || boss5Stage() === 1) { if (!boss5.car) spawnBoss5Convoy(); } }, 4000);
+  } else if (st <= 5) {
+    boss5SetStage(2);
+    spawnOktGuards();
+    showMsg('🎯 Миссия «Босс 5» продолжается: село Октилаевск, дом 4 (юго-восток Филекарля).');
+  } else if (st < 8) {
+    boss5SetStage(6);
+    const bm = buildHumanoid({ shirt: 0x8a1fd0, pants: 0x1a0a2a, hair: 0x501050 });
+    bm.position.set(66, 0, 147.5);
+    shadowify(bm);
+    boss5Tag(bm, 'БОСС №5 (ПОД КОНВОЕМ)', '#4a0a6a', '#ffccff');
+    worldGroup.add(bm);
+    npcs.push({ mesh: bm, type: 'boss5', hp: 300, captured: true, animT: 0 });
+    showMsg('🚔 Босс №5 под конвоем у участка полиции. Веди его в здание казни [E] у двери.');
+  }
+}
+
+function buildOktilaevsk() {
+  if (worldGroup.getObjectByName('oktilaevsk')) return;
+  const g = new THREE.Group();
+  g.name = 'oktilaevsk';
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xd8cfb8, roughness: 0.9 });
+  const wall = (x, z, sx, sz) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, 3, sz), wallMat);
+    m.position.set(x, 1.5, z);
+    m.castShadow = true;
+    g.add(m);
+  };
+  // дом 4 (стены, дверной проём с юга)
+  wall(156, 178, 16.4, 1);
+  wall(150, 190, 4.4, 1);
+  wall(160, 190, 8.4, 1);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1, 1), wallMat);
+  lintel.position.set(154, 2.7, 190);
+  g.add(lintel);
+  wall(150, 184, 1, 16.4);
+  wall(162, 184, 1, 16.4);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(17, 0.4, 17), new THREE.MeshStandardMaterial({ color: 0x7a4a2a, roughness: 0.9 }));
+  roof.position.set(156, 3.4, 184);
+  g.add(roof);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(15, 0.1, 15), new THREE.MeshStandardMaterial({ color: 0x9a8a6a }));
+  floor.position.set(156, 0.05, 184);
+  g.add(floor);
+  const lamp = new THREE.PointLight(0xffcc66, 1.2, 18);
+  lamp.position.set(156, 2.6, 184);
+  g.add(lamp);
+  // забор двора + ворота с юга
+  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x6a5a3a, roughness: 0.9 });
+  const fence = (x, z, sx, sz) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, 1.6, sz), fenceMat);
+    m.position.set(x, 0.8, z);
+    m.castShadow = true;
+    g.add(m);
+  };
+  fence(156, 174, 32.4, 0.5);
+  fence(146, 198, 12.4, 0.5);
+  fence(164, 198, 16.4, 0.5);
+  fence(142, 186, 0.5, 28.4);
+  fence(170, 186, 0.5, 28.4);
+  // таблички
+  const s1 = makeSign('СЕЛО ОКТИЛАЕВСК', '#2a3a2a', '#ccffcc');
+  s1.scale.setScalar(0.0032);
+  s1.position.set(156, 2.6, 205);
+  s1.rotation.y = Math.PI;
+  g.add(s1);
+  const s2 = makeSign('ДОМ 4', '#3a2a1a', '#ffddaa');
+  s2.scale.setScalar(0.0032);
+  s2.position.set(154, 3.1, 192.4);
+  s2.rotation.y = Math.PI;
+  g.add(s2);
+  // декоративные хаты
+  for (const [hx, hz] of [[130, 178], [130, 190]]) {
+    const h = new THREE.Mesh(new THREE.BoxGeometry(7, 2.6, 7), wallMat);
+    h.position.set(hx, 1.3, hz);
+    h.castShadow = true;
+    g.add(h);
+    const hr = new THREE.Mesh(new THREE.ConeGeometry(5.4, 2, 4), new THREE.MeshStandardMaterial({ color: 0x6a4a2a }));
+    hr.position.set(hx, 3.6, hz);
+    hr.rotation.y = Math.PI / 4;
+    g.add(hr);
+  }
+  worldGroup.add(g);
+}
+
+function buildExecutionBuilding() {
+  if (worldGroup.getObjectByName('execbld')) return;
+  const g = new THREE.Group();
+  g.name = 'execbld';
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x8a8a92, roughness: 0.9 });
+  const wall = (x, z, sx, sz) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, 3.2, sz), wallMat);
+    m.position.set(x, 1.6, z);
+    m.castShadow = true;
+    g.add(m);
+  };
+  wall(78, 134, 12.4, 1);
+  wall(78, 142, 12.4, 1);
+  wall(74, 134, 1, 4.4);
+  wall(74, 142, 1, 4.4);
+  wall(82, 138, 1, 12.4);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 4.4), wallMat);
+  lintel.position.set(74, 2.6, 138);
+  g.add(lintel);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(13, 0.4, 13), new THREE.MeshStandardMaterial({ color: 0x3a3a42 }));
+  roof.position.set(78, 3.6, 138);
+  g.add(roof);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0x2a2a30 }));
+  floor.position.set(78, 0.05, 138);
+  g.add(floor);
+  const chair = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.9), new THREE.MeshStandardMaterial({ color: 0x555558, metalness: 0.7, roughness: 0.4 }));
+  chair.position.set(78, 0.7, 136.6);
+  g.add(chair);
+  const lamp = new THREE.PointLight(0xff2222, 1.4, 14);
+  lamp.position.set(78, 2.8, 136.6);
+  g.add(lamp);
+  const s1 = makeSign('ЗДАНИЕ КАЗНИ', '#2a0a0a', '#ff9999');
+  s1.scale.setScalar(0.0032);
+  s1.position.set(71.4, 3.6, 138);
+  s1.rotation.y = -Math.PI / 2;
+  g.add(s1);
+  const s2 = makeSign('ВХОД ПО ГОСЗАКАЗУ', '#2a0a0a', '#ffccaa');
+  s2.scale.setScalar(0.0032);
+  s2.position.set(71.4, 2.4, 138);
+  s2.rotation.y = -Math.PI / 2;
+  g.add(s2);
+  worldGroup.add(g);
+}
+// ---------- Regional NPC spawn
 // ---------- Final world: Стеклянное / Купино / Филекарл ----------
 const LANDMARK_RECTS = [
   [5, 24, 14, 31],    // ТЦ Пётр + фонтан
@@ -4142,6 +4664,56 @@ function updatePortalPickup(dt) {
   if (presT < 1) return;
   presT = 0;
   const p = portalLoad();
+  // ---- подсказки миссии «Напади на босса» (работают всегда) ----
+  if (p.bossMission && !p.bossDone) {
+    bossHintT += 1;
+    const dk = Math.hypot(player.pos.x - KPP_POS.x, player.pos.z - KPP_POS.z);
+    const dh = Math.hypot(player.pos.x - HOTEL_POS.x, player.pos.z - HOTEL_POS.z);
+    if (dk < 12 && !p.bossKpp) {
+      p.bossKpp = true;
+      portalSave(p);
+      bossHintT = 0;
+      showMsg('👮 КПП: «Проходи. Ты же работаешь с государством… Ладно.»');
+    } else if (dh < 14 && bossHintT > 4) {
+      bossHintT = 0;
+      showMsg('🏨 ОТЕЛЬ «ТРЕТЬЯКОВА». Босс ждёт в номере 1 — внутри и налево.');
+    }
+  }
+  // ---- подсказки миссии «Второй Босс» ----
+  if (p.boss2Mission && !p.boss2Done) {
+    bossHintT += 1;
+    const d4 = Math.hypot(player.pos.x - HOUSE4_POS.x, player.pos.z - HOUSE4_POS.z);
+    if (d4 < 16 && bossHintT > 4) {
+      bossHintT = 0;
+      showMsg('🏠 ДОМ №4. Второй босс лежит внутри. Охрана уже боится тебя.');
+    }
+  }
+  // ---- подсказки миссии «Резня на 3 босса» ----
+  if (p.boss3Mission && !p.boss3Done) {
+    bossHintT += 1;
+    const dH = Math.hypot(player.pos.x - 108, player.pos.z - 82);
+    if (dH < 18 && bossHintT > 4) {
+      bossHintT = 0;
+      showMsg('🏗 Отель стал на 12 этажей выше! Лифт в холле — [E] рядом с ним. Третий босс на 4 этаже.');
+    }
+  }
+  // ---- Миссия «Босс 5»: подсказки (работают всегда) ----
+  if (p.boss5Mission && !p.boss5Done) {
+    const st5 = p.boss5Stage || 0;
+    if (st5 === 4 && inHouse5()) {
+      bossHintT = 1.2;
+      showMsg('🗣 [E] — крикнуть «ЛОЖИТЕСЬ ВСЕ!»');
+    } else if (st5 === 6 && Math.hypot(player.pos.x - EXEC_DOOR.x, player.pos.z - EXEC_DOOR.z) < 18) {
+      bossHintT = 1.2;
+      showMsg('🏛 ЗДАНИЕ КАЗНИ рядом — подведи босса и жми [E] у двери.');
+    } else if (st5 <= 1) {
+      bossHintT = 1.2;
+      showMsg('🚔 СОБР приехал! Садись в их машину [E] — поехали в Октилаевск.');
+    } else if (st5 >= 2 && st5 <= 5) {
+      bossHintT = 1.2;
+      showMsg('🎯 Дом 4 — село Октилаевск (юго-восток Филекарля, за церковью).');
+    }
+  }
   // ---- подсказка у лифта и лестницы (работает всегда) ----
   bossHintT += 1;
   const dLift1 = Math.hypot(player.pos.x - LIFT_LOBBY.x, player.pos.z - LIFT_LOBBY.z);
@@ -4471,6 +5043,11 @@ function renderPortal() {
       else html += '☐ ' + v + ' <button class="pt-btn gray" data-vacc="' + v + '">Записаться</button><br>';
     }
     html += '</div>';
+    // ГОСЗАКАЗЫ: боссы (восстановленные миссии 1-3 + миссия «Босс 5»)
+    html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: НАПАДИ НА БОССА</b><br>Босс отдыхает в отеле «Третьякова». Государство выдаёт дробовик и нож.<br>Награда: 1000 монет. Гос. сбор: 1 трлн.<br>' + (p.bossDone ? '✅ ВЫПОЛНЕНО' : '<button class="pt-btn" data-boss="1">Принять заказ</button>') + '</div>';
+    if (p.bossDone) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: ВТОРОЙ БОСС</b><br>Второй босс отлёг в доме №4 в Север-Купине (бывш. Припольша). Охрана уже в ужасе.<br>Награда: 1 трлн. Гос. сбор: 1 трлн.<br>' + (p.boss2Done ? '✅ ВЫПОЛНЕНО' : '<button class="pt-btn" data-boss="2">Принять заказ</button>') + '</div>';
+    if (p.boss2Done) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА</b><br>Отель стал на 12 этажей выше. Третий босс на 4 этаже, охрана стреляет, но мажет.<br>Награда: 3 трлн. Гос. сбор: 1 трлн.<br>' + (p.boss3Done ? '✅ ВЫПОЛНЕНО' : '<button class="pt-btn" data-boss="3">Принять заказ</button>') + '</div>';
+    if (p.boss3Done) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: БОСС 5</b><br>' + (p.boss5Done ? '✅ ВЫПОЛНЕНО' : (p.boss5Mission ? '🚔 СОБР и полиция уже выехали к тебе. Жди.' : '<button class="pt-btn" data-boss="5">Принять заказ</button>')) + '<br>СОБР приедет К ТЕБЕ. Село Октилаевск, дом 4. Награда: 5 трлн. Гос. сбор: 1 трлн.</div>';
     // Справка о прогулах
     try {
       const m = JSON.parse(localStorage.getItem('tsg-diary') || '{}');
@@ -4501,6 +5078,36 @@ function renderPortal() {
     playPop(); showMsg('🏛 Паспорт заказан. Готовность: 5 секунд');
     renderPortal();
   });
+  b.querySelectorAll('[data-boss]').forEach(el => el.addEventListener('click', () => {
+    const which = el.getAttribute('data-boss');
+    const p = portalLoad();
+    addCoins(-1e12);
+    showMsg('🏛 Гос. сбор за принятие миссии: −1 000 000 000 000 монет');
+    if (which === '1') {
+      p.bossMission = true;
+      portalSave(p);
+      giveItem('gun-shotgun');
+      giveItem('machete');
+      tsmAlert('crit', 'TSG Госпортал', '🎯 ГОСЗАКАЗ ПРИНЯТ: НАПАДИ НА БОССА', 'Босс отдыхает в отеле «Третьякова», комната №1. КПП пропустит — ты работаешь с государством.');
+    } else if (which === '2') {
+      p.boss2Mission = true;
+      portalSave(p);
+      giveItem('gun-rifle');
+      tsmAlert('crit', 'TSG Госпортал', '🎯 ГОСЗАКАЗ ПРИНЯТ: ВТОРОЙ БОСС', 'Второй босс отлёг в доме №4 в Север-Купине. Его сын сбежал в Стеклянное, охрана боится.');
+    } else if (which === '3') {
+      p.boss3Mission = true;
+      portalSave(p);
+      tsmAlert('crit', 'TSG Госпортал', '🎯 ГОСЗАКАЗ ПРИНЯТ: РЕЗНЯ НА 3 БОССА', 'Отель «Третьякова» стал на 12 этажей выше. Лифт или лестница — на 4 этаж.');
+    } else if (which === '5') {
+      p.boss5Mission = true;
+      p.boss5Stage = 0;
+      portalSave(p);
+      giveItem('gun-rifle');
+      tsmAlert('crit', 'TSG Госпортал', '🎯 ГОСЗАКАЗ ПРИНЯТ: БОСС 5', 'СОБР и полиция выезжают К ТЕБЕ. План: село Октилаевск, дом 4 → охрана на колени → дискотека → «ЛОЖИТЕСЬ ВСЕ!» → конвой → здание казни. Награда: 5 трлн.');
+      setTimeout(() => { if (boss5Stage() === 0 && !portalLoad().boss5Done) spawnBoss5Convoy(); }, 4000);
+    }
+    renderPortal();
+  }));
   b.querySelectorAll('[data-vacc]').forEach(el => el.addEventListener('click', () => {
     const pp = portalLoad(); pp.vacc.push(el.dataset.vacc); portalSave(pp);
     playPop(); showMsg('💉 Запись на прививку: ' + el.dataset.vacc);
@@ -5615,6 +6222,8 @@ btnCar.addEventListener('touchstart', (e) => {
   const p = nearestPlane();
   if (p) { enterPlane(p); return; }
   if (nearLiftPad()) { useLift(); return; }
+  if (nearBoss5Shout()) { boss5Shout(); return; }
+  if (nearBoss5Exec()) { boss5ExecEnter(); return; }
   if (nearWarSign()) { joinWarSide(); return; }
   summonCar();
 }, { passive: false });
@@ -5722,7 +6331,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearWarSign()) joinWarSide(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearWarSign()) joinWarSide(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -7771,6 +8380,117 @@ function updateNPCs(dt) {
     if (n.type === 'god') updateGod(n, dt);
     else if (n.type === 'cop') updateCop(n, dt);
     else if (n.type === 'bread') updateBreadMonster(n, dt);
+    else if (n.type === 'boss3guard') updateBoss3Guard(n, dt);
+    else if (n.type === 'boss3wife') {
+      n.animT += dt;
+      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+      n.mesh.rotation.y = Math.atan2(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+      const wd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+      if (wd < 6 && n.talkCd <= 0) {
+        if (!n.met) {
+          n.met = true;
+          n.talkCd = 9;
+          showMsg('🗣 Ты: «Я к боссу.»');
+          if (Math.random() < 0.5) {
+            n.understood = true;
+            setTimeout(() => showMsg('😅 Жена: «А… к боссу. Ну проходи, только тихо.»'), 1100);
+          } else {
+            setTimeout(() => showMsg('😠 Жена: «ЧТО?! Я НЕ ПОНЯЛА!»'), 1100);
+            setTimeout(() => showMsg('🔫 Жена не поняла — стреляй в неё или подойди ещё раз.'), 2500);
+          }
+        } else if (!n.understood) {
+          n.understood = true;
+          n.talkCd = 12;
+          showMsg('🗣 Ты: «Я. К. БОССУ.»');
+          setTimeout(() => showMsg('😅 Жена: «А, Я К БОССУ! Теперь поняла. Проходи…»'), 1100);
+        }
+      }
+    }
+    else if (n.type === 'boss3') {
+      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+      if (!n.awake) {
+        const d3 = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+        if (d3 < 5) wakeBoss3(n);
+      } else {
+        n.scriptT += dt;
+        if (!n.s1 && n.scriptT > 0.5) { n.s1 = 1; showMsg('😱 Босс №3: «Помогите! Охрана!»'); }
+        if (!n.s2 && n.scriptT > 2.3) { n.s2 = 1; showMsg('🗣 Ты: «Выбирай: тебя убьют или ты умрёшь сам.»'); }
+        if (!n.s3 && n.scriptT > 4.3) { n.s3 = 1; showMsg('😨 Босс №3: «Я выбираю первое! Не надо! Охрана! Помо—»'); }
+        if (!n.s4 && n.scriptT > 6.0) { n.s4 = 1; showMsg('🦵 Ты: выстрел в ногу!'); playShot('rifle'); vmKick = 1; n.hp = (n.hp === undefined ? 300 : n.hp) - 150; }
+        if (!n.s5 && n.scriptT > 7.2) { n.s5 = 1; showMsg('🩸 Ты: выстрел в живот! Он мучается…'); playShot('rifle'); vmKick = 1; }
+        if (!n.s6 && n.scriptT > 9.0) { killNPC(n); }
+      }
+    }
+    else if (n.type === 'boss') {
+      // босс в отпуске — отдыхает в номере, не нападает
+      n.animT += dt;
+      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+      n.mesh.rotation.y = Math.sin(n.animT * 0.7) * 0.5;
+      const bd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+      if (bd < 7 && n.talkCd <= 0) {
+        n.talkCd = 9;
+        showMsg('🍹 Босс: «Отпуск… серверы подождут. Не мешай.»');
+      }
+    }
+    else if (n.type === 'boss2') {
+      // второй босс лежит на кровати и храпит
+      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+      if (n.talkCd <= 0) {
+        n.talkCd = 8;
+        const d2 = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+        if (d2 < 10) showMsg('😴 Босс №2: «Хр-р-р… ЗЛОЙ… хр-р-р…»');
+      }
+    }
+    else if (n.type === 'boss2guard') {
+      // охрана уже боится тебя — дрожит и не нападает
+      n.animT += dt;
+      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+      const gd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+      n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 14) * (gd < 12 ? 0.25 : 0.05);
+      if (gd < 12 && n.talkCd <= 0) {
+        n.talkCd = 10;
+        showMsg('😨 Охрана: «Н-не стреляй!! Мы ничего не видели!»');
+      }
+    }
+    else if (n.type === 'wife') {
+      n.animT += dt;
+      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+      n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 0.9) * 0.3;
+      const wd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+      if (wd < 8 && n.talkCd <= 0) {
+        n.talkCd = 12;
+        showMsg('😅 Жена: «Он опять злой… Охрана тебя боится, делай что хотел, только не сюда!»');
+      }
+    }
+    else if (n.type === 'son') {
+      n.animT += dt;
+      n.talkCd = Math.max(0, (n.talkCd || 0) - dt);
+      n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 0.7) * 0.3;
+      const sd = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+      if (sd < 7 && n.talkCd <= 0) {
+        n.talkCd = 14;
+        showMsg('😔 Сын босса: «Я свалил в Стеклянное в 19 лет. Папа был злой каждый день…»');
+      }
+    }
+    else if (n.type === 'oktguard' || n.type === 'sobr' || n.type === 'pol5') {
+      n.animT += dt;
+      n.mesh.rotation.y = Math.PI + Math.sin(n.animT * 1.4) * 0.25;
+    } else if (n.type === 'dancer5') {
+      n.animT += dt;
+      if (n.down) { n.mesh.rotation.x = -Math.PI / 2; n.mesh.position.y = 0.35; }
+      else {
+        n.mesh.rotation.y += dt * 2.2;
+        n.mesh.position.y = Math.abs(Math.sin(n.animT * 6)) * 0.3;
+      }
+    } else if (n.type === 'boss5') {
+      n.animT += dt;
+      if (n.captured) {
+        n.mesh.rotation.y = Math.PI + Math.sin(n.animT * 1.1) * 0.15;
+      } else {
+        n.mesh.rotation.y = Math.PI + Math.sin(n.animT * 3.2) * 0.9;
+        n.mesh.position.y = Math.abs(Math.sin(n.animT * 7)) * 0.35;
+      }
+    }
     else if (n.type === 'prisoner') { n.animT += dt; n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 1.5) * 0.2; }
     else if (n.type === 'ksold' || n.type === 'psold') updateWarSoldier(n, dt);
     else updateCiv(n, dt);
@@ -9318,6 +10038,8 @@ function hitNPC(n, dmg) {
     if (smiteCd <= 0) smite(n);
     return;
   }
+  if (n.type === 'boss5') { showMsg('🚫 Нельзя по-простому! Госзаказ: казнь в здании казни!'); return; }
+  if (n.type === 'boss3' && !n.awake) wakeBoss3(n);
   n.hp = (n.hp === undefined ? 100 : n.hp) - dmg;
   if (n.hp <= 0) {
     killNPC(n);
@@ -9334,6 +10056,81 @@ function killNPC(n) {
   n.dieT = 2.2;
   playEek();
   playPoof();
+  if (n.type === 'boss') {
+    // миссия «Напади на босса»: государство одобряет — преступлением не считается
+    const p = portalLoad();
+    if (p.bossMission && !p.bossDone) {
+      p.bossDone = true;
+      portalSave(p);
+      addCoins(1000);
+      flashScreen();
+      tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎯 МИССИЯ «НАПАДИ НА БОССА» — ВЫПОЛНЕНА', 'Босс ликвидирован в отеле «Третьякова», номер 1. ГОСУДАРСТВО ОДОБРЯЕТ ✅ — преступлением не считается, ареста не будет. Награда: 1000 монет.', true);
+      showMsg('🎯 БОСС ЛИКВИДИРОВАН. Государство одобряет ✅');
+    }
+    return;
+  }
+  if (n.type === 'boss2') {
+    // миссия «Второй Босс»: государство одобряет, наследство — 1 трлн монет
+    const p = portalLoad();
+    if (p.boss2Mission && !p.boss2Done) {
+      p.boss2Done = true;
+      portalSave(p);
+      addCoins(1e12);
+      flashScreen();
+      tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎯 МИССИЯ «ВТОРОЙ БОСС» — ВЫПОЛНЕНА', 'Второй босс ликвидирован в Припольше, дом №4 (он даже не встал с кровати). ГОСУДАРСТВО ОДОБРЯЕТ ✅ — ареста не будет. Наследство: 1 000 000 000 000 монет (триллион). Жена и сын в порядке… наверное.', true);
+      showMsg('💰 ТРИЛЛИОН ТВОЙ. Государство одобряет ✅');
+    }
+    return;
+  }
+  if (n.type === 'boss2guard') {
+    // охрану второго босса тоже можно — государство не против
+    addCoins(50);
+    showMsg('🔫 Охранник ликвидирован. Государство не против ✅ (+50)');
+    return;
+  }
+  if (n.type === 'boss3guard') {
+    addCoins(50);
+    const others = npcs.filter(m => m.type === 'boss3guard' && m !== n && !m.fled);
+    for (const m of others) m.fled = true;
+    showMsg(n.fled ? '🔪 Догнал охранника по пути домой. Государство одобряет ✅' : '💀 Выстрел в голову! Охранник упал.');
+    if (others.length) showMsg('🏃 Второй охранник побежал домой! Догони и убей ножом!');
+    return;
+  }
+  if (n.type === 'boss3wife') {
+    showMsg('🔫 Жена так и не поняла. Государство не против ✅');
+    return;
+  }
+  if (n.type === 'boss3') {
+    const p = portalLoad();
+    if (!p.boss3Done) {
+      p.boss3Done = true;
+      portalSave(p);
+      if (p.boss3Mission) {
+        addCoins(3e12);
+        flashScreen();
+        tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎯 МИССИЯ «РЕЗНЯ НА 3 БОССА» — ВЫПОЛНЕНА', 'Третий босс выбрал «убьют» — и получил своё. Охрана: один — в голову, второй — догнан по пути домой. Жена так и не поняла. ГОСУДАРСТВО ОДОБРЯЕТ ✅. Наследство: 3 000 000 000 000 монет (по триллиону за босса).', true);
+        showMsg('💀 РЕЗНЯ НА 3 БОССА ЗАВЕРШЕНА. +3 ТРЛН 💰');
+      } else {
+        showMsg('💀 Босс №3 мёртв. (Госзаказ не принят — награды нет)');
+      }
+    }
+    return;
+  }
+  if (n.type === 'boss5') {
+    const p = portalLoad();
+    if (!p.boss5Done) {
+      p.boss5Done = true;
+      p.boss5Stage = 8;
+      portalSave(p);
+      if (p.boss5Mission) {
+        addCoins(5e12);
+        flashScreen();
+        tsmAlert('ok', 'TSG Госпортал', '🎯 ГОСЗАКАЗ: БОСС 5 — ВЫПОЛНЕН', 'Казнь босса №5 приведена в исполнение. Государство благодарит тебя. +5 000 000 000 000 монет.');
+        showMsg('💀 КАЗНЬ ПРИВЕДЕНА В ИСПОЛНЕНИЕ. +5 ТРЛН 💰');
+      }
+    }
+    return;
+  }
   if ((n.type === 'ksold' || n.type === 'psold') && war.side) {
     const isEnemy = (n.type === 'ksold') === (war.side === 'pripolsha');
     if (isEnemy) {
@@ -10120,6 +10917,7 @@ function loop(now) {
   if (S.started) updateTSGES(dt);
   if (S.started) updateSchool(dt);
   if (S.started) updatePortalPickup(dt);
+  if (S.started) updateBoss5(dt);
   if (S.started) updateCityFires(dt);
   if (S.started) updateHackUnits(dt);
   if (tsmOpenFlag) {
