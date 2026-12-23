@@ -538,6 +538,12 @@ function generateGrid(map) {
       for (let j = 42; j <= 59; j++) { grid[idx(47, j)] = 3; grid[idx(48, j)] = 3; }
       for (let i = 48; i <= 59; i++) { grid[idx(i, 42)] = 3; grid[idx(i, 43)] = 3; }
     }
+    // СТРОЙКА ТЦ «СЕВЕРНЫЙ» (Север-Купино, за домом №4): площадка с забором, ворота — тайл 52,50
+    for (let j = 50; j <= 53; j++) for (let i = 50; i <= 55; i++) grid[idx(i, j)] = 0;
+    for (let i = 50; i <= 55; i++) for (let j = 50; j <= 53; j++) {
+      const edge = i === 50 || i === 55 || j === 50 || j === 53;
+      if (edge && !(i === 52 && j === 50)) grid[idx(i, j)] = 3;
+    }
     // СЕЛО ОКТИЛАЕВСК (миссия «Босс 5»): двор с забором, ворота и дом 4
     for (let j = 43; j <= 49; j++) for (let i = 35; i <= 42; i++) grid[idx(i, j)] = 0;
     for (let j = 50; j <= 51; j++) for (let i = 37; i <= 39; i++) grid[idx(i, j)] = 0;
@@ -1177,6 +1183,7 @@ function buildWorld(map) {
     buildBorderCeremony();
     buildBoss2House();
     buildBoss3Floor();
+    buildSeverMall();
     buildTvcableServer();
     buildAutoshow();
     buildMyHome();
@@ -1212,7 +1219,7 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss2Npcs(); spawnBoss3Npcs(); restoreBoss5(); tvcableNewsOnce(); }
+  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss2Npcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); restoreBoss5(); tvcableNewsOnce(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
@@ -1446,6 +1453,10 @@ const BOSS_POS = { x: 25 * TILE, z: 15 * TILE };      // номер 1 (севе�
 const KPP_POS = { x: 27 * TILE, z: 21 * TILE };       // КПП на улице перед отелем
 // ---------- Миссия «Второй Босс»: дом №4 в Припольше ----------
 const HOUSE4_POS = { x: 57 * TILE, z: 48 * TILE };    // центр дома №4 (Припольша)
+// ---------- Стройка ТЦ «Северный» (Север-Купино) + воздушная бомба ----------
+const SEVER_MALL = { x: 208, z: 208.5 };              // центр стройки ТЦ «Северный»
+let severSlabs = [];                                   // плиты недостроенных этажей (сносит бомба)
+const airBomb = { armed: false, phase: '', t: 0, mesh: null, debris: [] };
 const BOSS2_POS = { x: 230, z: 190 };                 // лежит на кровати внутри
 function buildBoss2House() {
   // таблички-номера на существующих домах Припольши
@@ -3594,6 +3605,146 @@ function buildGrigoriyMall() {
   worldGroup.add(gm, signGrig);
 }
 
+function buildSeverMall() {
+  const bx = SEVER_MALL.x, bz = SEVER_MALL.z;
+  const g = new THREE.Group();
+  const BW = 17, BD = 12; // пятно застройки: x 199.5..216.5, z 202.5..214.5
+  const concM = new THREE.MeshStandardMaterial({ color: 0x8a8a84, roughness: 0.9 });
+  // рабочая плита 1 этажа
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(BW, 0.3, BD), new THREE.MeshStandardMaterial({ color: 0xb0a890, roughness: 0.5 }));
+  floor.position.set(bx, 0.15, bz);
+  floor.receiveShadow = true;
+  g.add(floor);
+  // стены 1 этажа — ГОТОВЫЕ, вход с севера (к воротам)
+  const finM = new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.6 });
+  const n1 = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.5), finM); n1.position.set(bx - 6.5, 2, bz - BD / 2 + 0.25);
+  const n2 = n1.clone(); n2.position.x = bx + 6.5;
+  const nHead = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.2, 0.5), finM); nHead.position.set(bx, 3.4, bz - BD / 2 + 0.25);
+  const sWall = new THREE.Mesh(new THREE.BoxGeometry(BW, 4, 0.5), finM); sWall.position.set(bx, 2, bz + BD / 2 - 0.25);
+  const wWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4, BD), finM); wWall.position.set(bx - BW / 2 + 0.25, 2, bz);
+  const eWall = wWall.clone(); eWall.position.x = bx + BW / 2 - 0.25;
+  // витринные стёкла по бокам от входа
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x28404e, roughness: 0.1, metalness: 0.6, emissive: 0x3a5866, emissiveIntensity: 0.45 });
+  const gl1 = new THREE.Mesh(new THREE.BoxGeometry(4, 2.6, 0.25), glassM); gl1.position.set(bx - 6.5, 1.6, bz - BD / 2 + 0.05);
+  const gl2 = gl1.clone(); gl2.position.x = bx + 6.5;
+  g.add(n1, n2, nHead, sWall, wWall, eWall, gl1, gl2);
+  // перекрытие 1 этажа
+  const roof1 = new THREE.Mesh(new THREE.BoxGeometry(BW, 0.5, BD), concM); roof1.position.set(bx, 4.4, bz);
+  g.add(roof1);
+  // интерьер: прилавки, касса, скамейки, свет
+  const woodM = new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.85 });
+  const mkStall = (x, z, rotY, col) => {
+    const st = new THREE.Group();
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.4, 0.5), woodM);
+    shelf.position.y = 1.2;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.2, 1.2), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
+    top.position.set(0, 2.5, -0.3);
+    st.add(shelf, top);
+    st.position.set(x, 0.3, z);
+    st.rotation.y = rotY;
+    return st;
+  };
+  g.add(mkStall(bx - 5.5, bz - 3, 0, 0xd8b040));          // ПЕЛЬМЕНИ СЕВЕРА
+  g.add(mkStall(bx - 5.5, bz + 3, 0, 0x5a7ad8));          // ИНСТРУМЕНТ
+  g.add(mkStall(bx, bz + 4, Math.PI, 0xd85a5a));          // ШАУРМА 24/7
+  const cash = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 0.7), new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.4, metalness: 0.5 }));
+  cash.position.set(bx - 2, 0.8, bz - 4.5);
+  g.add(cash);
+  for (const [bxx, bzz] of [[bx - 2.5, bz + 1], [bx + 2, bz - 3]]) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 0.8), woodM);
+    bench.position.set(bxx, 0.55, bzz);
+    g.add(bench);
+  }
+  for (const [lx, lz] of [[bx - 5, bz], [bx + 2, bz + 1]]) {
+    const pl = new THREE.PointLight(0xffe8c0, 0.8, 16);
+    pl.position.set(lx, 3.4, lz);
+    g.add(pl);
+  }
+  // недостроенные 2-3 этажи — серые стены без окон
+  const uN = new THREE.Mesh(new THREE.BoxGeometry(BW, 7, 0.5), concM); uN.position.set(bx, 8.15, bz - BD / 2 + 0.25);
+  const uS = uN.clone(); uS.position.z = bz + BD / 2 - 0.25;
+  const uW = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, BD), concM); uW.position.set(bx - BW / 2 + 0.25, 8.15, bz);
+  const uE = uW.clone(); uE.position.x = bx + BW / 2 - 0.25;
+  g.add(uN, uS, uW, uE);
+  // скелет неба: плиты + колонны выше (ростом с неба!)
+  for (let k = 0; k < 14; k++) {
+    const sy = 12 + k * 3.6;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(BW - 0.5, 0.5, BD - 0.5), new THREE.MeshStandardMaterial({ color: 0x9a9a92, roughness: 0.85 }));
+    slab.position.set(bx, sy, bz);
+    g.add(slab);
+    severSlabs.push(slab);
+    const colM = new THREE.MeshStandardMaterial({ color: 0x7a7a74, roughness: 0.9 });
+    for (const [ccx, ccz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.6, 0.7), colM);
+      col.position.set(bx + ccx * (BW / 2 - 0.9), sy - 1.8, bz + ccz * (BD / 2 - 0.9));
+      g.add(col);
+    }
+  }
+  // антенна с красным маячком на верхушке
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 6), new THREE.MeshStandardMaterial({ color: 0x333336 }));
+  ant.position.set(bx, 12 + 13 * 3.6 + 2, bz);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 1.2 }));
+  beacon.position.set(bx, 12 + 13 * 3.6 + 4.2, bz);
+  g.add(ant, beacon);
+  // башенный кран
+  const craneM = new THREE.MeshStandardMaterial({ color: 0xd8a020, roughness: 0.6 });
+  for (let k = 0; k < 12; k++) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(1, 3.5, 1), craneM);
+    seg.position.set(221, 0.7 + k * 3.5, 207);
+    g.add(seg);
+  }
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2, 1.6, 2), craneM); cab.position.set(221, 42.5, 207);
+  const jib = new THREE.Mesh(new THREE.BoxGeometry(18, 0.6, 0.7), craneM); jib.position.set(213, 43.8, 207);
+  const cjib = new THREE.Mesh(new THREE.BoxGeometry(6, 0.6, 0.7), craneM); cjib.position.set(225.5, 43.8, 207);
+  const cw = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 1.4), new THREE.MeshStandardMaterial({ color: 0x3a3a3e })); cw.position.set(228, 43, 207);
+  const cable = new THREE.Mesh(new THREE.BoxGeometry(0.12, 8, 0.12), new THREE.MeshStandardMaterial({ color: 0x222226 })); cable.position.set(206, 39.5, 207);
+  const hook = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 1.6), concM); hook.position.set(206, 35.2, 207);
+  g.add(cab, jib, cjib, cw, cable, hook);
+  // стройбыт: вагончик, бетономешалка, песок
+  const wagon = new THREE.Mesh(new THREE.BoxGeometry(4, 2.6, 2.2), new THREE.MeshStandardMaterial({ color: 0x2a5a9a, roughness: 0.7 }));
+  wagon.position.set(219.5, 1.3, 203);
+  const win = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 0.1), new THREE.MeshStandardMaterial({ color: 0xbfe0ff, emissive: 0x6a90b8, emissiveIntensity: 0.3 }));
+  win.position.set(219.5, 1.8, 201.85);
+  const mixerBody = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.8, 2.2, 10), new THREE.MeshStandardMaterial({ color: 0x4a7a4a, roughness: 0.6 }));
+  mixerBody.rotation.z = Math.PI / 2.4;
+  mixerBody.position.set(220.5, 1.6, 211);
+  const sand = new THREE.Mesh(new THREE.ConeGeometry(2, 1.6, 10), new THREE.MeshStandardMaterial({ color: 0xc8a85a, roughness: 1 }));
+  sand.position.set(221.5, 0.8, 214.5);
+  g.add(wagon, win, mixerBody, sand);
+  // строительный забор вокруг площадки (ворота — тайл 52,50)
+  const fenceM = new THREE.MeshStandardMaterial({ color: 0xd88020, roughness: 0.7 });
+  const panel = (px, pz, len, along) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(along ? len : 0.15, 2, along ? 0.15 : len), fenceM);
+    p.position.set(px, 1, pz);
+    return p;
+  };
+  g.add(panel(204, 200.25, 8, true));   // север слева от ворот
+  g.add(panel(218, 200.25, 12, true));  // север справа от ворот
+  g.add(panel(212, 215.75, 24, true));  // юг
+  g.add(panel(200.25, 208, 16, false)); // запад
+  g.add(panel(223.75, 208, 16, false)); // восток
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const signSever = makeSign('ТЦ «СЕВЕРНЫЙ» · РАБОТАЕТ 1 ЭТАЖ', 0x1a3a6a, 0xffffff);
+  signSever.position.set(bx, 5.7, bz - BD / 2 - 0.2);
+  const signNoEntry = makeSign('СТРОЙКА · НЕ ВХОДИТЬ', 0x7a1a1a, 0xffffff);
+  signNoEntry.position.set(216, 2.7, 199.6);
+  worldGroup.add(g, signSever, signNoEntry);
+}
+
+function spawnSeverMallNpcs() {
+  // строители в жёлтых касках — ходят по стройке
+  for (const [sx, sz] of [[206, 212], [217, 205], [222, 213]]) {
+    const mesh = buildHumanoid({ shirt: 0xd8a020, pants: 0x3a3a3a, cap: 0xffd020, hair: 0x2c2c2c });
+    const tag = makeSign('СТРОИТЕЛЬ', 0x6a4a10, 0xffe8a0);
+    tag.scale.set(0.0032, 0.0032, 1);
+    tag.position.set(0, 2.2, 0);
+    mesh.add(tag);
+    mesh.position.set(sx, 0, sz);
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type: 'civ', animT: rand(0, 6) });
+  }
+}
+
 function buildKupinoLandmarks() {
   // ТЦ "Пётр" — настоящий торговый центр: стены, вход, интерьер с магазинами
   const cx = 10 * TILE, cz = 26.5 * TILE;
@@ -4254,6 +4405,105 @@ function doGeneratorBoom() {
   // огонь перекидывается на Купино
   setTimeout(startCityFires, 18000);
 }
+
+// ---------- ВОЗДУШНАЯ БОМБА по стройке ТЦ «Северный» ----------
+function updateAirBomb(dt) {
+  if (S.map !== 'world') return;
+  if (!airBomb.armed) {
+    if (Math.hypot(player.pos.x - SEVER_MALL.x, player.pos.z - SEVER_MALL.z) < 85) {
+      airBomb.armed = true; airBomb.phase = 'siren'; airBomb.t = 3.2;
+      playWhistle();
+      showMsg('🚨 ВОЗДУШНАЯ ТРЕВОГА! Кто-то запустил воздушную бомбу по стройке ТЦ «Северный»!');
+      tsmAlert('crit', 'TSGES · ПВО СЕВЕР-КУПИНО', '🚨 ВОЗДУШНАЯ ТРЕВОГА', 'Неопознанная воздушная бомба в небе над Север-Купино. Цель — стройка ТЦ «Северный». Отойди подальше!', true);
+      const m = new THREE.Group();
+      const bodyM = new THREE.MeshStandardMaterial({ color: 0x3a3a3e, roughness: 0.5, metalness: 0.6 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 3, 8), bodyM);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.1, 8), bodyM);
+      nose.position.y = -2.05; nose.rotation.x = Math.PI;
+      for (let f = 0; f < 4; f++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.7), bodyM);
+        fin.position.y = 1.3;
+        fin.rotation.y = f * Math.PI / 2;
+        fin.position.x = Math.sin(f * Math.PI / 2) * 0.5;
+        fin.position.z = Math.cos(f * Math.PI / 2) * 0.5;
+        m.add(fin);
+      }
+      m.add(body, nose);
+      m.position.set(SEVER_MALL.x + 6, 120, SEVER_MALL.z + 4);
+      worldGroup.add(m);
+      airBomb.mesh = m;
+    }
+    return;
+  }
+  if (airBomb.phase === 'siren') {
+    airBomb.t -= dt;
+    if (airBomb.t <= 0) { airBomb.phase = 'fall'; airBomb.t = 3.0; playWhistle(); showMsg('💣 БОМБА ПАДАЕТ НА СТРОЙКУ! БЕГИ!'); }
+    return;
+  }
+  if (airBomb.phase === 'fall') {
+    airBomb.t -= dt;
+    const m = airBomb.mesh;
+    const k = 1 - Math.max(0, airBomb.t) / 3.0;
+    if (m) { m.position.y = 120 * (1 - k * k); m.rotation.y += dt * 2; }
+    S.shakeT = Math.max(S.shakeT || 0, 0.05 + k * 0.22);
+    if (airBomb.t <= 0) severBombBoom();
+    return;
+  }
+  for (const s of airBomb.debris) {
+    if (!s.mesh.parent) continue;
+    s.t += dt;
+    s.mesh.position.y += s.vy * dt;
+    s.vy = Math.max(0.2, s.vy - dt * 0.5);
+    s.mesh.scale.setScalar(s.s0 + s.t * 0.35);
+    s.mesh.material.opacity = Math.max(0, 0.55 - s.t * 0.09);
+    if (s.t > 7) worldGroup.remove(s.mesh);
+  }
+}
+
+function severBombBoom() {
+  const p = new THREE.Vector3(SEVER_MALL.x + 5, 0.4, SEVER_MALL.z + 0.5);
+  if (airBomb.mesh) { worldGroup.remove(airBomb.mesh); airBomb.mesh = null; }
+  airBomb.phase = 'boom';
+  playBoom(); playThunder(); flashScreen();
+  S.shakeT = 0.55;
+  panicPos.copy(p); panicT = 6;
+  const pdist = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+  if (pdist < 22) damagePlayer(Math.round(8 + 30 * (1 - pdist / 22)), 'boom');
+  for (const n of [...npcs]) {
+    if (n.type === 'god' || n.downT > 0) continue;
+    if (Math.hypot(n.mesh.position.x - p.x, n.mesh.position.z - p.z) < 18) knockNPC(n, 4);
+  }
+  const crater = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 5.5, 0.12, 18), new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 1 }));
+  crater.position.set(p.x, 0.32, p.z);
+  worldGroup.add(crater);
+  const fire = new THREE.PointLight(0xffa040, 9, 40, 1.5);
+  fire.position.set(p.x, 2.5, p.z);
+  worldGroup.add(fire);
+  setTimeout(() => { if (worldGroup) worldGroup.remove(fire); }, 600);
+  for (let k = 0; k < 7; k++) {
+    const sm = new THREE.Mesh(new THREE.SphereGeometry(rand(1.2, 2.4), 8, 8), new THREE.MeshStandardMaterial({ color: 0x55504a, transparent: true, opacity: 0.55, roughness: 1 }));
+    sm.position.set(p.x + rand(-3, 3), rand(1, 3), p.z + rand(-3, 3));
+    worldGroup.add(sm);
+    airBomb.debris.push({ mesh: sm, t: 0, vy: rand(1.2, 2.6), s0: sm.scale.x });
+  }
+  // снос верхних недостроенных плит + перекос нижней уцелевшей
+  for (let k = 0; k < 3 && severSlabs.length; k++) {
+    const sl = severSlabs.pop();
+    if (sl.parent) sl.parent.remove(sl);
+  }
+  if (severSlabs.length) severSlabs[severSlabs.length - 1].rotation.z = 0.05;
+  const rubM = new THREE.MeshStandardMaterial({ color: 0x8a8a84, roughness: 0.9 });
+  for (let k = 0; k < 8; k++) {
+    const rb = new THREE.Mesh(new THREE.BoxGeometry(rand(0.5, 1.6), rand(0.3, 0.8), rand(0.5, 1.4)), rubM);
+    rb.position.set(p.x + rand(-6, 6), rand(0.2, 0.5), p.z + rand(-6, 6));
+    rb.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
+    worldGroup.add(rb);
+  }
+  showMsg('💥 ВОЗДУШНАЯ БОМБА попала в стройку ТЦ «Северный»! Недострой обрушился, но 1 этаж работает!');
+  tsmAlert('warn', 'TSGES · СЕВЕР-КУПИНО', '💥 УДАР ВОЗДУШНОЙ БОМБЫ', 'Кто-то запустил воздушную бомбу по стройке ТЦ «Северный». Недостроенные этажи обрушены. Пельменный отдел не пострадал.', false);
+  try { NEWS_ITEMS.unshift('КТО-ТО ЗАПУСТИЛ ВОЗДУШНУЮ БОМБУ ПО СТРОЙКЕ ТЦ «СЕВЕРНЫЙ» В СЕВЕР-КУПИНО. НЕДОСТРОЙ ОБРУШИЛСЯ. ПЕЛЬМЕНИ УЦЕЛЕЛИ.'); } catch (e) {}
+}
+try { Object.defineProperty(window, 'airbomb', { get() { airBomb.armed = false; airBomb.phase = ''; return '💣 бомба перезаряжена — подойди к стройке ТЦ «Северный»'; } }); } catch (e) { window.airbomb = 1; }
 
 function explodeGeneratorNow() {
   if (genBoomed) return;
@@ -5019,6 +5269,7 @@ const WIFI_NETS = [
   { id: 'school', ssid: 'kupino_school', pass: 'ggg11g', pos: { x: 158, z: 162 }, note: 'Школа №1 · нужна регистрация в Госпортале TSG' },
   { id: 'tpete', ssid: 'tpete', pass: 'router_g_11', pos: { x: 40, z: 132 }, note: 'ТЦ «Пётр», бесплатный для покупателей' },
   { id: 'tgrig', ssid: 'tgrig', pass: 'greg2024', pos: { x: 36, z: 133 }, note: 'ТЦ «Григорий», бесплатный для покупателей' },
+  { id: 'tsever', ssid: 'tsever_free', pass: null, pos: { x: 210, z: 200 }, note: 'ТЦ «Северный» (стройка), Wi-Fi от стройплощадки' },
 ];
 function wifiConnectedId() { return localStorage.getItem('tsg-wifi') || null; }
 function wifiDist(n) { return Math.hypot(player.pos.x - n.pos.x, player.pos.z - n.pos.z); }
@@ -9236,6 +9487,7 @@ function updateTvGame(dt) {
 
 // ---------- Channel: 12.0 GAME NEWS ----------
 const NEWS_ITEMS = [
+  'КТО-ТО ЗАПУСТИЛ ВОЗДУШНУЮ БОМБУ ПО СТРОЙКЕ ТЦ «СЕВЕРНЫЙ» В СЕВЕР-КУПИНО. НЕДОСТРОЙ ОБРУШИЛСЯ. ПЕЛЬМЕНИ УЦЕЛЕЛИ.',
   'В КУПИНО ОТКРЫЛСЯ ТЦ «ГРИГОРИЙ»! ПРОСТО НАПРОТИВ ТЦ «ПЁТР». МАМА ОДОБРИЛА.',
   'ФИНАЛЬНАЯ СБОРКА! ОТКРЫТЫЙ МИР: СТЕКЛЯННОЕ - КУПИНО - ФИЛЕКАРЛ!',
   'В КУПИНО ОТКРЫЛСЯ ТЦ «ПЁТР». ФОНТАН УЖЕ ВКЛЮЧИЛИ!',
@@ -11063,6 +11315,7 @@ function loop(now) {
     }
   }
   if (S.started) updateGeneratorEvent(dt);
+  if (S.started) updateAirBomb(dt);
   if (S.started) updateTSGES(dt);
   if (S.started) updateSchool(dt);
   if (S.started) updatePortalPickup(dt);
