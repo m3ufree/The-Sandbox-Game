@@ -500,11 +500,6 @@ function generateGrid(map) {
     // перегородка номера 1 внутри отеля (дверь — тайл 25,16)
     for (let j = 14; j <= 15; j++) grid[idx(26, j)] = 2;
     for (let i = 24; i <= 26; i++) if (i !== 25) grid[idx(i, 16)] = 2;
-    // дом №4 в Припольше (миссия «Второй Босс»): стены с входом (дверь — тайл 56,49)
-    for (let i = 55; i <= 58; i++) for (let j = 46; j <= 49; j++) {
-      const edge = i === 55 || i === 58 || j === 46 || j === 49;
-      if (edge && !(i === 56 && j === 49)) grid[idx(i, j)] = 2;
-    }
     // пристройка отеля «4 этаж» (миссия «Третий Босс»): дверь с юга — тайл 32,18
     for (let i = 30; i <= 34; i++) for (let j = 14; j <= 18; j++) {
       const edge = i === 30 || i === 34 || j === 14 || j === 18;
@@ -1197,10 +1192,6 @@ function buildWorld(map) {
     buildGirovsk();
     buildHighwayProps();
     buildTSGA();
-    buildWarFront();
-    buildOccupation();
-    buildBorderCeremony();
-    buildBoss2House();
     buildBoss3Floor();
     buildSeverMall();
     buildOx20();
@@ -1240,7 +1231,7 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss2Npcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); }
+  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
@@ -1940,7 +1931,7 @@ const WAR_TRENCH_PX = 50.8 * TILE;  // окоп Припольши (восток
 const WAR_WIN_SCORE = 20;
 let war = { k: 0, p: 0, side: '', announced: false, newsT: 30, respawn: [] };
 try { war = Object.assign(war, JSON.parse(localStorage.getItem('tsg-war') || '{}')); } catch (e) {}
-if (war.announced && war.occupied === undefined) war.occupied = 'pripolsha'; // Купино уже победило — территория захвачена
+war.occupied = 'pripolsha'; // война полностью закончилась — Купино победило, граница открыта навсегда
 function warSave() { try { localStorage.setItem('tsg-war', JSON.stringify({ k: war.k, p: war.p, side: war.side, announced: war.announced, occupied: war.occupied })); } catch (e) {} }
 const WAR_RECRUIT = {
   kupino: { x: WAR_TRENCH_KX - 3.3, z: 46 * TILE },
@@ -3463,10 +3454,6 @@ function buildTSGA() {
   const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.1), new THREE.MeshStandardMaterial({ color: 0xb02030, emissive: 0x5a1018, emissiveIntensity: 0.25, side: THREE.DoubleSide, roughness: 0.8 }));
   flag.position.set(50.5 * TILE + 1.8, 10.8, 50 * TILE);
   worldGroup.add(flag);
-  mountSign(war.occupied === 'pripolsha' ? 'ДОБРО ПОЖАЛОВАТЬ В СЕВЕР-КУПИНО' : 'ДОБРО ПОЖАЛОВАТЬ В ПРИПОЛЬША', war.occupied === 'pripolsha' ? 0x1a3a6a : 0x1a5a2a, 0xffee88, 56.5 * TILE, 47.5 * TILE, Math.PI, 3.4);
-  // таблички на границе (лицом наружу)
-  mountSign(war.occupied ? 'ГРАНИЦА ОТКРЫТА' : 'ГРАНИЦА ЗАКРЫТА', war.occupied ? 0x1a3a6a : 0x7a1a1a, 0xffffff, 48 * TILE, 49 * TILE, -Math.PI / 2, 3.2);
-  mountSign(war.occupied ? 'ГРАНИЦА ОТКРЫТА' : 'ГРАНИЦА ЗАКРЫТА', war.occupied ? 0x1a3a6a : 0x7a1a1a, 0xffffff, 52 * TILE, 42 * TILE + 1.5, Math.PI, 3.2);
   spawnTSGAPlane('pripolsha');
 }
 
@@ -4753,25 +4740,6 @@ function armGeneratorEvent() {
       tsmAlert('info', 'TSGES \u00b7 TSM', '\u2705 \u0422\u0415\u0421\u0422 \u0421\u0418\u0421\u0422\u0415\u041c\u042b \u041e\u041f\u041e\u0412\u0415\u0429\u0415\u041d\u0418\u042f', '\u042d\u0442\u043e \u0442\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0441\u0438\u0433\u043d\u0430\u043b \u0441\u0438\u0441\u0442\u0435\u043c\u044b TSM. \u0420\u0435\u0430\u0433\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u043d\u0435 \u043d\u0443\u0436\u043d\u043e. \u0422\u0435\u043b\u0435\u0444\u043e\u043d: P \u0438\u043b\u0438 \U0001f4f1.', false);
     }
   }, 6000);
-  setTimeout(() => {
-    if (S.started && S.map === 'world' && !war.announced) {
-      war.announced = true;
-      warSave();
-      tsmAlert('crit', 'TSGES · СРОЧНО', '⚔️ ВОЙНА: ПРИПОЛЬША ↔ КУПИНО', 'Припольша обвинила Купино в краже пельменей. Купино обвиняет Припольшу во всём остальном. Фронт у границы: вербовочные пункты обеих армий ждут добровольцев. [E] у таблички — вступай в армию!', true);
-    }
-  }, 11000);
-  setTimeout(() => {
-    if (S.started && S.map === 'world' && war.occupied && !war.occNews) {
-      war.occNews = true;
-      tsmAlert(war.occupied === 'pripolsha' ? 'warn' : 'crit', 'TSGES · ОККУПАЦИЯ', war.occupied === 'pripolsha' ? '🚩 ОБРАЗОВАНА СЕВЕР-КУПИНО' : '🚩 КУПИНО ПОД КОНТРОЛЕМ ПРИПОЛЬШИ', war.occupied === 'pripolsha' ? 'После проигранной войны Припольша оккупирована и официально переименована в СЕВЕР-КУПИНО. На улицах патрули Купино, пельмени конфискованы. Отдельные красные отряды у границы продолжают сопротивление.' : 'После проигранной войны Купино оккупировано. На улицах патрули Припольши. Президент работает из соседнего двора.', true);
-    }
-  }, 14000);
-  setTimeout(() => {
-    if (S.started && S.map === 'world' && war.occupied && !war.ceremonyNews) {
-      war.ceremonyNews = true;
-      tsmAlert('crit', 'TSGES · ПРЯМОЙ ЭФИР', '📺 ОТКРЫТИЕ ГРАНИЦЫ СЕВЕР-КУПИНО', 'Прямая трансляция на всех телевизорах TSG: граница между Купино и Север-Купино официально открыта. Забор демонтирован, пропускной режим отменён. Включи ULTRA TV → канал «Прямой эфир: Открытие границы». Церемония — у бывшего КПП.', true);
-    }
-  }, 17000);
   hackUnits.length = 0;
   hackT = Date.now() >= TSGES_HACK_DATE.getTime() ? rand(20, 40) : -1;
   cityFiresStarted = false;
@@ -5488,16 +5456,7 @@ function updatePortalPickup(dt) {
       showMsg('🏨 ОТЕЛЬ «ТРЕТЬЯКОВА». Босс ждёт в номере 1 — внутри и налево.');
     }
   }
-  // ---- подсказки миссии «Второй Босс» ----
-  if (p.boss2Mission && !p.boss2Done) {
-    bossHintT += 1;
-    const d4 = Math.hypot(player.pos.x - HOUSE4_POS.x, player.pos.z - HOUSE4_POS.z);
-    if (d4 < 16 && bossHintT > 4) {
-      bossHintT = 0;
-      showMsg('🏠 ДОМ №4. Второй босс лежит внутри. Охрана уже боится тебя.');
-    }
-  }
-  // ---- подсказки миссии «Резня на 3 босса» ----
+
   if (p.boss3Mission && !p.boss3Done) {
     bossHintT += 1;
     const dH = Math.hypot(player.pos.x - 108, player.pos.z - 82);
@@ -5897,7 +5856,6 @@ function renderPortal() {
     html += '</div>';
     // ГОСЗАКАЗЫ: боссы (восстановленные миссии 1-3 + миссия «Босс 5»)
     html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: НАПАДИ НА БОССА</b><br>Босс отдыхает в отеле «Третьякова». Государство выдаёт дробовик и нож.<br>Награда: 1000 монет. Гос. сбор: 1 трлн.<br>' + (p.bossDone ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="1">🔄 Заново</button>' : '<button class="pt-btn" data-boss="1">Принять заказ</button>') + '</div>';
-    if (p.bossDone) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: ВТОРОЙ БОСС</b><br>Второй босс отлёг в доме №4 в Север-Купине (бывш. Припольша). Охрана уже в ужасе.<br>Награда: 1 трлн. Гос. сбор: 1 трлн.<br>' + (p.boss2Done ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="2">🔄 Заново</button>' : '<button class="pt-btn" data-boss="2">Принять заказ</button>') + '</div>';
     if (p.boss2Done) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА</b><br>Отель стал на 12 этажей выше. Третий босс на 4 этаже, охрана стреляет, но мажет.<br>Награда: 3 трлн. Гос. сбор: 1 трлн.<br>' + (p.boss3Done ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="3">🔄 Заново</button>' : '<button class="pt-btn" data-boss="3">Принять заказ</button>') + '</div>';
     if (p.boss3Done) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: БОСС 5</b><br>' + (p.boss5Done ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="5">🔄 Заново</button>' : (p.boss5Mission ? '🚔 СОБР и полиция уже выехали к тебе. Жди.' : '<button class="pt-btn" data-boss="5">Принять заказ</button>')) + '<br>СОБР приедет К ТЕБЕ. Село Октилаевск, дом 4. Награда: 5 трлн. Гос. сбор: 1 трлн.</div>';
     // Справка о прогулах
@@ -5941,11 +5899,6 @@ function renderPortal() {
       giveItem('gun-shotgun');
       giveItem('machete');
       tsmAlert('crit', 'TSG Госпортал', '🎯 ГОСЗАКАЗ ПРИНЯТ: НАПАДИ НА БОССА', 'Босс отдыхает в отеле «Третьякова», комната №1. КПП пропустит — ты работаешь с государством.');
-    } else if (which === '2') {
-      p.boss2Mission = true;
-      portalSave(p);
-      giveItem('gun-rifle');
-      tsmAlert('crit', 'TSG Госпортал', '🎯 ГОСЗАКАЗ ПРИНЯТ: ВТОРОЙ БОСС', 'Второй босс отлёг в доме №4 в Север-Купине. Его сын сбежал в Стеклянное, охрана боится.');
     } else if (which === '3') {
       p.boss3Mission = true;
       portalSave(p);
@@ -5970,11 +5923,6 @@ function renderPortal() {
       for (const n of npcs.filter(n => n.type === 'boss' || (n.type === 'prisoner' && n.company === 'kpp'))) removeNPC(n);
       if (S.map === 'world') spawnHotelNpcs();
       tsmAlert('ok', 'TSG Госпортал', '🔄 МИССИЯ ПЕРЕЗАПУЩЕНА', 'Босс снова отдыхает в отеле «Третьякова», комната №1.');
-    } else if (which === '2') {
-      p.boss2Done = false; p.boss2Mission = true; portalSave(p);
-      for (const n of npcs.filter(n => ['boss2', 'boss2guard', 'wife', 'son'].includes(n.type))) removeNPC(n);
-      if (S.map === 'world') spawnBoss2Npcs();
-      tsmAlert('ok', 'TSG Госпортал', '🔄 МИССИЯ ПЕРЕЗАПУЩЕНА', 'Второй босс снова отлёг в доме №4 в Север-Купине.');
     } else if (which === '3') {
       p.boss3Done = false; p.boss3Mission = true; portalSave(p);
       for (const n of npcs.filter(n => ['boss3', 'boss3guard', 'boss3wife'].includes(n.type))) removeNPC(n);
@@ -7218,7 +7166,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearWarSign()) joinWarSide(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
