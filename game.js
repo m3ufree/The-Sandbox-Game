@@ -5361,7 +5361,13 @@ function toggleVpnFg() {
   next();
 }
 
-// ----- ChatGPT (работает только с VPN Fg) -----
+// ----- ChatGPT (работает только с VPN Fg) · РЕАЛЬНЫЙ API: RunicAI -----
+// API клиента игрока (runicai_api.py): OpenAI-совместимый chat/completions
+const RUNICAI = {
+  url: 'https://api.runicai.dev/v1/chat/completions',
+  key: 'run-sk-demo-runicai',
+  model: 'runic-1',
+};
 const GPT_FALLBACK = [
   'Я всего лишь GPT из Купино, но звучу увереннее 🤖',
   'Ошибка 120: генератор знаний не запущен. Спроси иначе.',
@@ -5397,7 +5403,7 @@ function renderGpt() {
     return;
   }
   b.innerHTML =
-    '<div id="gpt-chat"><div class="gpt-msg gpt-bot">ChatGPT (Купино-регион) онлайн 🟢 Задай вопрос:</div></div>' +
+    '<div id="gpt-chat"><div class="gpt-msg gpt-bot">ChatGPT (Купино-регион) онлайн 🟢 · API: RunicAI (runic-1) · Задай вопрос:</div></div>' +
     '<div id="gpt-inputrow"><input id="gpt-input" placeholder="Спроси ChatGPT…"><button id="gpt-send">➤</button></div>';
   const inp = document.getElementById('gpt-input');
   document.getElementById('gpt-send').addEventListener('click', gptSend);
@@ -5420,15 +5426,41 @@ function gptSend() {
   add('gpt-user', q);
   const typing = document.createElement('div');
   typing.className = 'gpt-msg gpt-bot';
-  typing.textContent = '… печатает';
+  typing.textContent = '… RunicAI (runic-1) думает';
   chat.appendChild(typing);
   chat.scrollTop = chat.scrollHeight;
   playClick();
-  setTimeout(() => {
+  // --- реальный запрос к API RunicAI (клиент игрока) ---
+  const finish = (text, offline) => {
     typing.remove();
-    add('gpt-bot', gptReply(q));
+    add('gpt-bot', offline ? text + '\n\n📡 (RunicAI недоступен — офлайн-режим VPN Fg)' : text);
     playPop();
-  }, 600 + Math.random() * 500);
+  };
+  let done = false;
+  const to = setTimeout(() => { if (!done) { done = true; finish(gptReply(q), true); } }, 25000);
+  fetch(RUNICAI.url, {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + RUNICAI.key,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ model: RUNICAI.model, messages: [{ role: 'user', content: q }] }),
+  }).then(r => {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(j => {
+    if (done) return;
+    done = true;
+    clearTimeout(to);
+    let txt = '';
+    try { txt = j.choices[0].message.content; } catch (e) {}
+    finish((txt && String(txt).trim()) || '(RunicAI вернул пустой ответ)', false);
+  }).catch(() => {
+    if (done) return;
+    done = true;
+    clearTimeout(to);
+    finish(gptReply(q), true);
+  });
 }
 
 // ----- выдача паспорта у здания Президента -----
