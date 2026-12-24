@@ -3956,18 +3956,6 @@ function buildSeverMall() {
   const sand = new THREE.Mesh(new THREE.ConeGeometry(2, 1.6, 10), new THREE.MeshStandardMaterial({ color: 0xc8a85a, roughness: 1 }));
   sand.position.set(221.5, 0.8, 214.5);
   g.add(wagon, win, mixerBody, sand);
-  // строительный забор вокруг площадки (ворота — тайл 52,50)
-  const fenceM = new THREE.MeshStandardMaterial({ color: 0xd88020, roughness: 0.7 });
-  const panel = (px, pz, len, along) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(along ? len : 0.15, 2, along ? 0.15 : len), fenceM);
-    p.position.set(px, 1, pz);
-    return p;
-  };
-  g.add(panel(204, 200.25, 8, true));   // север слева от ворот
-  g.add(panel(218, 200.25, 12, true));  // север справа от ворот
-  g.add(panel(212, 215.75, 24, true));  // юг
-  g.add(panel(200.25, 208, 16, false)); // запад
-  g.add(panel(223.75, 208, 16, false)); // восток
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const signSever = makeSign('ТРЦ OFFICEX · РАБОЧИЙ БУРГЕР (20 ЭТАЖ)', 0x0a1a2a, 0x6ad0ff);
   signSever.position.set(bx, 5.7, bz - BD / 2 - 0.2);
@@ -3982,8 +3970,6 @@ function buildSeverMall() {
   const signHr = makeSign('ОТДЕЛ КАДРОВ [E]', 0x1a2a3a, 0x8ac8ff);
   signHr.scale.set(0.4, 0.4, 1);
   signHr.position.set(OX_HR.x, 2.4, OX_HR.z + 0.9);
-  const signNoEntry = makeSign('СТРОЙКА · НЕ ВХОДИТЬ', 0x7a1a1a, 0xffffff);
-  signNoEntry.position.set(216, 2.7, 199.6);
   // светящаяся точка спавна Север-Купино (юго-восток от дома №4)
   const padSp = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.12, 20), new THREE.MeshStandardMaterial({ color: 0x1a3a6a, roughness: 0.4 }));
   padSp.position.set(SEVER_SPAWN.x, 0.07, SEVER_SPAWN.z);
@@ -3991,7 +3977,7 @@ function buildSeverMall() {
   glowSp.position.set(SEVER_SPAWN.x, 0.16, SEVER_SPAWN.z);
   const signSp = makeSign('СПАВН · СЕВЕР-КУПИНО [E]', 0x1a3a6a, 0x8ac8ff);
   signSp.position.set(SEVER_SPAWN.x, 2.6, SEVER_SPAWN.z - 2);
-  worldGroup.add(g, signSever, signTop, signSt2, signLift, signHr, signNoEntry, padSp, glowSp, signSp);
+  worldGroup.add(g, signSever, signTop, signSt2, signLift, signHr, padSp, glowSp, signSp);
 }
 
 function mkDesk(x, z, rotY) {
