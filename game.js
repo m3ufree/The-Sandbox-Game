@@ -542,7 +542,11 @@ function generateGrid(map) {
     for (let j = 42; j <= 59; j++) for (let i = 49; i <= 59; i++) grid[idx(i, j)] = 0;
     placeHouse(51, 46, 4, 4);
     placeHouse(55, 54, 4, 4);
-    placeHouse(50, 55, 3, 3);
+    // ТРЦ OfficeX · 20 этаж (аннекс «Рабочий Бургер»): стены с дверью — тайл 51,55
+    for (let i = 50; i <= 53; i++) for (let j = 55; j <= 58; j++) {
+      const edge = i === 50 || i === 53 || j === 55 || j === 58;
+      if (edge && !(i === 51 && j === 55)) grid[idx(i, j)] = 2;
+    }
     // ГРАНИЦА ЗАКРЫТА — двойной сплошной забор вокруг Припольши (после захвата границы больше нет — Север-Купино)
     if (!war.occupied) {
       for (let j = 42; j <= 59; j++) { grid[idx(47, j)] = 3; grid[idx(48, j)] = 3; }
@@ -1199,6 +1203,7 @@ function buildWorld(map) {
     buildBoss2House();
     buildBoss3Floor();
     buildSeverMall();
+    buildOx20();
     buildTvcableServer();
     buildKupinoHomeStuff();
     buildAutoshow();
@@ -1473,6 +1478,17 @@ const HOUSE4_POS = { x: 57 * TILE, z: 48 * TILE };    // центр дома №
 const SEVER_MALL = { x: 208, z: 208.5 };              // центр стройки ТЦ «Северный»
 let severSlabs = [];                                   // плиты недостроенных этажей (сносит бомба)
 const airBomb = { armed: false, phase: '', t: 0, mesh: null, debris: [], collapse: [] };
+// ---------- ТРЦ «OfficeX» (на месте стройки) ----------
+const OX_STAIRS = { x: 202.5, z: 213.8, h: 4.4, run: 5.6 };  // лестница с хитбоксом на офисный этаж
+const OX_MEZ = { x0: 201.2, x1: 216.4, z0: 202.9, z1: 214.1, y: 4.4 }; // антресоль-офис (физический 2 этаж)
+const OX_LIFT_LOBBY = { x: 210, z: 212.6 };
+const OX_LIFT20 = { x: 210, z: 229.5 };
+const OX_HR = { x: 214, z: 213 };
+const OX_COUNTER = { x: 205.5, z: 225.5 };
+const OX_PCS = [{ x: 207, z: 205.5 }, { x: 212, z: 205.5 }, { x: 214.5, z: 209.5 }, { x: 207, z: 211.5 }, { x: 206.5, z: 212.6 }];
+const office = { hired: null, tasks: 0, taskCd: 0 };
+let buffPowerT = 0, buffFireT = 0;
+let fireBits = [];
 const BOSS2_POS = { x: 230, z: 190 };                 // лежит на кровати внутри
 function buildBoss2House() {
   // таблички-номера на существующих домах Припольши
@@ -1654,13 +1670,27 @@ function buildBoss3Floor() {
   worldGroup.add(signSt);
 }
 // ---- хитбокс лестницы: реальная высота пола под игроком ----
-function stairsGroundY(x, z) {
+function stairsGroundY(x, z, py) {
   if (S.map !== 'world') return 0;
-  if (Math.abs(x - STAIRS_BOTTOM.x) > 1.05) return 0;
-  const zTop = STAIRS_BOTTOM.z - STAIR_RUN, zBot = STAIRS_BOTTOM.z;
-  if (z <= zTop + 1.25 && z >= zTop - 1.25) return STAIR_H;            // площадка наверху
-  if (z > zBot + 0.4 || z < zTop) return 0;
-  return Math.max(0, Math.min(1, (zBot - z) / STAIR_RUN)) * STAIR_H;  // сам марш
+  let h = 0;
+  if (Math.abs(x - STAIRS_BOTTOM.x) <= 1.05) {
+    const zTop = STAIRS_BOTTOM.z - STAIR_RUN, zBot = STAIRS_BOTTOM.z;
+    if (z <= zTop + 1.25 && z >= zTop - 1.25) h = STAIR_H;            // площадка наверху
+    else if (z <= zBot + 0.4 && z >= zTop) h = Math.max(0, Math.min(1, (zBot - z) / STAIR_RUN)) * STAIR_H;  // сам марш
+  }
+  // лестница OfficeX с хитбоксом — на офисный этаж
+  if (Math.abs(x - OX_STAIRS.x) <= 1.05) {
+    const zTop = OX_STAIRS.z - OX_STAIRS.run, zBot = OX_STAIRS.z;
+    if (z <= zTop + 1.2 && z >= zTop - 1.2) h = Math.max(h, OX_STAIRS.h);
+    else if (z <= zBot + 0.6 && z >= zTop) h = Math.max(h, Math.max(0, Math.min(1, (zBot - z) / OX_STAIRS.run)) * OX_STAIRS.h);
+  }
+  // физическая антресоль-офис (только если ты уже поднялся — под ней ходим по 1 этажу)
+  if (py !== undefined && py > EYE_HEIGHT + 3 && x >= OX_MEZ.x0 && x <= OX_MEZ.x1 && z >= OX_MEZ.z0 && z <= OX_MEZ.z1) h = Math.max(h, OX_MEZ.y);
+  return h;
+}
+function onOxStairFootprint(x, z) {
+  if (Math.abs(x - OX_STAIRS.x) > 1.15) return false;
+  return z <= OX_STAIRS.z + 0.6 && z >= OX_STAIRS.z - OX_STAIRS.run - 1.35;
 }
 function onStairFootprint(x, z) {
   if (Math.abs(x - STAIRS_BOTTOM.x) > 1.15) return false;
@@ -1696,6 +1726,186 @@ function useSpawnPad() {
   tsmAlert('info', 'ГОСПОРТАЛ TSG', '🚩 СПАВН ОБНОВЛЁН', 'Точка появления установлена: Север-Купино, у дома №4 и стройки ТЦ «Северный».', false);
 }
 try { Object.defineProperty(window, 'spawnsever', { get() { useSpawnPad(); player.pos.set(SEVER_SPAWN.x, EYE_HEIGHT, SEVER_SPAWN.z); return '🚩 телепорт + спавн: Север-Купино'; } }); } catch (e) { window.spawnsever = 1; }
+
+// ---------- ТРЦ OfficeX: работа, лифт, «Рабочий Бургер» ----------
+function nearOxLift() {
+  if (!S.started || S.map !== 'world' || S.flying || S.driving || S.dead) return false;
+  return Math.hypot(player.pos.x - OX_LIFT_LOBBY.x, player.pos.z - OX_LIFT_LOBBY.z) < 3.2
+    || Math.hypot(player.pos.x - OX_LIFT20.x, player.pos.z - OX_LIFT20.z) < 3.2;
+}
+function useOxLift() {
+  const inLobby = Math.hypot(player.pos.x - OX_LIFT_LOBBY.x, player.pos.z - OX_LIFT_LOBBY.z) < 2.6;
+  playClick();
+  if (inLobby) {
+    player.pos.set(OX_LIFT20.x, EYE_HEIGHT, OX_LIFT20.z);
+    showMsg('🛗 ЛИФТ OFFICEX: 20 ЭТАЖ · РАБОЧИЙ БУРГЕР 🍔');
+  } else {
+    player.pos.set(OX_LIFT_LOBBY.x, EYE_HEIGHT, OX_LIFT_LOBBY.z);
+    showMsg('🛗 ЛИФТ OFFICEX: 1 ЭТАЖ (лобби, отдел кадров)');
+  }
+}
+function nearHrDesk() {
+  if (!S.started || S.map !== 'world' || S.dead) return false;
+  return Math.hypot(player.pos.x - OX_HR.x, player.pos.z - OX_HR.z) < 2.8;
+}
+function useHrDesk() {
+  playPop();
+  if (!office.hired) {
+    office.hired = 'clerk';
+    showMsg('📋 ОТДЕЛ КАДРОВ OFFICEX: ты устроен — КЛЕРК! Печатай отчёты на компьютерах [E] — +60 монет за отчёт!');
+    tsmAlert('info', 'ТРЦ OFFICEX · ОТДЕЛ КАДРОВ', '📋 ТРУДОУСТРОЙСТВО', 'Новый сотрудник: Клерк. Ставка 60 монет за отчёт. 8 отчётов — повышение до менеджера.', false);
+  } else if (office.hired === 'clerk' && office.tasks >= 8) {
+    office.hired = 'manager';
+    flashScreen();
+    showMsg('📈 ПОВЫШЕНИЕ! Теперь ты МЕНЕДЖЕР OFFICEX — +150 монет за отчёт!');
+  } else if (office.hired === 'clerk') {
+    showMsg('📋 Отдел кадров: Клерк, отчётов: ' + office.tasks + '/8. Печатай на компьютерах [E]!');
+  } else {
+    showMsg('📋 Отдел кадров: ты МЕНЕДЖЕР (' + office.tasks + ' отчётов). Ты легенда OfficeX!');
+  }
+}
+function nearComputer() {
+  if (!S.started || S.map !== 'world' || S.dead) return false;
+  return OX_PCS.some(pc => Math.hypot(player.pos.x - pc.x, player.pos.z - pc.z) < 2.2);
+}
+function doReport() {
+  if (!office.hired) { showMsg('🖨 Сначала устройся на работу — отдел кадров на 1 этаже [E]'); return; }
+  if (office.taskCd > 0) { showMsg('🖨 Ты уже печатаешь отчёт...'); return; }
+  office.taskCd = 8;
+  showMsg('🖨 Печатаешь отчёт...');
+  playClick();
+  setTimeout(() => {
+    const pay = office.hired === 'manager' ? 150 : 60;
+    office.tasks++;
+    addCoins(pay);
+    playPop();
+    showMsg('📄 Отчёт сдан! +' + pay + ' монет (' + (office.hired === 'manager' ? 'менеджер' : 'клерк') + ', всего ' + office.tasks + ')');
+  }, 2500);
+}
+function nearBurgerCounter() {
+  if (!S.started || S.map !== 'world' || S.dead || S.driving) return false;
+  return Math.hypot(player.pos.x - OX_COUNTER.x, player.pos.z - OX_COUNTER.z) < 2.8;
+}
+const BURGERS = [
+  { id: 'pelmen', name: 'Бургер «Пельменный»', price: 100, desc: 'пельмени · сытость +50' },
+  { id: 'x', name: 'Бургер «Х»', price: 150, desc: 'сыр, колбаса, огурец, яйцо · СИЛА +30 (10 сек)' },
+  { id: 'rabochy', name: 'Бургер «Рабочий»', price: 120, desc: 'двойная котлета, лук · скорость +10%' },
+  { id: 'sever', name: 'Бургер «Северный»', price: 180, desc: 'бекон, сыр, барбекю · здоровье +30' },
+  { id: 'skupino', name: 'Бургер «Сервер-Купино»', price: 200, desc: 'острое мясо, халапеньо · ОГНЕННОЕ ДЫХАНИЕ 3 сек' },
+  { id: 'fish', name: 'Бургер «Рыбный»', price: 130, desc: 'котлета из Купинки · +10 к плаванию' },
+  { id: 'fish2', name: 'Бургер «Двойная Рыба»', price: 180, desc: '+20 к здоровью... потом мутит 2 сек' },
+  { id: 'monster', name: 'Бургер «Monster»', price: 250, desc: 'коллаб с ТЦ «Пётр» · скорость +30%, кома на 39-м!' },
+  { id: 'petr', name: 'Бургер «Пётр»', price: 220, desc: 'коллаб с ТЦ «Пётр» · здоровье +20, удача +5' },
+  { id: 'fries', name: 'Картошка фри', price: 60, desc: 'сытость +15' },
+  { id: 'cola', name: 'Кола', price: 50, desc: 'скорость +15% (15 сек)' },
+  { id: 'pelmeni', name: 'Пельмени', price: 299, desc: 'сытость МАКСИМУМ (+60 HP)' },
+];
+function renderBurger() {
+  const list = document.getElementById('burger-list');
+  if (!list) return;
+  list.innerHTML = '';
+  for (const item of BURGERS) {
+    const row = document.createElement('div');
+    row.className = 'bag-row';
+    row.innerHTML = '<span>🍔</span><span>' + item.name + '<br><small style="color:#8a847a;font-size:10px;">' + item.desc + '</small></span>' +
+      '<span class="cnt">🪙' + item.price + '</span><span class="add">КУПИТЬ</span>';
+    row.querySelector('.add').addEventListener('click', (e) => { e.stopPropagation(); buyBurger(item); });
+    list.appendChild(row);
+  }
+  const cb = document.getElementById('burger-coins');
+  if (cb) cb.textContent = '🪙 ' + coins;
+}
+function buyBurger(item) {
+  if (coins < item.price) { showMsg('🪙 Не хватает монет: нужно ' + item.price + ', у тебя ' + coins); return; }
+  coins -= item.price;
+  saveCoins();
+  updateCoinsHud();
+  playPop();
+  applyBurger(item);
+  renderBurger();
+}
+function applyBurger(item) {
+  const hpUp = (v) => { S.hp = Math.min(100, S.hp + v); updateHpBar(); };
+  if (item.id === 'pelmen') { hpUp(50); showMsg('🍔 Бургер «Пельменный»! Сытость +50. Пельмени внутри бургера — гениально.'); }
+  if (item.id === 'x') { buffPowerT = 10; showMsg('🍔 Бургер «Х»! СИЛА +30 на 10 сек — урон ×1.5! Чувствуешь сырную мощь.'); }
+  if (item.id === 'rabochy') { buffSpeedT = 20; buffSpeedMul = 1.1; showMsg('🍔 Бургер «Рабочий»! Скорость +10%. Двойная котлета — двойной темп.'); }
+  if (item.id === 'sever') { hpUp(30); showMsg('🍔 Бургер «Северный»! Здоровье +30. Бекон с барбекю — как в Стеклянном.'); }
+  if (item.id === 'skupino') { buffFireT = 3; S.shakeT = 0.3; showMsg('🔥 Бургер «Сервер-Купино»! ХАЛАПЕНЬО! ОГНЕННОЕ ДЫХАНИЕ 3 СЕК — жги всё перед собой!'); }
+  if (item.id === 'fish') { showMsg('🐟 Бургер «Рыбный»! +10 к плаванию. Купинка всё равно мелкая, но ты готов.'); }
+  if (item.id === 'fish2') { hpUp(20); slowT = 2; S.shakeT = 0.3; showMsg('🐟 «Двойная Рыба»: +20 HP... ой. Мутит (2 сек).'); }
+  if (item.id === 'monster') {
+    monsterCans++;
+    saveMonster();
+    buffSpeedT = 30; buffSpeedMul = 1.3;
+    S.shakeT = 0.4;
+    if (monsterCans >= 39) {
+      monsterCans = 0;
+      saveMonster();
+      comaT = 6;
+      showMsg('🫨 39 БУРГЕРОВ MONSTER... КОМА. ТРЦ «Пётр» предупреждал!');
+      tsmAlert('crit', 'СКОРАЯ TSGES', '🫨 КОМА', 'Пациент съел 39-й бургер «Monster» в «Рабочем Бургере». Фиксируется кома.', false);
+    } else {
+      showMsg('⚡ Бургер «Monster»! Скорость +30% (30 сек). Съедено: ' + monsterCans + '/39' + (monsterCans >= 30 ? ' ⚠️ руки трясутся...' : ''));
+    }
+  }
+  if (item.id === 'petr') { hpUp(20); showMsg('🍔 Бургер «Пётр»! Здоровье +20, удача +5 (ладно, удачу мерить нечем, но она есть).'); }
+  if (item.id === 'fries') { hpUp(15); showMsg('🍟 Картошка фри! Сытость +15. Хруст был слышно на весь этаж.'); }
+  if (item.id === 'cola') { buffSpeedT = 15; buffSpeedMul = 1.15; showMsg('🥤 Кола! Скорость +15% на 15 сек. Пузырики бегут.'); }
+  if (item.id === 'pelmeni') { hpUp(60); showMsg('🥟 ПЕЛЬМЕНИ за 299₽! Сытость МАКСИМУМ. Мама одобрила.'); }
+}
+function openBurger() {
+  if (!S.started) return;
+  renderBurger();
+  document.getElementById('burger-overlay').classList.remove('hidden');
+  if (!IS_TOUCH && document.pointerLockElement === canvas) document.exitPointerLock();
+  S.playing = false;
+}
+function closeBurger() {
+  document.getElementById('burger-overlay').classList.add('hidden');
+  if (IS_TOUCH) { if (S.started) S.playing = true; }
+  else { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+}
+document.getElementById('burger-close').addEventListener('click', (e) => { e.stopPropagation(); closeBurger(); });
+document.getElementById('burger-overlay').addEventListener('click', (e) => { if (e.target.id === 'burger-overlay') closeBurger(); });
+
+// ---------- Огненное дыхание (бургер «Сервер-Купино») ----------
+let fireTick = 0, fireSpawnT = 0;
+function updateFireBreath(dt) {
+  if (S.map !== 'world') return;
+  for (let i = fireBits.length - 1; i >= 0; i--) {
+    const f = fireBits[i];
+    f.t += dt;
+    f.mesh.position.addScaledVector(f.vel, dt);
+    f.vel.y += 2.5 * dt;
+    f.mesh.scale.setScalar(0.3 + f.t * 2.2);
+    f.mesh.material.opacity = Math.max(0, 0.85 - f.t * 1.7);
+    if (f.t > 0.5) { worldGroup.remove(f.mesh); fireBits.splice(i, 1); }
+  }
+  if (buffFireT <= 0) return;
+  buffFireT -= dt;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  fireSpawnT -= dt;
+  if (fireSpawnT <= 0) {
+    fireSpawnT = 0.05;
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.25, 6, 6), new THREE.MeshStandardMaterial({ color: 0xff7a20, emissive: 0xff5a10, emissiveIntensity: 1.4, transparent: true, opacity: 0.85 }));
+    fl.position.set(player.pos.x + fx * 1.2 + rand(-0.25, 0.25), player.pos.y - 0.3 + rand(-0.1, 0.1), player.pos.z + fz * 1.2 + rand(-0.25, 0.25));
+    worldGroup.add(fl);
+    fireBits.push({ mesh: fl, t: 0, vel: new THREE.Vector3(fx * 9 + rand(-1, 1), rand(0.5, 1.5), fz * 9 + rand(-1, 1)) });
+  }
+  fireTick -= dt;
+  if (fireTick <= 0) {
+    fireTick = 0.3;
+    for (const n of [...npcs]) {
+      if (n.type === 'god' || n.downT > 0) continue;
+      const dx = n.mesh.position.x - player.pos.x, dz = n.mesh.position.z - player.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 6.5 && d > 0.1) {
+        const dot = (dx / d) * fx + (dz / d) * fz;
+        if (dot > 0.55) { hitNPC(n, 9); fleeFrom(n, player.pos.x, player.pos.z); }
+      }
+    }
+  }
+}
 
 // ---------- Regional NPC spawn for the open world ----------
 function spawnCivAt(x, z) {
@@ -3675,12 +3885,16 @@ function buildSeverMall() {
     st.rotation.y = rotY;
     return st;
   };
-  g.add(mkStall(bx - 5.5, bz - 3, 0, 0xd8b040));          // ПЕЛЬМЕНИ СЕВЕРА
-  g.add(mkStall(bx - 5.5, bz + 3, 0, 0x5a7ad8));          // ИНСТРУМЕНТ
-  g.add(mkStall(bx, bz + 4, Math.PI, 0xd85a5a));          // ШАУРМА 24/7
-  const cash = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 0.7), new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.4, metalness: 0.5 }));
-  cash.position.set(bx - 2, 0.8, bz - 4.5);
-  g.add(cash);
+  // лобби ТРЦ: стойка отдела кадров + дежурный компьютер
+  const hrDesk = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 0.8), woodM);
+  hrDesk.position.set(OX_HR.x, 0.55, OX_HR.z);
+  const hrTop = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 1.0), new THREE.MeshStandardMaterial({ color: 0xd85a5a, roughness: 0.5 }));
+  hrTop.position.set(OX_HR.x, 1.15, OX_HR.z);
+  const hrPc = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.08), new THREE.MeshStandardMaterial({ color: 0x1a1a1e, emissive: 0x3a8a5a, emissiveIntensity: 0.5 }));
+  hrPc.position.set(OX_HR.x, 1.45, OX_HR.z - 0.2);
+  g.add(hrDesk, hrTop, hrPc);
+  const lobbyPc = mkDesk(bx - 3.5, bz - 4, 0);
+  g.add(lobbyPc);
   for (const [bxx, bzz] of [[bx - 2.5, bz + 1], [bx + 2, bz - 3]]) {
     const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 0.8), woodM);
     bench.position.set(bxx, 0.55, bzz);
@@ -3691,32 +3905,57 @@ function buildSeverMall() {
     pl.position.set(lx, 3.4, lz);
     g.add(pl);
   }
-  // недостроенные 2-3 этажи — серые стены без окон
-  const uN = new THREE.Mesh(new THREE.BoxGeometry(BW, 7, 0.5), concM); uN.position.set(bx, 8.15, bz - BD / 2 + 0.25);
-  const uS = uN.clone(); uS.position.z = bz + BD / 2 - 0.25;
-  const uW = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, BD), concM); uW.position.set(bx - BW / 2 + 0.25, 8.15, bz);
-  const uE = uW.clone(); uE.position.x = bx + BW / 2 - 0.25;
-  g.add(uN, uS, uW, uE);
-  // скелет неба: плиты + колонны выше (ростом с неба!)
-  for (let k = 0; k < 14; k++) {
-    const sy = 12 + k * 3.6;
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(BW - 0.5, 0.5, BD - 0.5), new THREE.MeshStandardMaterial({ color: 0x9a9a92, roughness: 0.85 }));
-    slab.position.set(bx, sy, bz);
-    g.add(slab);
-    severSlabs.push(slab);
-    const colM = new THREE.MeshStandardMaterial({ color: 0x7a7a74, roughness: 0.9 });
-    for (const [ccx, ccz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.7, 3.6, 0.7), colM);
-      col.position.set(bx + ccx * (BW / 2 - 0.9), sy - 1.8, bz + ccz * (BD / 2 - 0.9));
-      g.add(col);
-    }
+  // ---- башня 20 этажей ----
+  const towM = new THREE.MeshStandardMaterial({ color: 0x39434e, roughness: 0.55, metalness: 0.3 });
+  const tN = new THREE.Mesh(new THREE.BoxGeometry(BW, 58, 0.6), towM); tN.position.set(bx, 4.4 + 29, bz - BD / 2 + 0.3);
+  const tS = tN.clone(); tS.position.z = bz + BD / 2 - 0.3;
+  const tW = new THREE.Mesh(new THREE.BoxGeometry(0.6, 58, BD), towM); tW.position.set(bx - BW / 2 + 0.3, 4.4 + 29, bz);
+  const tE = tW.clone(); tE.position.x = bx + BW / 2 - 0.3;
+  g.add(tN, tS, tW, tE);
+  const winM = new THREE.MeshStandardMaterial({ color: 0x6a90b8, emissive: 0x5a80a8, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.4 });
+  for (let f = 1; f <= 20; f++) {
+    const ring = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.4, 1.5, BD + 0.4), winM);
+    ring.position.set(bx, 4.4 + f * 2.85, bz);
+    g.add(ring);
   }
-  // антенна с красным маячком на верхушке
+  const tRoof = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.6, 0.5, BD + 0.6), concM); tRoof.position.set(bx, 4.4 + 20 * 2.85 + 0.25, bz);
   const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 6), new THREE.MeshStandardMaterial({ color: 0x333336 }));
-  ant.position.set(bx, 12 + 13 * 3.6 + 2, bz);
+  ant.position.set(bx, 4.4 + 20 * 2.85 + 2.2, bz);
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 1.2 }));
-  beacon.position.set(bx, 12 + 13 * 3.6 + 4.2, bz);
-  g.add(ant, beacon);
+  beacon.position.set(bx, 4.4 + 20 * 2.85 + 4.4, bz);
+  g.add(tRoof, ant, beacon);
+  // ---- физический офисный этаж (антресоль) + лестница с хитбоксом ----
+  const mezM = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.7 });
+  const mezA = new THREE.Mesh(new THREE.BoxGeometry(OX_MEZ.x1 - 204.2, 0.3, OX_MEZ.z1 - OX_MEZ.z0), mezM);
+  mezA.position.set((OX_MEZ.x1 + 204.2) / 2, OX_MEZ.y, (OX_MEZ.z0 + OX_MEZ.z1) / 2);
+  const mezB = new THREE.Mesh(new THREE.BoxGeometry(204 - OX_MEZ.x0, 0.3, 208.2 - OX_MEZ.z0), mezM);
+  mezB.position.set((204 + OX_MEZ.x0) / 2, OX_MEZ.y, (208.2 + OX_MEZ.z0) / 2);
+  g.add(mezA, mezB);
+  const stM2 = new THREE.MeshStandardMaterial({ color: 0x6a7078, metalness: 0.5, roughness: 0.5 });
+  const STAIR_N2 = 24;
+  for (let i = 0; i < STAIR_N2; i++) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 0.26), stM2);
+    step.position.set(OX_STAIRS.x, 0.09 + i * (OX_STAIRS.h / STAIR_N2), OX_STAIRS.z - i * (OX_STAIRS.run / STAIR_N2));
+    step.castShadow = true;
+    g.add(step);
+  }
+  const railAng2 = Math.atan2(OX_STAIRS.h, OX_STAIRS.run);
+  for (const rx of [OX_STAIRS.x - 1.05, OX_STAIRS.x + 1.05]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, Math.hypot(OX_STAIRS.h, OX_STAIRS.run) + 1), stM2);
+    rail.position.set(rx, OX_STAIRS.h / 2 + 1, OX_STAIRS.z - OX_STAIRS.run / 2);
+    rail.rotation.x = railAng2;
+    g.add(rail);
+  }
+  // офисные места на антресоли
+  for (const pc of OX_PCS.slice(0, 4)) g.add(mkDesk(pc.x, pc.z, pc.x < 210 ? 0 : Math.PI));
+  const oxLights2 = new THREE.PointLight(0xd8e8ff, 0.7, 14); oxLights2.position.set(bx, 6.6, bz);
+  g.add(oxLights2);
+  // лифт на 20 этаж (холл)
+  const padL = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.12, 18), new THREE.MeshStandardMaterial({ color: 0x1a3a6a, roughness: 0.4 }));
+  padL.position.set(OX_LIFT_LOBBY.x, 0.07, OX_LIFT_LOBBY.z);
+  const glowL = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.05, 18), new THREE.MeshStandardMaterial({ color: 0x4a8aff, emissive: 0x4a8aff, emissiveIntensity: 0.9, transparent: true, opacity: 0.55 }));
+  glowL.position.set(OX_LIFT_LOBBY.x, 0.16, OX_LIFT_LOBBY.z);
+  g.add(padL, glowL);
   // башенный кран
   const craneM = new THREE.MeshStandardMaterial({ color: 0xd8a020, roughness: 0.6 });
   for (let k = 0; k < 12; k++) {
@@ -3755,8 +3994,19 @@ function buildSeverMall() {
   g.add(panel(200.25, 208, 16, false)); // запад
   g.add(panel(223.75, 208, 16, false)); // восток
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  const signSever = makeSign('ТЦ «СЕВЕРНЫЙ» · РАБОТАЕТ 1 ЭТАЖ', 0x1a3a6a, 0xffffff);
+  const signSever = makeSign('ТРЦ OFFICEX · РАБОЧИЙ БУРГЕР (20 ЭТАЖ)', 0x0a1a2a, 0x6ad0ff);
   signSever.position.set(bx, 5.7, bz - BD / 2 - 0.2);
+  const signTop = makeSign('OFFICEX', 0x0a1a2a, 0x6ad0ff);
+  signTop.position.set(bx, 4.4 + 20 * 2.85 + 3.4, bz - BD / 2 - 0.3);
+  const signSt2 = makeSign('ЛЕСТНИЦА ▲ · ОФИСНЫЙ ЭТАЖ (ХИТБОКС)', 0x1a2a1a, 0x8aff8a);
+  signSt2.scale.set(0.4, 0.4, 1);
+  signSt2.position.set(OX_STAIRS.x + 1.9, 2.2, OX_STAIRS.z - 1);
+  const signLift = makeSign('ЛИФТ ▲ 20 ЭТАЖ [E]', 0x2a1a1a, 0xff8a8a);
+  signLift.scale.set(0.4, 0.4, 1);
+  signLift.position.set(OX_LIFT_LOBBY.x, 2.6, OX_LIFT_LOBBY.z + 1.4);
+  const signHr = makeSign('ОТДЕЛ КАДРОВ [E]', 0x1a2a3a, 0x8ac8ff);
+  signHr.scale.set(0.4, 0.4, 1);
+  signHr.position.set(OX_HR.x, 2.4, OX_HR.z + 0.9);
   const signNoEntry = makeSign('СТРОЙКА · НЕ ВХОДИТЬ', 0x7a1a1a, 0xffffff);
   signNoEntry.position.set(216, 2.7, 199.6);
   // светящаяся точка спавна Север-Купино (юго-восток от дома №4)
@@ -3766,7 +4016,93 @@ function buildSeverMall() {
   glowSp.position.set(SEVER_SPAWN.x, 0.16, SEVER_SPAWN.z);
   const signSp = makeSign('СПАВН · СЕВЕР-КУПИНО [E]', 0x1a3a6a, 0x8ac8ff);
   signSp.position.set(SEVER_SPAWN.x, 2.6, SEVER_SPAWN.z - 2);
-  worldGroup.add(g, signSever, signNoEntry, padSp, glowSp, signSp);
+  worldGroup.add(g, signSever, signTop, signSt2, signLift, signHr, signNoEntry, padSp, glowSp, signSp);
+}
+
+function mkDesk(x, z, rotY) {
+  const d = new THREE.Group();
+  const table = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 0.9), new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.8 }));
+  table.position.y = 0.75;
+  const legA = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.75, 0.7), new THREE.MeshStandardMaterial({ color: 0x3a3a3e }));
+  legA.position.set(-0.75, 0.37, 0);
+  const legB = legA.clone(); legB.position.x = 0.75;
+  const mon = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.07), new THREE.MeshStandardMaterial({ color: 0x1a1a1e, emissive: 0x3a8a5a, emissiveIntensity: 0.55 }));
+  mon.position.set(0, 1.08, -0.25);
+  const keyb = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, 0.25), new THREE.MeshStandardMaterial({ color: 0x2a2a2e }));
+  keyb.position.set(0, 0.83, 0.1);
+  d.add(table, legA, legB, mon, keyb);
+  d.position.set(x, 0, z);
+  d.rotation.y = rotY;
+  return d;
+}
+
+function buildOx20() {
+  // «20 этаж» ТРЦ OfficeX — фастфуд «Рабочий Бургер» (аннекс у стройки)
+  const x0 = 200, x1 = 216, z0 = 220, z1 = 236, cx = 208, cz = 228;
+  const g = new THREE.Group();
+  const wallM = new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.6 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.25, z1 - z0), new THREE.MeshStandardMaterial({ color: 0xb0a890, roughness: 0.5 }));
+  floor.position.set(cx, 0.125, cz);
+  const wN1 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 4.2, 0.5), wallM); wN1.position.set(x0 + 2.4, 2.1, z0 + 0.25);
+  const wN2 = new THREE.Mesh(new THREE.BoxGeometry(8.8, 4.2, 0.5), wallM); wN2.position.set(207.2 + 4.4, 2.1, z0 + 0.25);
+  const wS = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 4.2, 0.5), wallM); wS.position.set(cx, 2.1, z1 - 0.25);
+  const wW = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.2, z1 - z0), wallM); wW.position.set(x0 + 0.25, 2.1, cz);
+  const wE = wW.clone(); wE.position.x = x1 - 0.25;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.6, 0.4, z1 - z0 + 0.6), new THREE.MeshStandardMaterial({ color: 0x8a5040, roughness: 0.8 }));
+  roof.position.set(cx, 4.4, cz);
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(6, 0.15, 4), new THREE.MeshStandardMaterial({ color: 0xffe2b0, emissive: 0xffd090, emissiveIntensity: 0.7 }));
+  ceil.position.set(cx, 4.1, cz);
+  g.add(floor, wN1, wN2, wS, wW, wE, roof, ceil);
+  // стойка + касса + кухня
+  const woodM = new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.85 });
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 7), woodM);
+  counter.position.set(OX_COUNTER.x - 0.45, 0.55, OX_COUNTER.z + 1);
+  const cTop = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 7.4), new THREE.MeshStandardMaterial({ color: 0xd8b040, roughness: 0.4 }));
+  cTop.position.set(OX_COUNTER.x - 0.45, 1.15, OX_COUNTER.z + 1);
+  const kassa = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.5), new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.4, metalness: 0.5 }));
+  kassa.position.set(OX_COUNTER.x, 1.5, OX_COUNTER.z);
+  const grill = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 1.4), new THREE.MeshStandardMaterial({ color: 0x6a6a70, roughness: 0.5, metalness: 0.4 }));
+  grill.position.set(x0 + 1.6, 0.5, z1 - 2);
+  g.add(counter, cTop, kassa, grill);
+  // меню на стене
+  const menu1 = makeSign('МЕНЮ · РАБОЧИЙ БУРГЕР', 0x1a1a1e, 0xffd870);
+  menu1.position.set(cx, 3.2, z0 + 0.6);
+  const menu2 = makeSign('БУРГЕРЫ 100-250₽ · ФРИ 60₽ · КОЛА 50₽', 0x1a1a1e, 0x8ac8ff);
+  menu2.position.set(cx, 2.4, z0 + 0.6);
+  const sign20 = makeSign('20 ЭТАЖ · РАБОЧИЙ БУРГЕР', 0x0a1a2a, 0x6ad0ff);
+  sign20.position.set(cx, 5.2, z0 - 0.3);
+  g.add(menu1, menu2);
+  // столики
+  const tabM = new THREE.MeshStandardMaterial({ color: 0xc8c0b0, roughness: 0.5 });
+  for (const [tx, tz] of [[212, 224], [212, 229], [212, 233]]) {
+    const tab = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.1, 10), tabM);
+    tab.position.set(tx, 0.78, tz);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.78, 8), tabM);
+    leg.position.set(tx, 0.39, tz);
+    g.add(tab, leg);
+    for (let s = 0; s < 3; s++) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 8), woodM);
+      const ang = s * Math.PI * 2 / 3;
+      st.position.set(tx + Math.sin(ang) * 1.3, 0.25, tz + Math.cos(ang) * 1.3);
+      g.add(st);
+    }
+  }
+  for (const [lx, lz] of [[cx - 3, cz], [cx + 3, cz]]) {
+    const pl = new THREE.PointLight(0xffe8c0, 0.8, 16);
+    pl.position.set(lx, 3.6, lz);
+    g.add(pl);
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  worldGroup.add(g, sign20);
+  // лифт вниз (в аннексе 20 этажа)
+  const padD = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.12, 18), new THREE.MeshStandardMaterial({ color: 0x1a3a6a, roughness: 0.4 }));
+  padD.position.set(OX_LIFT20.x, 0.07, OX_LIFT20.z);
+  const glowD = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.05, 18), new THREE.MeshStandardMaterial({ color: 0xff8a8a, emissive: 0xff4a4a, emissiveIntensity: 0.9, transparent: true, opacity: 0.55 }));
+  glowD.position.set(OX_LIFT20.x, 0.16, OX_LIFT20.z);
+  const sDn2 = makeSign('ЛИФТ ▼ 1 ЭТАЖ [E]', 0x2a1a1a, 0xff8a8a);
+  sDn2.scale.set(0.4, 0.4, 1);
+  sDn2.position.set(OX_LIFT20.x, 2.6, OX_LIFT20.z + 1.4);
+  worldGroup.add(padD, glowD, sDn2);
 }
 
 function spawnSeverMallNpcs() {
@@ -3778,6 +4114,18 @@ function spawnSeverMallNpcs() {
     tag.position.set(0, 2.2, 0);
     mesh.add(tag);
     mesh.position.set(sx, 0, sz);
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type: 'civ', animT: rand(0, 6) });
+  }
+  // персонал «Рабочего Бургера» на 20 этаже
+  const staff = [['ПОВАР', 0xf0f0f0, 204.5, 226.5], ['ОФИЦИАНТ', 0x2a5a9a, 211, 226], ['ОФИЦИАНТ', 0x2a5a9a, 211, 231]];
+  for (const [tagTxt, shirt, px, pz] of staff) {
+    const mesh = buildHumanoid({ shirt, pants: 0x2a2a2e, cap: 0xf0f0f0, hair: 0x2c2c2c });
+    const tag = makeSign(tagTxt, 0x1a1a1e, 0xffd870);
+    tag.scale.set(0.0032, 0.0032, 1);
+    tag.position.set(0, 2.2, 0);
+    mesh.add(tag);
+    mesh.position.set(px, 0, pz);
     scene.add(shadowify(mesh));
     npcs.push({ mesh, type: 'civ', animT: rand(0, 6) });
   }
@@ -4628,9 +4976,9 @@ function severBombBoom() {
     rb.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
     worldGroup.add(rb);
   }
-  showMsg('💥 ВОЗДУШНАЯ БОМБА попала в стройку ТЦ «Северный»! Недострой обрушился, но 1 этаж работает!');
-  tsmAlert('warn', 'TSGES · СЕВЕР-КУПИНО', '💥 УДАР ВОЗДУШНОЙ БОМБЫ', 'Кто-то запустил воздушную бомбу по стройке ТЦ «Северный». Недостроенные этажи обрушены. Пельменный отдел не пострадал.', false);
-  try { NEWS_ITEMS.unshift('КТО-ТО ЗАПУСТИЛ ВОЗДУШНУЮ БОМБУ ПО СТРОЙКЕ ТЦ «СЕВЕРНЫЙ» В СЕВЕР-КУПИНО. НЕДОСТРОЙ ОБРУШИЛСЯ. ПЕЛЬМЕНИ УЦЕЛЕЛИ.'); } catch (e) {}
+  showMsg('💥 ВОЗДУШНАЯ БОМБА ударила по ТРЦ «OfficeX»! Башня выдержала — сталь 20 этажей!');
+  tsmAlert('warn', 'TSGES · СЕВЕР-КУПИНО', '💥 УДАР ВОЗДУШНОЙ БОМБЫ', 'Кто-то запустил воздушную бомбу по ТРЦ «OfficeX». Башня выдержала, фасад обгорел. Рабочий Бургер работает.', false);
+  try { NEWS_ITEMS.unshift('ВОЗДУШНАЯ БОМБА УДАРИЛА ПО ТРЦ «OFFICEX». БАШНЯ ВЫДЕРЖАЛА. «РАБОЧИЙ БУРГЕР» НЕ ЗАКРЫВАЛСЯ.'); } catch (e) {}
 }
 try { Object.defineProperty(window, 'airbomb', { get() { airBomb.armed = false; airBomb.phase = ''; return '💣 бомба перезаряжена — подойди к стройке ТЦ «Северный»'; } }); } catch (e) { window.airbomb = 1; }
 
@@ -5180,7 +5528,19 @@ function updatePortalPickup(dt) {
   const dLift1 = Math.hypot(player.pos.x - LIFT_LOBBY.x, player.pos.z - LIFT_LOBBY.z);
   const dLift4 = Math.hypot(player.pos.x - LIFT_FLOOR4.x, player.pos.z - LIFT_FLOOR4.z);
   const dStair = Math.hypot(player.pos.x - STAIRS_BOTTOM.x, player.pos.z - STAIRS_BOTTOM.z);
-  if (dStair < 7 && bossHintT > 5) {
+  const dHr = Math.hypot(player.pos.x - OX_HR.x, player.pos.z - OX_HR.z);
+  const dOxL = Math.hypot(player.pos.x - OX_LIFT_LOBBY.x, player.pos.z - OX_LIFT_LOBBY.z);
+  const dBur = Math.hypot(player.pos.x - OX_COUNTER.x, player.pos.z - OX_COUNTER.z);
+  if (dBur < 5 && bossHintT > 5) {
+    bossHintT = 0;
+    showMsg('🍔 РАБОЧИЙ БУРГЕР (20 этаж) — жми [E] у стойки, чтобы открыть меню');
+  } else if (dHr < 6 && bossHintT > 5) {
+    bossHintT = 0;
+    showMsg(office.hired ? '🏢 ОТДЕЛ КАДРОВ: ' + (office.hired === 'clerk' && office.tasks >= 8 ? 'жми [E] — ПОВЫШЕНИЕ до менеджера!' : 'жми [E] — стаж ' + office.tasks + '/8 отчётов') : '🏢 ТРЦ OFFICEX: жми [E] у отдела кадров — устройся на работу!');
+  } else if (dOxL < 5 && bossHintT > 5) {
+    bossHintT = 0;
+    showMsg('🛗 ЛИФТ OFFICEX рядом — жми [E], на 20 этаж (Рабочий Бургер)');
+  } else if (dStair < 7 && bossHintT > 5) {
     bossHintT = 0;
     showMsg('🪜 ЛЕСТНИЦА рядом — просто иди по ней вверх на 4 этаж (пешком, выше нельзя)');
   } else if (dLift1 < 5 && bossHintT > 5) {
@@ -6745,6 +7105,10 @@ btnCar.addEventListener('touchstart', (e) => {
   if (p) { enterPlane(p); return; }
   if (nearLiftPad()) { useLift(); return; }
   if (nearSpawnPad()) { useSpawnPad(); return; }
+  if (nearOxLift()) { useOxLift(); return; }
+  if (nearHrDesk()) { useHrDesk(); return; }
+  if (nearComputer()) { doReport(); return; }
+  if (nearBurgerCounter()) { openBurger(); return; }
   if (nearBoss5Shout()) { boss5Shout(); return; }
   if (nearBoss5Exec()) { boss5ExecEnter(); return; }
   if (nearWarSign()) { joinWarSide(); return; }
@@ -6854,7 +7218,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearWarSign()) joinWarSide(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearWarSign()) joinWarSide(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -6958,14 +7322,19 @@ function updatePlayer(dt) {
   const len = Math.hypot(vx, vz);
   player.moving = len > 0;
   const stOnStairs = player.pos.y > EYE_HEIGHT + 0.2 && onStairFootprint(player.pos.x, player.pos.z);
+  const stOnOx = player.pos.y > EYE_HEIGHT + 0.2 && onOxStairFootprint(player.pos.x, player.pos.z);
   if (player.moving) {
     const mag = Math.min(len, 1);
     vx = vx / len * speed * mag * dt;
     vz = vz / len * speed * mag * dt;
-    if (stOnStairs) {
+    if (stOnStairs && Math.abs(player.pos.x - STAIRS_BOTTOM.x) <= 1.3) {
       // хитбокс лестницы: идём только по маршу, через перила не пройти
       player.pos.x = Math.max(STAIRS_BOTTOM.x - 0.95, Math.min(STAIRS_BOTTOM.x + 0.95, player.pos.x + vx));
       player.pos.z = Math.max(STAIRS_BOTTOM.z - STAIR_RUN - 1.35, Math.min(STAIRS_BOTTOM.z + 0.6, player.pos.z + vz));
+    } else if (stOnOx) {
+      // хитбокс лестницы OfficeX
+      player.pos.x = Math.max(OX_STAIRS.x - 0.95, Math.min(OX_STAIRS.x + 0.95, player.pos.x + vx));
+      player.pos.z = Math.max(OX_STAIRS.z - OX_STAIRS.run - 1.35, Math.min(OX_STAIRS.z + 0.6, player.pos.z + vz));
     } else {
       const nx = player.pos.x + vx;
       if (!collides(nx, player.pos.z)) player.pos.x = nx;
@@ -6986,7 +7355,7 @@ function updatePlayer(dt) {
     playPoof();
   }
   // пол учитывает лестницу (хитбокс)
-  const gy = EYE_HEIGHT + stairsGroundY(player.pos.x, player.pos.z);
+  const gy = EYE_HEIGHT + stairsGroundY(player.pos.x, player.pos.z, player.pos.y);
   if (player.onGround) {
     if (gy < player.pos.y - 0.35) { player.onGround = false; player.vy = 0; } // сошёл с лестницы — падаешь
     else player.pos.y = gy;
@@ -9618,6 +9987,7 @@ function updateTvGame(dt) {
 
 // ---------- Channel: 12.0 GAME NEWS ----------
 const NEWS_ITEMS = [
+  'В СЕВЕР-КУПИНО ОТКРЫЛСЯ 20-ЭТАЖНЫЙ ТРЦ «OFFICEX». ОФИСЫ — НА ЭТАЖАХ, ФАСТФУД «РАБОЧИЙ БУРГЕР» — НА 20-М.',
   'В КУПИНО ПРОТЕСТ У ЗДАНИЯ ПРЕЗИДЕНТА: ТРЕБУЮТ ПЕЛЬМЕНИ И СТАБИЛЬНОСТЬ. ПРОТЕСТУЮЩИЕ ПЕРЕКРЫЛИ ДОРОГУ.',
   'КТО-ТО ЗАПУСТИЛ ВОЗДУШНУЮ БОМБУ ПО СТРОЙКЕ ТЦ «СЕВЕРНЫЙ» В СЕВЕР-КУПИНО. НЕДОСТРОЙ ОБРУШИЛСЯ. ПЕЛЬМЕНИ УЦЕЛЕЛИ.',
   'В КУПИНО ОТКРЫЛСЯ ТЦ «ГРИГОРИЙ»! ПРОСТО НАПРОТИВ ТЦ «ПЁТР». МАМА ОДОБРИЛА.',
@@ -10560,6 +10930,7 @@ function playShot(kind) {
 }
 
 function hitNPC(n, dmg) {
+  if (buffPowerT > 0) dmg = Math.round(dmg * 1.5); // бургер «Х»: +30 к силе
   if (n.type === 'bread') {
     if (n.downT > 0 || n.tripT > 0) return;
     breadBreak(n, 'Я дебил, но я сильный');
@@ -11448,6 +11819,7 @@ function loop(now) {
   }
   if (S.started) updateGeneratorEvent(dt);
   if (S.started) updateAirBomb(dt);
+  if (S.started) updateFireBreath(dt);
   if (S.started) updateTSGES(dt);
   if (S.started) updateSchool(dt);
   if (S.started) updatePortalPickup(dt);
