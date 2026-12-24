@@ -1231,7 +1231,7 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); }
+  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnFtsgWorkers(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
@@ -4117,6 +4117,78 @@ function spawnSeverMallNpcs() {
     mesh.position.set(px, 0, pz);
     scene.add(shadowify(mesh));
     npcs.push({ mesh, type: 'civ', animT: rand(0, 6) });
+  }
+}
+
+// ---------- FTSG+* · работники запрещённой организации пытаются устроиться в OfficeX ----------
+const FTSG_SPOTS = [[204, 218], [216, 220], [210, 223], [206, 221], [214, 217]];
+let ftsgAlerted = false;
+
+function spawnFtsgWorker(sx, sz) {
+  const mesh = buildHumanoid({ shirt: 0x14141c, pants: 0x0c0c12, cap: 0x14141c, hair: 0x101014 });
+  const tag = makeSign('РАБОТНИК FTSG+*', 0x2a0a0a, 0xff5a5a);
+  tag.scale.set(0.0032, 0.0032, 1);
+  tag.position.set(0, 2.2, 0);
+  mesh.add(tag);
+  mesh.position.set(sx, 0, sz);
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'ftsg', animT: rand(0, 6), phase: rand(0, 6), arrestT: -1, cop: null });
+}
+
+function spawnFtsgWorkers() {
+  for (const [sx, sz] of FTSG_SPOTS.slice(0, 3)) spawnFtsgWorker(sx, sz);
+}
+
+function spawnFtsgCop(x, z) {
+  const mesh = buildHumanoid({ shirt: 0x2a3a6a, pants: 0x1a2438, cap: 0x1a2438 });
+  const tag = makeSign('ПОЛИЦИЯ', 0x10203a, 0x8ab8ff);
+  tag.scale.set(0.0032, 0.0032, 1);
+  tag.position.set(0, 2.2, 0);
+  mesh.add(tag);
+  mesh.position.set(x + 1.4, 0, z + 1.4);
+  scene.add(shadowify(mesh));
+  const cop = { mesh, type: 'ftsgcop', animT: 0 };
+  npcs.push(cop);
+  return cop;
+}
+
+function updateFtsgWorker(n, dt) {
+  n.animT += dt;
+  const m = n.mesh;
+  if (n.arrestT < 0) {
+    // идёт в отдел кадров OfficeX устраиваться на работу
+    const dx = OX_HR.x - m.position.x, dz = OX_HR.z - m.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.01) m.rotation.y = Math.atan2(dx, dz);
+    const l = m.userData.limbs;
+    if (l) { const sw = Math.sin(n.animT * 7) * 0.55; l.armL.rotation.x = sw; l.armR.rotation.x = -sw; l.legL.rotation.x = -sw * 0.8; l.legR.rotation.x = sw * 0.8; }
+    if (d > 2.2) {
+      const sp = 1.5 * dt;
+      m.position.x += dx / d * sp;
+      m.position.z += dz / d * sp;
+    } else {
+      // дошёл до отдела кадров — АРЕСТ
+      n.arrestT = 0;
+      n.cop = spawnFtsgCop(m.position.x, m.position.z);
+      playSiren(); setTimeout(playSiren, 750);
+      flashScreen();
+      showMsg('🚨 ПОЛИЦИЯ: «СТОЯТЬ! FTSG+* — запрещённая организация!»');
+      if (!ftsgAlerted) {
+        ftsgAlerted = true;
+        tsmAlert('crit', 'TSGES · СЕВЕР-КУПИНО', '🚨 АРЕСТ У ОТДЕЛА КАДРОВ OFFICEX', 'Полиция задерживает работников «FTSG+*» при попытке трудоустройства в ТРЦ OfficeX. Отдел кадров сотрудничает со следствием. Вакансии — только для лояльных граждан.', true);
+      }
+    }
+  } else {
+    n.arrestT += dt;
+    const l = m.userData.limbs;
+    if (l) { l.armL.rotation.x = -2.6; l.armR.rotation.x = -2.6; } // руки за спину — наручники
+    m.rotation.y += dt * 0.8;
+    if (n.arrestT > 2.2) {
+      const cop = n.cop;
+      removeNPC(n);
+      if (cop && !cop.dead) removeNPC(cop);
+      setTimeout(() => { if (S.started && S.map === 'world') { const s = FTSG_SPOTS[Math.floor(Math.random() * FTSG_SPOTS.length)]; spawnFtsgWorker(s[0], s[1]); } }, 15000);
+    }
   }
 }
 
@@ -9372,6 +9444,8 @@ function updateNPCs(dt) {
       }
     }
     else if (n.type === 'protester') updateProtester(n, dt);
+    else if (n.type === 'ftsg') updateFtsgWorker(n, dt);
+    else if (n.type === 'ftsgcop') { n.animT += dt; n.mesh.rotation.y = Math.sin(n.animT * 1.5) * 0.25; }
     else if (n.type === 'prisoner') { n.animT += dt; n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 1.5) * 0.2; }
     else if (n.type === 'ksold' || n.type === 'psold') updateWarSoldier(n, dt);
     else updateCiv(n, dt);
@@ -9970,6 +10044,7 @@ function updateTvGame(dt) {
 // ---------- Channel: 12.0 GAME NEWS ----------
 const NEWS_ITEMS = [
   'TSG FEDERATION ОФИЦИАЛЬНО ПРИЗНАЛА «FTSG+*» ЗАПРЕЩЁННОЙ ТЕРРОРИСТИЧЕСКОЙ ОРГАНИЗАЦИЕЙ. ИМЕННО ОНА СОЗДАЛА KENGEAMM.',
+  'ПОЛИЦИЯ СЕВЕР-КУПИНО АРЕСТОВЫВАЕТ РАБОТНИКОВ «FTSG+*» ПРИ ПОПЫТКЕ ТРУДОУСТРОЙСТВА В ТРЦ «OFFICEX».',
   'В СЕВЕР-КУПИНО ОТКРЫЛСЯ 20-ЭТАЖНЫЙ ТРЦ «OFFICEX». ОФИСЫ — НА ЭТАЖАХ, ФАСТФУД «РАБОЧИЙ БУРГЕР» — НА 20-М.',
   'В КУПИНО ПРОТЕСТ У ЗДАНИЯ ПРЕЗИДЕНТА: ТРЕБУЮТ ПЕЛЬМЕНИ И СТАБИЛЬНОСТЬ. ПРОТЕСТУЮЩИЕ ПЕРЕКРЫЛИ ДОРОГУ.',
   'КТО-ТО ЗАПУСТИЛ ВОЗДУШНУЮ БОМБУ ПО СТРОЙКЕ ТЦ «СЕВЕРНЫЙ» В СЕВЕР-КУПИНО. НЕДОСТРОЙ ОБРУШИЛСЯ. ПЕЛЬМЕНИ УЦЕЛЕЛИ.',
@@ -10967,6 +11042,12 @@ function killNPC(n) {
       tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎯 МИССИЯ «ВТОРОЙ БОСС» — ВЫПОЛНЕНА', 'Второй босс ликвидирован в Припольше, дом №4 (он даже не встал с кровати). ГОСУДАРСТВО ОДОБРЯЕТ ✅ — ареста не будет. Наследство: 1 000 000 000 000 монет (триллион). Жена и сын в порядке… наверное.', true);
       showMsg('💰 ТРИЛЛИОН ТВОЙ. Государство одобряет ✅');
     }
+    return;
+  }
+  if (n.type === 'ftsg') {
+    // работник запрещённой организации — государство одобряет
+    addCoins(100);
+    showMsg('💻 Работник FTSG+* нейтрализован. TSG Federation одобряет ✅ (+100)');
     return;
   }
   if (n.type === 'boss2guard') {
