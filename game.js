@@ -8708,13 +8708,13 @@ function updateCar(dt) {
 
   if (grounded) {
     const pit = obj.id === 'car-pitbike';
-    const acc = Math.abs(fwdSpeed) < (pit ? 12 : 16) ? (pit ? 20 : 14) : (pit ? 13 : 8);
+    const acc = Math.abs(fwdSpeed) < (pit ? 16 : 22) ? (pit ? 26 : 20) : (pit ? 16 : 11); // v2.28.8-SPEED: машины быстрее (сбить директора 🤣)
     fwdSpeed += throttle * acc * dt;
     fwdSpeed *= (1 - (throttle !== 0 ? 0.4 : 2.2) * dt);
     latSpeed *= (1 - 6 * dt);
     carState.heading += steer * dt * 2.1 * clamp(Math.abs(fwdSpeed) / 6, 0, 1) * (fwdSpeed < 0 ? -1 : 1);
   }
-  fwdSpeed = clamp(fwdSpeed, -9, obj.id === 'car-pitbike' ? 31 : 28);
+  fwdSpeed = clamp(fwdSpeed, -12, obj.id === 'car-pitbike' ? 42 : 38);
   obj.vel.x = fx * fwdSpeed + rx * latSpeed;
   obj.vel.z = fz * fwdSpeed + rz * latSpeed;
 
