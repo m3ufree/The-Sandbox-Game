@@ -477,6 +477,14 @@ function generateGrid(map) {
     for (const rc of LANDMARK_RECTS) {
       for (let j = rc[1]; j <= rc[3]; j++) for (let i = rc[0]; i <= rc[2]; i++) grid[idx(i, j)] = 0;
     }
+    // ЖИЛЫЕ ДОМА КУПИНО, В КОТОРЫЕ МОЖНО ЗАЙТИ (двери + мебель)
+    for (const [hi, hj, w, d] of [[23, 34, 4, 3], [39, 30, 4, 3], [46, 30, 4, 3]]) {
+      for (let a = -1; a <= w; a++) for (let b = -1; b <= d; b++) {
+        const gi = hi + a, gj = hj + b;
+        if (gi > 0 && gj > 0 && gi < GW - 1 && gj < GH - 1) grid[idx(gi, gj)] = 0;
+      }
+      placeHouse(hi, hj, w, d);
+    }
     // участок полиции: стены с входом (дверь — тайл 16,36)
     for (let i = 15; i <= 17; i++) for (let j = 34; j <= 36; j++) {
       const edge = i === 15 || i === 17 || j === 34 || j === 36;
@@ -1185,6 +1193,7 @@ function buildWorld(map) {
     buildBoss3Floor();
     buildSeverMall();
     buildTvcableServer();
+    buildKupinoHomeStuff();
     buildAutoshow();
     buildMyHome();
     buildOktilaevsk();
@@ -1219,7 +1228,7 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss2Npcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); restoreBoss5(); tvcableNewsOnce(); }
+  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss2Npcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
@@ -3742,6 +3751,84 @@ function spawnSeverMallNpcs() {
     mesh.position.set(sx, 0, sz);
     scene.add(shadowify(mesh));
     npcs.push({ mesh, type: 'civ', animT: rand(0, 6) });
+  }
+}
+
+// ---------- ПРОТЕСТ В КУПИНО + мебель в жилых домах Купино ----------
+const PROTEST_SLOGANS = ['ДАЙ ПЕЛЬМЕНЕЙ!', 'ВЕРНИ 120-Й ГЕНЕРАТОР!', 'МЫ ПРОТИВ БОМБ!', 'ХЛЕБ ПОДОРОЖАЛ!', 'ВЕРНИ БОССА В ОТПУСК!', 'КУПИНО = СИЛА!'];
+let protestChantT = 6;
+let protestAlerted = false;
+
+function spawnProtestNpcs() {
+  // протестующие на дороге у здания Президента
+  const spots = [[182, 122], [186, 124], [190, 122], [194, 124], [184, 127], [188, 128], [192, 127], [196, 121]];
+  const cols = [0xd8b040, 0xd85a5a, 0x5a7ad8, 0x5ad8a0];
+  let k = 0;
+  for (const [px, pz] of spots) {
+    const mesh = buildHumanoid({ shirt: cols[k % 4], pants: 0x2a2a2e, hair: 0x2c2c2c });
+    const tag = makeSign(PROTEST_SLOGANS[k % PROTEST_SLOGANS.length], 0xf0f0f0, 0x1a1a1a);
+    tag.scale.set(0.0026, 0.0026, 1);
+    tag.position.set(0, 2.3, 0);
+    mesh.add(tag);
+    mesh.position.set(px, 0, pz);
+    scene.add(shadowify(mesh));
+    npcs.push({ mesh, type: 'protester', phase: rand(0, 6), animT: rand(0, 6) });
+    k++;
+  }
+  // большие баннеры на площади
+  const poleM = new THREE.MeshStandardMaterial({ color: 0x8a8a84, roughness: 0.8 });
+  const mkBanner = (text, x, z) => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3, 6), poleM);
+    pole.position.set(x, 1.5, z);
+    const s = makeSign(text, 0xd85a5a, 0xffffff);
+    s.position.set(x, 3.1, z);
+    worldGroup.add(pole, s);
+  };
+  mkBanner('КУПИНО ХОЧЕТ ПЕЛЬМЕНЕЙ', 183, 125);
+  mkBanner('СТАБИЛЬНОСТЬ = ПЕЛЬМЕНИ', 193, 126);
+}
+
+function updateProtester(n, dt) {
+  n.animT += dt;
+  n.mesh.rotation.y = Math.PI + Math.sin(n.animT * 2 + n.phase) * 0.5;
+  n.mesh.position.y = Math.abs(Math.sin(n.animT * 4 + n.phase)) * 0.12; // подпрыгивают
+  const d = Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z);
+  if (!protestAlerted && d < 45) {
+    protestAlerted = true;
+    tsmAlert('warn', 'TSGES · КУПИНО', '📢 ПРОТЕСТ В КУПИНО', 'Толпа собралась у здания Президента: требуют пельмени, стабильность и возвращение 120-го генератора. Дорога перекрыта. Полиция наблюдает.', false);
+  }
+  protestChantT -= dt;
+  if (protestChantT <= 0 && d < 60) {
+    protestChantT = 9 + rand(0, 7);
+    showMsg('🗣 Протестующие: «' + PROTEST_SLOGANS[Math.floor(Math.random() * PROTEST_SLOGANS.length)] + '»');
+    playWhistle();
+  }
+}
+
+function buildKupinoHomeStuff() {
+  // мебель внутри трёх новых жилых домов Купино
+  const homes = [[23, 34, 4, 3], [39, 30, 4, 3], [46, 30, 4, 3]];
+  const woodM = new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.85 });
+  for (const [hi, hj, w, d] of homes) {
+    const g = new THREE.Group();
+    const bed = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 2.6), woodM); base.position.y = 0.2;
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.25, 0.7), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.9 })); pil.position.set(0, 0.5, -0.85);
+    const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.18, 1.5), new THREE.MeshStandardMaterial({ color: 0x5a7ad8, roughness: 0.8 })); blanket.position.set(0, 0.42, 0.4);
+    bed.add(base, pil, blanket);
+    const bc = tileCenter(hi + 1, hj + 1);
+    bed.position.set(bc.x, 0, bc.z);
+    const tC = tileCenter(hi + w - 2, hj + d - 2);
+    const table = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 1.0), woodM);
+    table.position.set(tC.x, 0.75, tC.z);
+    const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.75, 0.12), woodM);
+    leg1.position.set(tC.x - 0.55, 0.37, tC.z - 0.35);
+    const leg2 = leg1.clone(); leg2.position.x = tC.x + 0.55; leg2.position.z = tC.z + 0.35;
+    const tv = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.1), new THREE.MeshStandardMaterial({ color: 0x1a1a1e, emissive: 0x3a5a8a, emissiveIntensity: 0.4 }));
+    tv.position.set(tC.x, 1.05, tC.z);
+    g.add(bed, table, leg1, leg2, tv);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    worldGroup.add(g);
   }
 }
 
@@ -8890,6 +8977,7 @@ function updateNPCs(dt) {
         n.mesh.position.y = Math.abs(Math.sin(n.animT * 7)) * 0.35;
       }
     }
+    else if (n.type === 'protester') updateProtester(n, dt);
     else if (n.type === 'prisoner') { n.animT += dt; n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 1.5) * 0.2; }
     else if (n.type === 'ksold' || n.type === 'psold') updateWarSoldier(n, dt);
     else updateCiv(n, dt);
@@ -9487,6 +9575,7 @@ function updateTvGame(dt) {
 
 // ---------- Channel: 12.0 GAME NEWS ----------
 const NEWS_ITEMS = [
+  'В КУПИНО ПРОТЕСТ У ЗДАНИЯ ПРЕЗИДЕНТА: ТРЕБУЮТ ПЕЛЬМЕНИ И СТАБИЛЬНОСТЬ. ПРОТЕСТУЮЩИЕ ПЕРЕКРЫЛИ ДОРОГУ.',
   'КТО-ТО ЗАПУСТИЛ ВОЗДУШНУЮ БОМБУ ПО СТРОЙКЕ ТЦ «СЕВЕРНЫЙ» В СЕВЕР-КУПИНО. НЕДОСТРОЙ ОБРУШИЛСЯ. ПЕЛЬМЕНИ УЦЕЛЕЛИ.',
   'В КУПИНО ОТКРЫЛСЯ ТЦ «ГРИГОРИЙ»! ПРОСТО НАПРОТИВ ТЦ «ПЁТР». МАМА ОДОБРИЛА.',
   'ФИНАЛЬНАЯ СБОРКА! ОТКРЫТЫЙ МИР: СТЕКЛЯННОЕ - КУПИНО - ФИЛЕКАРЛ!',
