@@ -4179,6 +4179,7 @@ function updateFtsgWorker(n, dt) {
 // ---------- ПОГОНЯ: директор сбежал (море Оста → FenceCorp) ----------
 const OST_SEA = { x: 22, z: 74 };   // море Оста (лес, рядом с Обь)
 const FENCECORP = { x: 164, z: 96 }; // офис FenceCorp (Купино, у больницы)
+const TENT_POS = { x: 10, z: 63 };   // палатка беглеца в лесу (директор прячется здесь)
 let chaseState = 'idle'; // idle → hunt → tomorrow → arrest → done
 let chaseSession = 0;
 
@@ -4207,11 +4208,11 @@ function spawnChaseAgent(label, bg, fg, x, z) {
 function spawnChase() {
   chaseState = 'hunt';
   const ses = ++chaseSession;
-  spawnDirector(OST_SEA.x + 2, OST_SEA.z + 3);
+  spawnDirector(TENT_POS.x + 1, TENT_POS.z + 2); // прячется в палатке в лесу
   setTimeout(() => {
     if (chaseState !== 'hunt' || ses !== chaseSession) return;
-    tsmAlert('crit', 'TSGES · СРОЧНО', '🏃 ДИРЕКТОР СБЕЖАЛ', 'Директор СЖЁГ СВОЙ ПАСПОРТ TSG и сбежал! СОБР и МОПР собирают данные о его местоположении. Последняя локация: 4662N°555°N54N — лес у моря Оста (рядом с Обь). Завтра он будет в FenceCorp. Международная Розыскная Служба Безопасности (МРСБ) подключилась к погоне. УЛИКА: он устроил ВООРУЖЁННОЕ НАПАДЕНИЕ на людей в ТЦ «Пётр» — запись камер от 20.12.2026, 12:56:09. 💀', true);
-    try { NEWS_ITEMS.unshift('ДИРЕКТОР СЖЁГ ПАСПОРТ TSG И СБЕЖАЛ! ЛОКАЦИЯ: 4662N°555°N54N — ЛЕС У МОРЯ ОСТА. ЗАВТРА — FENCECORP. УЛИКА: КАМЕРЫ ТЦ «ПЁТР», 20.12.2026 12:56:09 — ВООРУЖЁННОЕ НАПАДЕНИЕ НА ЛЮДЕЙ. 💀💀💀'); } catch (e) {}
+    tsmAlert('crit', 'TSGES · СРОЧНО', '🏃 ДИРЕКТОР СБЕЖАЛ', 'Директор СЖЁГ СВОЙ ПАСПОРТ TSG и сбежал! СОБР и МОПР собирают данные о его местоположении. Последняя локация: 4662N°555°N54N — лес у моря Оста (рядом с Обь). Он прячется в ПАЛАТКЕ в лесу. Завтра он будет в FenceCorp. Международная Розыскная Служба Безопасности (МРСБ) подключилась к погоне. УЛИКА: он устроил ВООРУЖЁННОЕ НАПАДЕНИЕ на людей в ТЦ «Пётр» — запись камер от 20.12.2026, 12:56:09. 💀', true);
+    try { NEWS_ITEMS.unshift('ДИРЕКТОР СЖЁГ ПАСПОРТ TSG И СБЕЖАЛ! ЛОКАЦИЯ: 4662N°555°N54N — ЛЕС У МОРЯ ОСТА (ПАЛАТКА). ЗАВТРА — FENCECORP. УЛИКА: КАМЕРЫ ТЦ «ПЁТР», 20.12.2026 12:56:09 — ВООРУЖЁННОЕ НАПАДЕНИЕ НА ЛЮДЕЙ. 💀💀💀'); } catch (e) {}
   }, 8000);
   setTimeout(() => { if (ses === chaseSession && chaseState === 'hunt') startChaseTomorrow(); }, 180000);
 }
@@ -4253,6 +4254,13 @@ function spawnKazn() {
   player.yaw = 0;
   showMsg('🔒 Директор привязан к стулу в здании казни…');
   tsmAlert('crit', 'TSGES · СРОЧНО', '⛓ КАЗНЬ ДИРЕКТОРА НАЧАЛАСЬ', 'Здание казни, Купино. Приговор: сожжённый паспорт TSG. Присутствуют: СОБР, Полиция, МОПР и МРСБ.', true);
+}
+
+function lecspavn() {
+  if (!S.started || S.map !== 'world') { showMsg('⚠️ lecspavn — только в большом мире (лес у моря Оста).'); return; }
+  player.pos.set(TENT_POS.x + 3, EYE_HEIGHT, TENT_POS.z + 6);
+  player.yaw = 0.5;
+  showMsg('🌲 lecspavn: спавн в лесу у моря Оста. Палатка беглеца где-то рядом…');
 }
 
 function updateDirector(n, dt) {
@@ -4330,7 +4338,7 @@ function updateDirector(n, dt) {
     return;
   }
   n.phase += dt;
-  const tx = OST_SEA.x + Math.sin(n.phase * 0.35) * 4, tz = OST_SEA.z + 3 + Math.cos(n.phase * 0.28) * 3;
+  const tx = TENT_POS.x + 1 + Math.sin(n.phase * 0.35) * 2.5, tz = TENT_POS.z + 2 + Math.cos(n.phase * 0.28) * 2; // бродит у палатки
   const dx = tx - m.position.x, dz = tz - m.position.z;
   const d = Math.hypot(dx, dz);
   if (d > 0.3) {
@@ -4371,6 +4379,32 @@ function buildChaseLandmarks() {
   camSign.scale.set(0.34, 0.34, 1);
   camSign.position.set(OST_SEA.x + 5.4, 3.3, OST_SEA.z - 4);
   worldGroup.add(sea, seaSign, coordSign, passport, passSign, burn, camBody, camPost, camLed, camSign);
+  // ПАЛАТКА БЕГЛЕЦА — здесь директор прячется в лесу
+  const txp = TENT_POS.x, tzp = TENT_POS.z;
+  const tent = new THREE.Mesh(new THREE.ConeGeometry(2.3, 2.6, 4), new THREE.MeshStandardMaterial({ color: 0xb85c20, roughness: 0.85 }));
+  tent.position.set(txp, 1.3, tzp);
+  tent.rotation.y = Math.PI / 4;
+  const tentEntr = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.6), new THREE.MeshStandardMaterial({ color: 0x14100c, side: THREE.DoubleSide }));
+  tentEntr.position.set(txp, 0.8, tzp + 1.62);
+  const bag = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 1.8), new THREE.MeshStandardMaterial({ color: 0x4a6a3a, roughness: 0.9 }));
+  bag.position.set(txp, 0.12, tzp - 0.2);
+  const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.14, 8), new THREE.MeshStandardMaterial({ color: 0x8a8a90, metalness: 0.6, roughness: 0.4 }));
+  tin.position.set(txp + 0.6, 0.08, tzp - 0.9); // банка тушёнки
+  const tentSign = makeSign('ПАЛАТКА БЕГЛЕЦА · 4662N°555°N54N', 0x2a1a0a, 0xffc86a);
+  tentSign.scale.set(0.34, 0.34, 1);
+  tentSign.position.set(txp, 3.4, tzp);
+  // костёр рядом
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.7, 6), new THREE.MeshStandardMaterial({ color: 0xff8a20, emissive: 0xff6a10, emissiveIntensity: 2 }));
+  flame.position.set(txp + 2.4, 0.45, tzp + 2.6);
+  const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.4, 6), new THREE.MeshStandardMaterial({ color: 0xffd860, emissive: 0xffc830, emissiveIntensity: 3 }));
+  flame2.position.set(txp + 2.4, 0.6, tzp + 2.6);
+  const stoneM = new THREE.MeshStandardMaterial({ color: 0x5a5a60, roughness: 1 });
+  const st1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), stoneM); st1.position.set(txp + 2.1, 0.12, tzp + 2.3);
+  const st2 = st1.clone(); st2.position.set(txp + 2.7, 0.12, tzp + 2.5);
+  const st3 = st1.clone(); st3.position.set(txp + 2.4, 0.12, tzp + 2.9);
+  const fireLight = new THREE.PointLight(0xff8a30, 6, 9, 1.8);
+  fireLight.position.set(txp + 2.4, 0.9, tzp + 2.6);
+  worldGroup.add(tent, tentEntr, bag, tin, tentSign, flame, flame2, st1, st2, st3, fireLight);
   // FENCECORP — офис + фирменная ограда + образцы заборов у входа
   const fx = FENCECORP.x, fz = FENCECORP.z;
   const g = new THREE.Group();
@@ -7136,6 +7170,7 @@ function runCommand(raw) {
     tlog('  tsga — ✈️ рейсы TSGA в Припольшу (граница закрыта — только самолёт)');
     tlog('  apocalypse — 💀 абсолютный клавиатурный апокалипсис');
     tlog('  spawnkazn — 💀 казнь директора (здание казни, после ареста)');
+    tlog('  lecspavn — 🌲 спавн в лесу у моря Оста (палатка беглеца)');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
     closeTerminal();
@@ -7143,6 +7178,9 @@ function runCommand(raw) {
   } else if (c === 'spawnkazn') {
     closeTerminal();
     spawnKazn();
+  } else if (c === 'lecspavn') {
+    closeTerminal();
+    lecspavn();
   } else if (c === 'ozoz' || c === 'ozozozoz') {
     closeTerminal();
     ozBuf = '';
