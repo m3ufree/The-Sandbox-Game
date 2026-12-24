@@ -4240,11 +4240,50 @@ function startChaseTomorrow() {
   }, 7000);
 }
 
+function spawnKazn() {
+  if (!S.started || S.map !== 'world') { showMsg('⚠️ Казнь директора — только в большом мире (Купино).'); return; }
+  const old = npcs.find(n => n && n.type === 'director' && !n.dead && !n.gone);
+  if (old) removeNPC(old);
+  spawnDirector(EXEC_POS.x, EXEC_POS.z - 1.4);
+  const dn = npcs[npcs.length - 1];
+  dn.execT = 0;
+  chaseState = 'done';
+  chaseSession++;
+  player.pos.set(EXEC_POS.x, EYE_HEIGHT, EXEC_POS.z + 1.8);
+  player.yaw = 0;
+  showMsg('🔒 Директор привязан к стулу в здании казни…');
+  tsmAlert('crit', 'TSGES · СРОЧНО', '⛓ КАЗНЬ ДИРЕКТОРА НАЧАЛАСЬ', 'Здание казни, Купино. Приговор: сожжённый паспорт TSG. Присутствуют: СОБР, Полиция, МОПР и МРСБ.', true);
+}
+
 function updateDirector(n, dt) {
   const ses2 = chaseSession;
   n.animT += dt;
   const m = n.mesh;
   const l = m.userData.limbs;
+  if (n.execT !== undefined && n.execT >= 0) {
+    n.execT += dt;
+    m.position.set(EXEC_POS.x, n.gone2 ? 0.6 : 0, EXEC_POS.z - 1.4);
+    if (l && !n.gone2) { l.armL.rotation.x = 2.6; l.armR.rotation.x = 2.6; } // привязан, руки за стулом
+    if (!n.e1 && n.execT > 1.2) { n.e1 = 1; showMsg('👮 СОБР: «Директор. За сжигание паспорта TSG и 47 прогулов — КАЗНЬ.»'); }
+    if (!n.e2 && n.execT > 3.6) { n.e2 = 1; showMsg('😱 ДИРЕКТОР: «Я всё исправлю! Я куплю пельменей на весь класс!»'); }
+    if (!n.e3 && n.execT > 6.0) { n.e3 = 1; showMsg('⏳ Привод приведён в действие…'); playSiren(); }
+    if (!n.e4 && n.execT > 7.8) {
+      n.e4 = 1;
+      flashScreen(); playBoom();
+      m.rotation.x = -Math.PI / 2;
+      n.gone2 = true;
+      showMsg('💀 КАЗНЬ ПРИВЕДЕНА В ИСПОЛНЕНИЕ.');
+    }
+    if (n.execT > 9.6 && !n.gone) {
+      n.gone = true;
+      removeNPC(n);
+      addCoins(2500);
+      showMsg('💀 Казнь директора. Государство благодарит (+2500)');
+      tsmAlert('crit', 'TSGES · СРОЧНО', '💀 КАЗНЬ ДИРЕКТОРА', 'Приговор приведён в исполнение в здании казни (Купино). Причина: сожжённый паспорт TSG. Присутствовали: СОБР, Полиция, МОПР, МРСБ. Содействие: +2500 монет.', true);
+      try { NEWS_ITEMS.unshift('КАЗНЬ ДИРЕКТОРА ПРИВЕДЕНА В ИСПОЛНЕНИЕ. ПАСПОРТ TSG НЕ ВОССТАНОВЛЕН.'); } catch (e) {}
+    }
+    return;
+  }
   if (n.arrested) {
     n.arrestT += dt;
     if (l) { l.armL.rotation.x = -2.6; l.armR.rotation.x = -2.6; } // руки за спину — наручники
@@ -4257,6 +4296,7 @@ function updateDirector(n, dt) {
       chaseState = 'done';
       if (S.started && S.map === 'world' && pd < 30) { addCoins(1000); showMsg('🏅 Содействие погоне: +1000 монет'); }
       tsmAlert('crit', 'TSGES · СРОЧНО', '⛓ ДИРЕКТОР АРЕСТОВАН В FENCECORP', 'Операцию провели СОБР, Полиция, МОПР и Международная Розыскная Служба Безопасности (МРСБ). Директор передан следствию. Сожжённый паспорт TSG изъят у моря Оста. Журнал прогулов спасён.', true);
+      showMsg('💬 Терминал: напиши spawnkazn — казнь директора в здании казни');
       try { NEWS_ITEMS.unshift('ДИРЕКТОР АРЕСТОВАН В FENCECORP. ОПЕРАЦИЮ ПРОВЕЛИ СОБР, ПОЛИЦИЯ, МОПР И МРСБ.'); } catch (e) {}
     }
     return;
@@ -7083,10 +7123,14 @@ function runCommand(raw) {
     tlog('  weather — 🌧 сменить погоду (ясно → дождь → гроза)');
     tlog('  tsga — ✈️ рейсы TSGA в Припольшу (граница закрыта — только самолёт)');
     tlog('  apocalypse — 💀 абсолютный клавиатурный апокалипсис');
+    tlog('  spawnkazn — 💀 казнь директора (здание казни, после ареста)');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
     closeTerminal();
     explodeGeneratorNow();
+  } else if (c === 'spawnkazn') {
+    closeTerminal();
+    spawnKazn();
   } else if (c === 'ozoz' || c === 'ozozozoz') {
     closeTerminal();
     ozBuf = '';
