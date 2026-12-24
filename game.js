@@ -4256,6 +4256,104 @@ function spawnKazn() {
   tsmAlert('crit', 'TSGES · СРОЧНО', '⛓ КАЗНЬ ДИРЕКТОРА НАЧАЛАСЬ', 'Здание казни, Купино. Приговор: сожжённый паспорт TSG. Присутствуют: СОБР, Полиция, МОПР и МРСБ.', true);
 }
 
+function spawnWorker12(x, z) {
+  const mesh = buildHumanoid({ shirt: 0xff8a20, pants: 0x2a2a30, cap: 0xff8a20 });
+  const tag = makeSign('12-Й РАБОТНИК', 0xd8d0c0, 0x1a1a1a);
+  tag.scale.set(0.0032, 0.0032, 1);
+  tag.position.set(0, 2.2, 0);
+  mesh.add(tag);
+  mesh.position.set(x, 0, z);
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'worker12', animT: rand(0, 6) });
+}
+
+function callSobr() {
+  if (!S.started || S.map !== 'world') { showMsg('📞 СОБР: «Вызов принят… но это работает только в большом мире».'); return; }
+  if (chaseState !== 'hunt') { showMsg('📞 СОБР: «Беглец? Какой беглец? Пишите заявление в МОПР».'); return; }
+  closePhone();
+  chaseState = 'arrest';
+  const ses = ++chaseSession;
+  playSiren(); setTimeout(playSiren, 700);
+  showMsg('📞 СОБР: «Принято. Беглец в палатке? Выезжаем. Ждите на месте.»');
+  tsmAlert('crit', 'TSGES · СОБР', '🚔 ВЫЗОВ СОБР', 'Звонок: беглец в палатке в лесу у моря Оста (4662N°555°N54N). Группа СОБР выехала. Также обнаружен: 12-й работник.', true);
+  // 3 бойца СОБР приезжают к игроку
+  spawnChaseAgent('СОБР', 0x1a2e1a, 0x8aff8a, player.pos.x + 2, player.pos.z + 4);
+  spawnChaseAgent('СОБР', 0x1a2e1a, 0x8aff8a, player.pos.x - 2, player.pos.z + 5);
+  spawnChaseAgent('СОБР', 0x1a2e1a, 0x8aff8a, player.pos.x, player.pos.z + 6);
+  const dn = npcs.find(n => n && n.type === 'director' && !n.dead && !n.gone);
+  if (dn) dn.sobrHold = true;
+  // прибытие
+  setTimeout(() => {
+    if (chaseSession !== ses) return;
+    let k = 0;
+    for (const n of npcs) if (n && n.type === 'chasecop' && !n.dead) { n.mesh.position.set(TENT_POS.x + (k - 1) * 2.5, 0, TENT_POS.z + 4); k++; }
+    showMsg('🚔 СОБР на месте. Окружаем палатку!');
+  }, 6000);
+  // находят в палатке + оружие
+  setTimeout(() => {
+    if (chaseSession !== ses) return;
+    showMsg('⛺ В палатке — ОН! Спальник, тушёнка и… ОРУЖИЕ! 💀');
+    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.14, 0.2), new THREE.MeshStandardMaterial({ color: 0x18181e, metalness: 0.6, roughness: 0.4 }));
+    gun.position.set(TENT_POS.x + 1.4, 0.1, TENT_POS.z + 1);
+    gun.rotation.y = 0.7;
+    gun.name = 'sobr-gun';
+    scene.add(gun);
+    setTimeout(() => { scene.remove(gun); }, 2600);
+  }, 9000);
+  // арест в палатке
+  setTimeout(() => {
+    if (chaseSession !== ses) return;
+    showMsg('⛓ СОБР: «Лежи! Руки за спину!» Директор АРЕСТОВАН в палатке. Оружие изъято.');
+    const d2 = npcs.find(n => n && n.type === 'director' && !n.dead && !n.gone);
+    if (d2) { const l = d2.mesh.userData.limbs; if (l) { l.armL.rotation.x = -2.6; l.armR.rotation.x = -2.6; } }
+    spawnWorker12(TENT_POS.x + 2, TENT_POS.z + 1.5);
+  }, 11000);
+  // 12-й работник держит директора
+  setTimeout(() => {
+    if (chaseSession !== ses) return;
+    showMsg('🧑‍🔧 12-й работник держит директора… тот держится. Пока.');
+    const d3 = npcs.find(n => n && n.type === 'director' && !n.dead && !n.gone);
+    if (d3) d3.mesh.rotation.z = 0.18;
+  }, 14000);
+  // не выдерживает, начинает материться
+  setTimeout(() => {
+    if (chaseSession !== ses) return;
+    showMsg('🤬 ДИРЕКТОР: «#@!%&* КАРАКУРТА!! ДА ЧТОБ ВАС!! НЕТ ПЕЛЬМЕНЕЙ ДОМА!! ААААА!!!»');
+    const d4 = npcs.find(n => n && n.type === 'director' && !n.dead && !n.gone);
+    if (d4) d4.mesh.rotation.z = -0.22;
+  }, 18000);
+  // его и игрока тащат в лес
+  setTimeout(() => {
+    if (chaseSession !== ses) return;
+    showMsg('🥊 СОБР тащит матерящегося директора в лес… И ИГРОКА ТОЖЕ БЕРУТ! («свидетель тоже нужен»)');
+    player.pos.set(TENT_POS.x - 6, EYE_HEIGHT, TENT_POS.z - 5);
+    player.yaw = 2.6;
+  }, 21000);
+  // избиение в лесу
+  setTimeout(() => {
+    if (chaseSession !== ses) return;
+    flashScreen(); playBoom();
+    S.shakeT = Math.max(S.shakeT || 0, 0.5);
+    showMsg('💥 В лесу громкие звуки. Директору не нравится лес. Директору вообще мало что нравится сейчас.');
+  }, 24000);
+  // финал: домой отправляют, игрока отпускают
+  setTimeout(() => {
+    if (chaseSession !== ses) return;
+    for (let i = npcs.length - 1; i >= 0; i--) {
+      const n = npcs[i];
+      if (n && !n.dead && (n.type === 'director' || n.type === 'chasecop' || n.type === 'worker12')) removeNPC(n);
+    }
+    chaseState = 'done';
+    chaseSession++;
+    player.pos.set(SEVER_SPAWN.x, EYE_HEIGHT, SEVER_SPAWN.z);
+    player.yaw = 0;
+    addCoins(2000);
+    showMsg('🚔 СОБР: «Домой его! …а этого вот домой отпустите». Тебя отвезли в Север-Купино. +2000 монет');
+    tsmAlert('crit', 'TSGES · СОБР', '⛓ ДИРЕКТОР АРЕСТОВАН В ПАЛАТКЕ', 'Вызов СОБР: арест в палатке в лесу у моря Оста. Изъято ОРУЖИЕ. 12-й работник удерживал беглеца (в отчёте: «превысил полномочия на 4 секунды»). Директор отправлен домой — под конвой. Свидетель (игрок) доставлен в Север-Купино. Содействие: +2000 монет.', true);
+    try { NEWS_ITEMS.unshift('СОБР АРЕСТОВАЛ ДИРЕКТОРА В ПАЛАТКЕ ПО ЗВОНКУ. НАЙДЕНО ОРУЖИЕ. 12-Й РАБОТНИК ДЕРЖАЛ, ПОТОМ НЕ ВЫДЕРЖАЛ.'); } catch (e) {}
+  }, 28000);
+}
+
 function lecspavn() {
   if (!S.started || S.map !== 'world') { showMsg('⚠️ lecspavn — только в большом мире (лес у моря Оста).'); return; }
   player.pos.set(TENT_POS.x + 3, EYE_HEIGHT, TENT_POS.z + 6);
@@ -4332,7 +4430,7 @@ function updateDirector(n, dt) {
   }
   // бродит у моря Оста
   const dp = Math.hypot(player.pos.x - m.position.x, player.pos.z - m.position.z);
-  if (dp < 7) {
+  if (dp < 7 && !n.sobrHold) {
     n.fleeT = 0;
     showMsg('😨 ДИРЕКТОР: «Вы?! Камера в ТЦ «Пётр»?! Это было 20.12.2026, в 12:56:09... Я НИ В ЧЁМ НЕ ВИНОВАТ! ...ладно, ВИНОВАТ. Я сжёг паспорт — меня нет в системе! БЕГУ!»');
     return;
@@ -5541,6 +5639,7 @@ function phoneShow(view) {
   if (view === 'wifi') renderWifi();
   if (view === 'portal') renderPortal();
   if (view === 'bosses') renderBossesApp();
+  if (view === 'calls') renderCalls();
   if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
 }
@@ -6170,6 +6269,33 @@ function closeBossArena() {
   w.classList.remove('open');
   setTimeout(() => { f.src = 'about:blank'; }, 200);
 }
+function renderCalls() {
+  const b = document.getElementById('calls-body');
+  if (!b) return;
+  let html = '<div style="text-align:center;font-weight:800;font-size:12px;color:#8aff9a;margin:4px 0">📞 ЗВОНКИ</div>';
+  html += '<div style="text-align:center;font-size:10px;color:#8a96a4;margin-bottom:6px">Контакты · сеть TSG 5G</div>';
+  const contacts = [
+    ['СОБР 🚔', 'спецназ · арест беглеца в палатке', 'sobr'],
+    ['Полиция 112 👮', 'обычная полиция Купино', 'police'],
+    ['Скорая 103 🚑', 'TSGES медицинская', 'amb'],
+    ['TSGES 120 🔥', 'пожарные + генератор 120-й', 'fire'],
+    ['МОПР 🕵️', 'международный отдел розыска', 'mopr'],
+  ];
+  for (const [nm, desc, id] of contacts) {
+    html += '<div class="pt-card" style="padding:6px 8px"><b>' + nm + '</b><br><span style="font-size:10px;color:#8a96a4">' + desc + '</span><button class="pt-btn" data-call="' + id + '" style="display:block;width:100%;margin-top:4px">📞 Позвонить</button></div>';
+  }
+  b.innerHTML = html;
+  b.querySelectorAll('[data-call]').forEach(el => el.addEventListener('click', () => {
+    playClick();
+    const id = el.getAttribute('data-call');
+    if (id === 'sobr') callSobr();
+    else if (id === 'police') { closePhone(); showMsg('📞 Полиция: «Алло? Если это по пельменям — они уже в пути».'); }
+    else if (id === 'amb') { closePhone(); showMsg('📞 Скорая: «Купите гречку. Отпадёт желание жаловаться».'); }
+    else if (id === 'fire') { closePhone(); showMsg('📞 TSGES: «120-й генератор опять? Поняли, приняли, едим».'); }
+    else if (id === 'mopr') { closePhone(); showMsg('📞 МОПР: «Данные собираются. Спасибо за сотрудничество».'); }
+  }));
+}
+
 function renderBossesApp() {
   const b = document.getElementById('bosses-body');
   if (!b) return;
@@ -6580,6 +6706,8 @@ document.getElementById('phone-back').addEventListener('click', (e) => {
   e.stopPropagation();
   phoneShow('home');
 });
+const _phoneCloseBtn = document.getElementById('phone-close');
+if (_phoneCloseBtn) _phoneCloseBtn.addEventListener('click', (e) => { e.stopPropagation(); playClick(); closePhone(); });
 
 // ---------- TSGES: The Sandbox Game Emergency Services ----------
 const tsgesUnits = [];
@@ -9708,6 +9836,7 @@ function updateNPCs(dt) {
     else if (n.type === 'ftsgcop') { n.animT += dt; n.mesh.rotation.y = Math.sin(n.animT * 1.5) * 0.25; }
     else if (n.type === 'director') updateDirector(n, dt);
     else if (n.type === 'chasecop') { n.animT += dt; n.mesh.rotation.y = Math.sin(n.animT * 1.5) * 0.25; }
+    else if (n.type === 'worker12') { n.animT += dt; n.mesh.rotation.y = Math.PI + Math.sin(n.animT * 1.2) * 0.2; }
     else if (n.type === 'prisoner') { n.animT += dt; n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 1.5) * 0.2; }
     else if (n.type === 'ksold' || n.type === 'psold') updateWarSoldier(n, dt);
     else updateCiv(n, dt);
