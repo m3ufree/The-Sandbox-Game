@@ -3945,20 +3945,6 @@ function buildSeverMall() {
   const glowL = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.05, 18), new THREE.MeshStandardMaterial({ color: 0x4a8aff, emissive: 0x4a8aff, emissiveIntensity: 0.9, transparent: true, opacity: 0.55 }));
   glowL.position.set(OX_LIFT_LOBBY.x, 0.16, OX_LIFT_LOBBY.z);
   g.add(padL, glowL);
-  // башенный кран
-  const craneM = new THREE.MeshStandardMaterial({ color: 0xd8a020, roughness: 0.6 });
-  for (let k = 0; k < 12; k++) {
-    const seg = new THREE.Mesh(new THREE.BoxGeometry(1, 3.5, 1), craneM);
-    seg.position.set(221, 0.7 + k * 3.5, 207);
-    g.add(seg);
-  }
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(2, 1.6, 2), craneM); cab.position.set(221, 42.5, 207);
-  const jib = new THREE.Mesh(new THREE.BoxGeometry(18, 0.6, 0.7), craneM); jib.position.set(213, 43.8, 207);
-  const cjib = new THREE.Mesh(new THREE.BoxGeometry(6, 0.6, 0.7), craneM); cjib.position.set(225.5, 43.8, 207);
-  const cw = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 1.4), new THREE.MeshStandardMaterial({ color: 0x3a3a3e })); cw.position.set(228, 43, 207);
-  const cable = new THREE.Mesh(new THREE.BoxGeometry(0.12, 8, 0.12), new THREE.MeshStandardMaterial({ color: 0x222226 })); cable.position.set(206, 39.5, 207);
-  const hook = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 1.6), concM); hook.position.set(206, 35.2, 207);
-  g.add(cab, jib, cjib, cw, cable, hook);
   // стройбыт: вагончик, бетономешалка, песок
   const wagon = new THREE.Mesh(new THREE.BoxGeometry(4, 2.6, 2.2), new THREE.MeshStandardMaterial({ color: 0x2a5a9a, roughness: 0.7 }));
   wagon.position.set(219.5, 1.3, 203);
