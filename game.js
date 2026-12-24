@@ -394,7 +394,9 @@ function generateGrid(map) {
     GH = stdW;
     grid = new Uint8Array(GW * GH);
   }
-  activeSpawn = map === 'world' ? [17, 9] : spawnTile;
+  let svSpawn = null;
+  try { svSpawn = JSON.parse(localStorage.getItem('tsg-spawn') || 'null'); } catch (e) {}
+  activeSpawn = map === 'world' ? (svSpawn && Number.isInteger(svSpawn.i) && Number.isInteger(svSpawn.j) ? [svSpawn.i, svSpawn.j] : [17, 9]) : spawnTile;
   grid.fill(1);
   houseRects.length = 0;
   if (map === 'yard') {
@@ -551,6 +553,11 @@ function generateGrid(map) {
     for (let i = 50; i <= 55; i++) for (let j = 50; j <= 53; j++) {
       const edge = i === 50 || i === 55 || j === 50 || j === 53;
       if (edge && !(i === 52 && j === 50)) grid[idx(i, j)] = 3;
+    }
+    // очистка вокруг сохранённой точки спавна
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const gi = activeSpawn[0] + a, gj = activeSpawn[1] + b;
+      if (gi > 0 && gj > 0 && gi < GW - 1 && gj < GH - 1) grid[idx(gi, gj)] = 0;
     }
     // СЕЛО ОКТИЛАЕВСК (миссия «Босс 5»): двор с забором, ворота и дом 4
     for (let j = 43; j <= 49; j++) for (let i = 35; i <= 42; i++) grid[idx(i, j)] = 0;
@@ -1465,7 +1472,7 @@ const HOUSE4_POS = { x: 57 * TILE, z: 48 * TILE };    // центр дома №
 // ---------- Стройка ТЦ «Северный» (Север-Купино) + воздушная бомба ----------
 const SEVER_MALL = { x: 208, z: 208.5 };              // центр стройки ТЦ «Северный»
 let severSlabs = [];                                   // плиты недостроенных этажей (сносит бомба)
-const airBomb = { armed: false, phase: '', t: 0, mesh: null, debris: [] };
+const airBomb = { armed: false, phase: '', t: 0, mesh: null, debris: [], collapse: [] };
 const BOSS2_POS = { x: 230, z: 190 };                 // лежит на кровати внутри
 function buildBoss2House() {
   // таблички-номера на существующих домах Припольши
@@ -1675,6 +1682,21 @@ function useLift() {
     showMsg('🛗 ЛИФТ: 1 ЭТАЖ (холл отеля).');
   }
 }
+// ---------- Спавн в Север-Купино ----------
+const SEVER_SPAWN = { i: 56, j: 50, x: 226, z: 202 };
+function nearSpawnPad() {
+  if (!S.started || S.map !== 'world' || S.flying || S.driving || S.dead) return false;
+  return Math.hypot(player.pos.x - SEVER_SPAWN.x, player.pos.z - SEVER_SPAWN.z) < 3.2;
+}
+function useSpawnPad() {
+  playClick();
+  try { localStorage.setItem('tsg-spawn', JSON.stringify({ i: SEVER_SPAWN.i, j: SEVER_SPAWN.j })); } catch (e) {}
+  activeSpawn = [SEVER_SPAWN.i, SEVER_SPAWN.j];
+  showMsg('🚩 ТОЧКА СПАВНА: Север-Купино — теперь ты появляешься здесь (после смерти/ареста/захода в игру)');
+  tsmAlert('info', 'ГОСПОРТАЛ TSG', '🚩 СПАВН ОБНОВЛЁН', 'Точка появления установлена: Север-Купино, у дома №4 и стройки ТЦ «Северный».', false);
+}
+try { Object.defineProperty(window, 'spawnsever', { get() { useSpawnPad(); player.pos.set(SEVER_SPAWN.x, EYE_HEIGHT, SEVER_SPAWN.z); return '🚩 телепорт + спавн: Север-Купино'; } }); } catch (e) { window.spawnsever = 1; }
+
 // ---------- Regional NPC spawn for the open world ----------
 function spawnCivAt(x, z) {
   const mesh = buildHumanoid({
@@ -3737,7 +3759,14 @@ function buildSeverMall() {
   signSever.position.set(bx, 5.7, bz - BD / 2 - 0.2);
   const signNoEntry = makeSign('СТРОЙКА · НЕ ВХОДИТЬ', 0x7a1a1a, 0xffffff);
   signNoEntry.position.set(216, 2.7, 199.6);
-  worldGroup.add(g, signSever, signNoEntry);
+  // светящаяся точка спавна Север-Купино (юго-восток от дома №4)
+  const padSp = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.12, 20), new THREE.MeshStandardMaterial({ color: 0x1a3a6a, roughness: 0.4 }));
+  padSp.position.set(SEVER_SPAWN.x, 0.07, SEVER_SPAWN.z);
+  const glowSp = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0x4a8aff, emissive: 0x4a8aff, emissiveIntensity: 0.9, transparent: true, opacity: 0.55 }));
+  glowSp.position.set(SEVER_SPAWN.x, 0.16, SEVER_SPAWN.z);
+  const signSp = makeSign('СПАВН · СЕВЕР-КУПИНО [E]', 0x1a3a6a, 0x8ac8ff);
+  signSp.position.set(SEVER_SPAWN.x, 2.6, SEVER_SPAWN.z - 2);
+  worldGroup.add(g, signSever, signNoEntry, padSp, glowSp, signSp);
 }
 
 function spawnSeverMallNpcs() {
@@ -4545,6 +4574,15 @@ function updateAirBomb(dt) {
     s.mesh.material.opacity = Math.max(0, 0.55 - s.t * 0.09);
     if (s.t > 7) worldGroup.remove(s.mesh);
   }
+  // падение обрушенных плит стройки
+  for (const c of airBomb.collapse) {
+    if (!c.mesh.parent || c.done) continue;
+    if (c.delay > 0) { c.delay -= dt; continue; }
+    c.vy -= 22 * dt;
+    c.mesh.position.y += c.vy * dt;
+    c.mesh.rotation.z += c.vr * dt * Math.min(1, -c.vy / 6);
+    if (c.mesh.position.y <= c.rest) { c.mesh.position.y = c.rest; c.done = true; }
+  }
 }
 
 function severBombBoom() {
@@ -4573,12 +4611,16 @@ function severBombBoom() {
     worldGroup.add(sm);
     airBomb.debris.push({ mesh: sm, t: 0, vy: rand(1.2, 2.6), s0: sm.scale.x });
   }
-  // снос верхних недостроенных плит + перекос нижней уцелевшей
-  for (let k = 0; k < 3 && severSlabs.length; k++) {
-    const sl = severSlabs.pop();
-    if (sl.parent) sl.parent.remove(sl);
+  // ОБРУШЕНИЕ: все недостроенные плиты падают вниз (сверху вниз, с задержкой)
+  airBomb.collapse = severSlabs.map((sl, idx) => ({ mesh: sl, delay: (severSlabs.length - idx) * 0.14, vy: rand(-1, 0), vr: rand(0.5, 1.4) * (Math.random() < 0.5 ? -1 : 1), rest: rand(0.3, 1.6) }));
+  severSlabs = [];
+  // пыль у основания
+  for (let k = 0; k < 5; k++) {
+    const du = new THREE.Mesh(new THREE.SphereGeometry(rand(1, 2), 8, 8), new THREE.MeshStandardMaterial({ color: 0x6a6258, transparent: true, opacity: 0.5, roughness: 1 }));
+    du.position.set(p.x + rand(-5, 5), rand(0.5, 1.5), p.z + rand(-5, 5));
+    worldGroup.add(du);
+    airBomb.debris.push({ mesh: du, t: 0, vy: rand(1, 2), s0: du.scale.x });
   }
-  if (severSlabs.length) severSlabs[severSlabs.length - 1].rotation.z = 0.05;
   const rubM = new THREE.MeshStandardMaterial({ color: 0x8a8a84, roughness: 0.9 });
   for (let k = 0; k < 8; k++) {
     const rb = new THREE.Mesh(new THREE.BoxGeometry(rand(0.5, 1.6), rand(0.3, 0.8), rand(0.5, 1.4)), rubM);
@@ -6702,6 +6744,7 @@ btnCar.addEventListener('touchstart', (e) => {
   const p = nearestPlane();
   if (p) { enterPlane(p); return; }
   if (nearLiftPad()) { useLift(); return; }
+  if (nearSpawnPad()) { useSpawnPad(); return; }
   if (nearBoss5Shout()) { boss5Shout(); return; }
   if (nearBoss5Exec()) { boss5ExecEnter(); return; }
   if (nearWarSign()) { joinWarSide(); return; }
@@ -6811,7 +6854,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearWarSign()) joinWarSide(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearWarSign()) joinWarSide(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
