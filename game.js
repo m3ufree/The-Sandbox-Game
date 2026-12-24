@@ -4210,8 +4210,8 @@ function spawnChase() {
   spawnDirector(OST_SEA.x + 2, OST_SEA.z + 3);
   setTimeout(() => {
     if (chaseState !== 'hunt' || ses !== chaseSession) return;
-    tsmAlert('crit', 'TSGES · СРОЧНО', '🏃 ДИРЕКТОР СБЕЖАЛ', 'Директор СЖЁГ СВОЙ ПАСПОРТ TSG и сбежал! СОБР и МОПР собирают данные о его местоположении. Последняя локация: 4662N°555°N54N — лес у моря Оста (рядом с Обь). Завтра он будет в FenceCorp. Международная Розыскная Служба Безопасности (МРСБ) подключилась к погоне.', true);
-    try { NEWS_ITEMS.unshift('ДИРЕКТОР СЖЁГ ПАСПОРТ TSG И СБЕЖАЛ! ЛОКАЦИЯ: 4662N°555°N54N — ЛЕС У МОРЯ ОСТА. ЗАВТРА — FENCECORP.'); } catch (e) {}
+    tsmAlert('crit', 'TSGES · СРОЧНО', '🏃 ДИРЕКТОР СБЕЖАЛ', 'Директор СЖЁГ СВОЙ ПАСПОРТ TSG и сбежал! СОБР и МОПР собирают данные о его местоположении. Последняя локация: 4662N°555°N54N — лес у моря Оста (рядом с Обь). Завтра он будет в FenceCorp. Международная Розыскная Служба Безопасности (МРСБ) подключилась к погоне. УЛИКА: он был ТЕРРОРИСТОМ в ТЦ «Пётр» — запись камер от 20.12.2026, 12:56:09.', true);
+    try { NEWS_ITEMS.unshift('ДИРЕКТОР СЖЁГ ПАСПОРТ TSG И СБЕЖАЛ! ЛОКАЦИЯ: 4662N°555°N54N — ЛЕС У МОРЯ ОСТА. ЗАВТРА — FENCECORP. УЛИКА: КАМЕРЫ ТЦ «ПЁТР», 20.12.2026 12:56:09 — ОН ТЕРРОРИСТ.'); } catch (e) {}
   }, 8000);
   setTimeout(() => { if (ses === chaseSession && chaseState === 'hunt') startChaseTomorrow(); }, 180000);
 }
@@ -4280,8 +4280,8 @@ function updateDirector(n, dt) {
       // тело директора остаётся лежать в здании казни (не удаляем NPC)
       addCoins(2500);
       showMsg('💀 Казнь директора. Государство благодарит (+2500)');
-      tsmAlert('crit', 'TSGES · СРОЧНО', '💀 ДИРЕКТОР ПОГИБ', 'Казнь в здании казни (Купино). Полицейский: «Вас убьют за 2.29 Терсвенный Выговор и 4.55 Терсевнный выговор». Последние слова: «Я все заплач-». Выстрел в руку, выстрел в голову. Присутствовали: СОБР, Полиция, МОПР, МРСБ. Содействие: +2500 монет.', true);
-      try { NEWS_ITEMS.unshift('ДИРЕКТОР ПОГИБ: ВЫГОРОВЫ НА 2.29 И 4.55 ТЕРСВЕННЫХ. ПОСЛЕДНИЕ СЛОВА: «Я ВСЕ ЗАПЛАЧ-».'); } catch (e) {}
+      tsmAlert('crit', 'TSGES · СРОЧНО', '💀 ДИРЕКТОР ПОГИБ', 'Казнь в здании казни (Купино). Полицейский: «Вас убьют за 2.29 Терсвенный Выговор и 4.55 Терсевнный выговор». Последние слова: «Я все заплач-». Выстрел в руку, выстрел в голову. Присутствовали: СОБР, Полиция, МОПР, МРСБ. Улики: камера ТЦ «Пётр» (20.12.2026, 12:56:09) — директор был террористом. Содействие: +2500 монет.', true);
+      try { NEWS_ITEMS.unshift('ДИРЕКТОР ПОГИБ: ВЫГОРОВЫ НА 2.29 И 4.55 ТЕРСВЕННЫХ. ПОСЛЕДНИЕ СЛОВА: «Я ВСЕ ЗАПЛАЧ-». КАМЕРЫ ТЦ «ПЁТР» (20.12.2026 12:56:09) ПОДТВЕРДИЛИ: ОН БЫЛ ТЕРРОРИСТОМ.'); } catch (e) {}
     }
     return;
   }
@@ -4326,7 +4326,7 @@ function updateDirector(n, dt) {
   const dp = Math.hypot(player.pos.x - m.position.x, player.pos.z - m.position.z);
   if (dp < 7) {
     n.fleeT = 0;
-    showMsg('😨 ДИРЕКТОР: «Вы?! Я сжёг паспорт TSG — меня больше нет в системе! БЕГУ!»');
+    showMsg('😨 ДИРЕКТОР: «Вы?! Камера в ТЦ «Пётр»?! Это было 20.12.2026, в 12:56:09... Я сжёг паспорт — меня нет в системе! БЕГУ!»');
     return;
   }
   n.phase += dt;
@@ -4359,7 +4359,18 @@ function buildChaseLandmarks() {
   passSign.position.set(OST_SEA.x + 3, 1.4, OST_SEA.z - 4);
   const burn = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 1 }));
   burn.position.set(OST_SEA.x + 3, 0.06, OST_SEA.z - 4);
-  worldGroup.add(sea, seaSign, coordSign, passport, passSign, burn);
+  // улика: камера ТЦ «Пётр» с записью 20.12.2026 12:56:09 (директор — террорист)
+  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.9), new THREE.MeshStandardMaterial({ color: 0x2a2a34, roughness: 0.5, metalness: 0.6 }));
+  camBody.position.set(OST_SEA.x + 5.4, 2.5, OST_SEA.z - 4);
+  camBody.rotation.y = -0.5;
+  const camPost = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 0.08), new THREE.MeshStandardMaterial({ color: 0x44444e, roughness: 0.6, metalness: 0.5 }));
+  camPost.position.set(OST_SEA.x + 5.4, 1.25, OST_SEA.z - 4);
+  const camLed = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xff2020, emissiveIntensity: 2 }));
+  camLed.position.set(OST_SEA.x + 5.4, 2.68, OST_SEA.z - 4.45);
+  const camSign = makeSign('КАМЕРЫ ТЦ «ПЁТР» · ЗАПИСЬ 20.12.2026 12:56:09 · ТЕРРОРИСТ: ДИРЕКТОР', 0x1a0a0a, 0xff6a6a);
+  camSign.scale.set(0.34, 0.34, 1);
+  camSign.position.set(OST_SEA.x + 5.4, 3.3, OST_SEA.z - 4);
+  worldGroup.add(sea, seaSign, coordSign, passport, passSign, burn, camBody, camPost, camLed, camSign);
   // FENCECORP — офис + фирменная ограда + образцы заборов у входа
   const fx = FENCECORP.x, fz = FENCECORP.z;
   const g = new THREE.Group();
