@@ -1434,6 +1434,8 @@ function tvcableNewsOnce() {
   if (tvcNewsShown) return;
   tvcNewsShown = true;
   setTimeout(() => tsmAlert('info', 'TSGES · TVCable', '📺 TVCable запущен', 'В Стеклянном запущены сервера TVCable и Smart TV. Доступно в Купино, Стеклянном и Филекарле. В Припольше — нет.', false), 5000);
+  // FTSG+* — запрещённая террористическая организация в TSG Federation, создавшая Kengeamm
+  setTimeout(() => tsmAlert('crit', 'TSG FEDERATION · СРОЧНО', '⚠️ «FTSG+*» ЗАПРЕЩЕНА', 'TSG Federation официально признала «FTSG+*» запрещённой террористической организацией. Расследование показало: именно она создала соцсеть Kengeamm. Используй VPN Fg на свой страх и риск.', true), 20000);
 }
 
 // ULTRA TV — Smart TV модель
@@ -5690,7 +5692,7 @@ function renderKengeamm() {
   const b = document.getElementById('kg-body');
   if (!b) return;
   if (!vpnOn()) {
-    b.innerHTML = '<div class="kg-blocked">🚫 Kengeamm недоступен<br><span>Соцсеть региона заблокирована. Включи <b>VPN Fg</b> и выбери один из 3 серверов Fg.</span></div><button id="kg-to-vpn">🛡 Открыть VPN Fg</button><div class="kg-legal">Kengeamm — аналог Instagram*<br>*Запрещённая и террористическая организация в РФ</div>';
+    b.innerHTML = '<div class="kg-blocked">🚫 Kengeamm недоступен<br><span>Соцсеть региона заблокирована. Включи <b>VPN Fg</b> и выбери один из 3 серверов Fg.</span></div><button id="kg-to-vpn">🛡 Открыть VPN Fg</button><div class="kg-legal">Kengeamm — аналог Instagram*<br>*Создана «FTSG+*» — запрещённой террористической организацией в TSG Federation</div>';
     const t = document.getElementById('kg-to-vpn');
     if (t) t.addEventListener('click', () => { playClick(); phoneShow('vpn'); });
     return;
@@ -5720,7 +5722,7 @@ function renderKengeamm() {
     '</div>';
   }
   html += '<div class="kg-cmt" style="padding:8px 12px 2px">Kengeamm · сервер: ' + srv.name + ' (' + srv.note + ') · VPN Fg активен 🟢</div>';
-  html += '<div class="kg-legal">Kengeamm — аналог Instagram*<br>*Запрещённая и террористическая организация в РФ</div>';
+  html += '<div class="kg-legal">Kengeamm — аналог Instagram*<br>*Создана «FTSG+*» — запрещённой террористической организацией в TSG Federation</div>';
   b.innerHTML = html;
   b.querySelectorAll('[data-kg-srv]').forEach(el => el.addEventListener('click', () => {
     localStorage.setItem('tsg-kg-server', el.dataset.kgSrv);
@@ -9967,6 +9969,7 @@ function updateTvGame(dt) {
 
 // ---------- Channel: 12.0 GAME NEWS ----------
 const NEWS_ITEMS = [
+  'TSG FEDERATION ОФИЦИАЛЬНО ПРИЗНАЛА «FTSG+*» ЗАПРЕЩЁННОЙ ТЕРРОРИСТИЧЕСКОЙ ОРГАНИЗАЦИЕЙ. ИМЕННО ОНА СОЗДАЛА KENGEAMM.',
   'В СЕВЕР-КУПИНО ОТКРЫЛСЯ 20-ЭТАЖНЫЙ ТРЦ «OFFICEX». ОФИСЫ — НА ЭТАЖАХ, ФАСТФУД «РАБОЧИЙ БУРГЕР» — НА 20-М.',
   'В КУПИНО ПРОТЕСТ У ЗДАНИЯ ПРЕЗИДЕНТА: ТРЕБУЮТ ПЕЛЬМЕНИ И СТАБИЛЬНОСТЬ. ПРОТЕСТУЮЩИЕ ПЕРЕКРЫЛИ ДОРОГУ.',
   'КТО-ТО ЗАПУСТИЛ ВОЗДУШНУЮ БОМБУ ПО СТРОЙКЕ ТЦ «СЕВЕРНЫЙ» В СЕВЕР-КУПИНО. НЕДОСТРОЙ ОБРУШИЛСЯ. ПЕЛЬМЕНИ УЦЕЛЕЛИ.',
