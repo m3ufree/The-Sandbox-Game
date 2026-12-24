@@ -10174,6 +10174,7 @@ function stopTvScreen() {
   }
   S.tvObj = null;
   if (tvVideo) tvVideo.pause();
+  if (newsVid) newsVid.pause();
   if (tvTexture) { tvTexture.dispose(); tvTexture = null; }
   tvIframe.src = 'about:blank';
 }
@@ -10301,6 +10302,21 @@ newsCanvas.height = 192;
 const newsCtx = newsCanvas.getContext('2d');
 let newsTexture = null;
 const newsSt = { t: 0, ticker: 0 };
+const NEWS_VID_SRC = 'videos/cctv-petr.mp4?v=111';
+let newsVid = null;
+function ensureNewsVid() {
+  if (!newsVid) {
+    newsVid = document.createElement('video');
+    newsVid.src = NEWS_VID_SRC;
+    newsVid.crossOrigin = 'anonymous';
+    newsVid.muted = true;
+    newsVid.loop = true;
+    newsVid.playsInline = true;
+    newsVid.setAttribute('playsinline', '');
+    newsVid.play().catch(() => {});
+  }
+  return newsVid;
+}
 
 const CHAN_NAME = { video: '📺 ВИДЕО', news: '📢 12.0 НОВОСТИ', game: '🎮 ПОНГ', tvcable: '📺 TVCABLE' };
 
@@ -10310,6 +10326,7 @@ function startNewsMode(tvObj) {
   S.gameOn = false;
   newsSt.t = 0;
   newsSt.ticker = 0;
+  if (newsVid) newsVid.play().catch(() => {});
   if (!newsTexture) {
     newsTexture = new THREE.CanvasTexture(newsCanvas);
     newsTexture.colorSpace = THREE.SRGBColorSpace;
@@ -10355,15 +10372,35 @@ function updateNews(dt) {
   c.font = 'bold 10px monospace';
   c.fillText('LIVE', W - 36, 17);
   const idx = Math.floor(newsSt.t / 5) % NEWS_ITEMS.length;
-  c.fillStyle = '#1a1208';
-  c.fillRect(10, 36, W - 20, 78);
-  c.strokeStyle = '#d89628';
-  c.lineWidth = 2;
-  c.strokeRect(10, 36, W - 20, 78);
-  c.lineWidth = 1;
-  c.fillStyle = '#ffcf5a';
-  c.font = 'bold 13px monospace';
-  newsWrap(c, NEWS_ITEMS[idx], 18, 58, W - 36, 17);
+  const newsItem = NEWS_ITEMS[idx];
+  if (/ТЕРРОРИСТ/i.test(newsItem)) {
+    // спецрепортаж: эксклюзивные кадры с камеры ТЦ «Пётр» (20.12.2026 12:56:09)
+    const nv = ensureNewsVid();
+    if (nv.readyState >= 2) {
+      c.drawImage(nv, 10, 36, W - 20, 78);
+    } else {
+      c.fillStyle = '#0a0a0a';
+      c.fillRect(10, 36, W - 20, 78);
+      c.fillStyle = '#ff6a6a';
+      c.font = 'bold 11px monospace';
+      c.fillText('ПОДКЛЮЧЕНИЕ К КАМЕРЕ ТЦ «ПЁТР»…', 22, 80);
+    }
+    c.fillStyle = 'rgba(170,20,20,0.92)';
+    c.fillRect(10, 36, W - 20, 16);
+    c.fillStyle = '#ffe9a8';
+    c.font = 'bold 10px monospace';
+    c.fillText('ЭКСКЛЮЗИВ · КАМЕРЫ ТЦ «ПЁТР» · 20.12.2026 12:56:09', 16, 48);
+  } else {
+    c.fillStyle = '#1a1208';
+    c.fillRect(10, 36, W - 20, 78);
+    c.strokeStyle = '#d89628';
+    c.lineWidth = 2;
+    c.strokeRect(10, 36, W - 20, 78);
+    c.lineWidth = 1;
+    c.fillStyle = '#ffcf5a';
+    c.font = 'bold 13px monospace';
+    newsWrap(c, newsItem, 18, 58, W - 36, 17);
+  }
   c.fillStyle = '#5c564d';
   c.font = 'bold 9px monospace';
   c.fillText('СЛЕДУЮЩАЯ НОВОСТЬ ЧЕРЕЗ ' + (5 - Math.floor(newsSt.t % 5)) + '…', 18, 106);
