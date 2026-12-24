@@ -574,6 +574,17 @@ function generateGrid(map) {
       const edge = i === 18 || i === 20 || j === 33 || j === 35;
       if (edge && !(i === 18 && j === 34)) grid[idx(i, j)] = 2;
     }
+    // МОРЕ ОСТА (лес, рядом с Обь) — поляна у воды, тут прячется директор
+    for (let j = 16; j <= 19; j++) for (let i = 3; i <= 7; i++) grid[idx(i, j)] = 0;
+    // FENCECORP (Купино): офис компании заборов, ограда по периметру, ворота с юга
+    for (let j = 22; j <= 25; j++) for (let i = 39; i <= 42; i++) grid[idx(i, j)] = 0;
+    for (let j = 22; j <= 25; j++) { grid[idx(39, j)] = 3; grid[idx(42, j)] = 3; }
+    for (let i = 39; i <= 42; i++) { grid[idx(i, 22)] = 3; grid[idx(i, 25)] = 3; }
+    grid[idx(40, 25)] = 0; grid[idx(41, 25)] = 0; // ворота
+    for (let i = 40; i <= 41; i++) for (let j = 23; j <= 24; j++) {
+      const edge = i === 40 || i === 41 || j === 23 || j === 24;
+      if (edge && !(i === 40 && j === 24)) grid[idx(i, j)] = 2;
+    }
     // Дом Разработчика (Стеклянное) + деревенские дома
     for (let j = 5; j <= 15; j++) for (let i = 5; i <= 17; i++) grid[idx(i, j)] = 0;
     placeHouse(7, 7, 7, 6);
@@ -1201,6 +1212,7 @@ function buildWorld(map) {
     buildMyHome();
     buildOktilaevsk();
     buildExecutionBuilding();
+    buildChaseLandmarks();
     armGeneratorEvent();
     spawnChickens();
     initSnow();
@@ -1231,7 +1243,7 @@ function buildWorld(map) {
   player.pitch = 0;
   builtMap = map;
 
-  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnFtsgWorkers(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); }
+  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnFtsgWorkers(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); spawnChase(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
@@ -4162,6 +4174,188 @@ function updateFtsgWorker(n, dt) {
       setTimeout(() => { if (S.started && S.map === 'world') { const s = FTSG_SPOTS[Math.floor(Math.random() * FTSG_SPOTS.length)]; spawnFtsgWorker(s[0], s[1]); } }, 15000);
     }
   }
+}
+
+// ---------- ПОГОНЯ: директор сбежал (море Оста → FenceCorp) ----------
+const OST_SEA = { x: 22, z: 74 };   // море Оста (лес, рядом с Обь)
+const FENCECORP = { x: 164, z: 96 }; // офис FenceCorp (Купино, у больницы)
+let chaseState = 'idle'; // idle → hunt → tomorrow → arrest → done
+let chaseSession = 0;
+
+function spawnDirector(x, z) {
+  const mesh = buildHumanoid({ shirt: 0x3a2a4a, pants: 0x1a1a26, hair: 0x2a2a2a });
+  const tag = makeSign('ДИРЕКТОР (БЕГЛЕЦ)', 0x2a1a3a, 0xff9a4a);
+  tag.scale.set(0.0032, 0.0032, 1);
+  tag.position.set(0, 2.2, 0);
+  mesh.add(tag);
+  mesh.position.set(x, 0, z);
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'director', animT: rand(0, 6), phase: rand(0, 6), fleeT: -1, arrested: false, arrestT: 0, gone: false });
+}
+
+function spawnChaseAgent(label, bg, fg, x, z) {
+  const mesh = buildHumanoid({ shirt: 0x2a2a34, pants: 0x1a1a22, cap: 0x1a1a22 });
+  const tag = makeSign(label, bg, fg);
+  tag.scale.set(0.0032, 0.0032, 1);
+  tag.position.set(0, 2.2, 0);
+  mesh.add(tag);
+  mesh.position.set(x, 0, z);
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'chasecop', animT: rand(0, 6) });
+}
+
+function spawnChase() {
+  chaseState = 'hunt';
+  const ses = ++chaseSession;
+  spawnDirector(OST_SEA.x + 2, OST_SEA.z + 3);
+  setTimeout(() => {
+    if (chaseState !== 'hunt' || ses !== chaseSession) return;
+    tsmAlert('crit', 'TSGES · СРОЧНО', '🏃 ДИРЕКТОР СБЕЖАЛ', 'Директор СЖЁГ СВОЙ ПАСПОРТ TSG и сбежал! СОБР и МОПР собирают данные о его местоположении. Последняя локация: 4662N°555°N54N — лес у моря Оста (рядом с Обь). Завтра он будет в FenceCorp. Международная Розыскная Служба Безопасности (МРСБ) подключилась к погоне.', true);
+    try { NEWS_ITEMS.unshift('ДИРЕКТОР СЖЁГ ПАСПОРТ TSG И СБЕЖАЛ! ЛОКАЦИЯ: 4662N°555°N54N — ЛЕС У МОРЯ ОСТА. ЗАВТРА — FENCECORP.'); } catch (e) {}
+  }, 8000);
+  setTimeout(() => { if (ses === chaseSession && chaseState === 'hunt') startChaseTomorrow(); }, 180000);
+}
+
+function startChaseTomorrow() {
+  if (chaseState === 'done' || chaseState === 'arrest') return;
+  chaseState = 'arrest';
+  const ses = chaseSession;
+  playSiren();
+  showMsg('📅 НАСТУПИЛО ЗАВТРА! Директор — в FenceCorp. СОБР, Полиция, МОПР и МРСБ едут!');
+  tsmAlert('crit', 'TSGES · СРОЧНО', '🏢 ДИРЕКТОР — В FENCECORP', 'Наступило завтра. Директор замечен в офисе компании FenceCorp (Купино). СОБР, Полиция, МОПР и МРСБ выехали на задержание.', true);
+  try { NEWS_ITEMS.unshift('ЗАВТРА НАСТУПИЛО: ДИРЕКТОР ЗАМЕЧЕН В FENCECORP. ЧЕТЫРЕ СЛУЖБЫ ВЫЕХАЛИ.'); } catch (e) {}
+  spawnDirector(FENCECORP.x, FENCECORP.z);
+  spawnChaseAgent('СОБР', 0x1a2e1a, 0x8aff8a, FENCECORP.x - 2.5, FENCECORP.z - 1.5);
+  spawnChaseAgent('ПОЛИЦИЯ', 0x10203a, 0x8ab8ff, FENCECORP.x + 2.5, FENCECORP.z - 1.5);
+  spawnChaseAgent('МОПР', 0x3a1a1a, 0xffaaaa, FENCECORP.x - 2.5, FENCECORP.z + 2.5);
+  spawnChaseAgent('МРСБ', 0x1a2a3a, 0x8affff, FENCECORP.x + 2.5, FENCECORP.z + 2.5);
+  setTimeout(() => {
+    if (ses !== chaseSession) return;
+    const dn = npcs.find(nn => nn && nn.type === 'director' && !nn.dead);
+    if (!dn || dn.arrested) return;
+    dn.arrested = true; dn.arrestT = 0;
+    playSiren(); setTimeout(playSiren, 700);
+    flashScreen();
+    showMsg('🚨 СОБР: «ДИРЕКТОР, СТОЯТЬ! НАРУЧНИКИ!»');
+  }, 7000);
+}
+
+function updateDirector(n, dt) {
+  const ses2 = chaseSession;
+  n.animT += dt;
+  const m = n.mesh;
+  const l = m.userData.limbs;
+  if (n.arrested) {
+    n.arrestT += dt;
+    if (l) { l.armL.rotation.x = -2.6; l.armR.rotation.x = -2.6; } // руки за спину — наручники
+    m.rotation.y += dt * 0.8;
+    if (n.arrestT > 3.5 && !n.gone) {
+      n.gone = true;
+      const pd = player.pos.distanceTo(m.position);
+      removeNPC(n);
+      for (let i = npcs.length - 1; i >= 0; i--) if (npcs[i] && npcs[i].type === 'chasecop' && !npcs[i].dead) removeNPC(npcs[i]);
+      chaseState = 'done';
+      if (S.started && S.map === 'world' && pd < 30) { addCoins(1000); showMsg('🏅 Содействие погоне: +1000 монет'); }
+      tsmAlert('crit', 'TSGES · СРОЧНО', '⛓ ДИРЕКТОР АРЕСТОВАН В FENCECORP', 'Операцию провели СОБР, Полиция, МОПР и Международная Розыскная Служба Безопасности (МРСБ). Директор передан следствию. Сожжённый паспорт TSG изъят у моря Оста. Журнал прогулов спасён.', true);
+      try { NEWS_ITEMS.unshift('ДИРЕКТОР АРЕСТОВАН В FENCECORP. ОПЕРАЦИЮ ПРОВЕЛИ СОБР, ПОЛИЦИЯ, МОПР И МРСБ.'); } catch (e) {}
+    }
+    return;
+  }
+  if (n.fleeT >= 0) {
+    // бежит от игрока
+    n.fleeT += dt;
+    const dx = m.position.x - player.pos.x, dz = m.position.z - player.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    m.rotation.y = Math.atan2(dx, dz);
+    if (l) { const sw = Math.sin(n.animT * 12) * 0.8; l.armL.rotation.x = -sw; l.armR.rotation.x = sw; l.legL.rotation.x = sw; l.legR.rotation.x = -sw; }
+    m.position.x += dx / d * 3.4 * dt;
+    m.position.z += dz / d * 3.4 * dt;
+    if (n.fleeT > 4 && !n.gone) {
+      n.gone = true;
+      removeNPC(n);
+      chaseState = 'tomorrow';
+      showMsg('🏃 Директор снова сбежал! Но теперь мы знаем: завтра он будет в FenceCorp.');
+      tsmAlert('warn', 'TSGES · СРОЧНО', '🏃 ДИРЕКТОР УШЁЛ ОТ ПОГОНИ', 'Локация 4662N°555°N54N у моря Оста пуста. Перехват: «Завтра — FenceCorp». СОБР, Полиция, МОПР и МРСБ переносят операцию.', false);
+      try { NEWS_ITEMS.unshift('ДИРЕКТОР УШЁЛ ОТ ПОГОНИ У МОРЯ ОСТА. ЗАВТРА ОН БУДЕТ В FENCECORP (КУПИНО).'); } catch (e) {}
+      setTimeout(() => { if (chaseSession === ses2 && chaseState === 'tomorrow') startChaseTomorrow(); }, 90000);
+    }
+    return;
+  }
+  // бродит у моря Оста
+  const dp = Math.hypot(player.pos.x - m.position.x, player.pos.z - m.position.z);
+  if (dp < 7) {
+    n.fleeT = 0;
+    showMsg('😨 ДИРЕКТОР: «Вы?! Я сжёг паспорт TSG — меня больше нет в системе! БЕГУ!»');
+    return;
+  }
+  n.phase += dt;
+  const tx = OST_SEA.x + Math.sin(n.phase * 0.35) * 4, tz = OST_SEA.z + 3 + Math.cos(n.phase * 0.28) * 3;
+  const dx = tx - m.position.x, dz = tz - m.position.z;
+  const d = Math.hypot(dx, dz);
+  if (d > 0.3) {
+    m.rotation.y = Math.atan2(dx, dz);
+    m.position.x += dx / d * 1.1 * dt;
+    m.position.z += dz / d * 1.1 * dt;
+  }
+  if (l) { const sw = Math.sin(n.animT * 6) * 0.4; l.armL.rotation.x = sw; l.armR.rotation.x = -sw; l.legL.rotation.x = -sw * 0.7; l.legR.rotation.x = sw * 0.7; }
+}
+
+function buildChaseLandmarks() {
+  // МОРЕ ОСТА — вода + таблички + сожжённый паспорт TSG
+  const sea = new THREE.Mesh(new THREE.BoxGeometry(20, 0.16, 16), new THREE.MeshStandardMaterial({ color: 0x2a6a9a, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 }));
+  sea.position.set(OST_SEA.x, 0.08, OST_SEA.z);
+  const seaSign = makeSign('МОРЕ ОСТА · РЯДОМ С ОБЬ', 0x0a2a4a, 0x8ad8ff);
+  seaSign.scale.set(0.5, 0.5, 1);
+  seaSign.position.set(OST_SEA.x + 8, 2.6, OST_SEA.z - 6);
+  const coordSign = makeSign('4662N°555°N54N', 0x1a1a2a, 0xffe08a);
+  coordSign.scale.set(0.4, 0.4, 1);
+  coordSign.position.set(OST_SEA.x - 8, 2.2, OST_SEA.z + 6);
+  const passport = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.5), new THREE.MeshStandardMaterial({ color: 0x1a1410, roughness: 1, emissive: 0x7a2a08, emissiveIntensity: 0.35 }));
+  passport.position.set(OST_SEA.x + 3, 0.13, OST_SEA.z - 4);
+  passport.rotation.y = 0.7;
+  const passSign = makeSign('ПАСПОРТ TSG · СЖЖЁН 🔥', 0x2a1a0a, 0xffa84a);
+  passSign.scale.set(0.35, 0.35, 1);
+  passSign.position.set(OST_SEA.x + 3, 1.4, OST_SEA.z - 4);
+  const burn = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 1 }));
+  burn.position.set(OST_SEA.x + 3, 0.06, OST_SEA.z - 4);
+  worldGroup.add(sea, seaSign, coordSign, passport, passSign, burn);
+  // FENCECORP — офис + фирменная ограда + образцы заборов у входа
+  const fx = FENCECORP.x, fz = FENCECORP.z;
+  const g = new THREE.Group();
+  const wallM = new THREE.MeshStandardMaterial({ color: 0xc8c0b0, roughness: 0.7 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.2, 9.5), new THREE.MeshStandardMaterial({ color: 0x9a9284, roughness: 0.6 }));
+  floor.position.set(fx, 0.1, fz);
+  const wN = new THREE.Mesh(new THREE.BoxGeometry(8.6, 3.4, 0.5), wallM); wN.position.set(fx, 1.7, fz - 4.25);
+  const wW = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.4, 8.6), wallM); wW.position.set(fx - 4.25, 1.7, fz);
+  const wE = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.4, 8.6), wallM); wE.position.set(fx + 4.25, 1.7, fz);
+  const wS1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.4, 0.5), wallM); wS1.position.set(fx - 2.9, 1.7, fz + 4.25);
+  const wS2 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.4, 0.5), wallM); wS2.position.set(fx + 2.9, 1.7, fz + 4.25);
+  const wS3 = new THREE.Mesh(new THREE.BoxGeometry(3, 1, 0.5), wallM); wS3.position.set(fx, 2.9, fz + 4.25); // перемычка над входом
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.4, 10.2), new THREE.MeshStandardMaterial({ color: 0x5a6a7a, roughness: 0.8 }));
+  roof.position.set(fx, 3.6, fz);
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 1.4), new THREE.MeshStandardMaterial({ color: 0xffe9b0, emissive: 0xffd890, emissiveIntensity: 0.7 }));
+  lamp.position.set(fx, 3.3, fz);
+  const signFc = makeSign('FENCECORP · ЗАБОРЫ ПОД КЛЮЧ', 0x1a2a1a, 0x9aff9a);
+  signFc.scale.set(0.5, 0.5, 1);
+  signFc.position.set(fx, 4.4, fz + 5);
+  g.add(floor, wN, wW, wE, wS1, wS2, wS3, roof, lamp);
+  // фирменная ограда по периметру участка, ворота с юга
+  const fenceM = new THREE.MeshStandardMaterial({ color: 0x8a9aa8, metalness: 0.5, roughness: 0.5 });
+  const fenceRun = (px, pz, len, along) => {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(along ? len : 0.15, 1.8, along ? 0.15 : len), fenceM);
+    f.position.set(px, 0.9, pz);
+    g.add(f);
+  };
+  fenceRun(fx, fz - 8, 16, true); fenceRun(fx - 8, fz, 16, false); fenceRun(fx + 8, fz, 16, false);
+  fenceRun(fx - 6, fz + 8, 4, true); fenceRun(fx + 6, fz + 8, 4, true);
+  // образцы заборов у ворот (не заборы, а товар!)
+  const sample1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 0.12), new THREE.MeshStandardMaterial({ color: 0xd88020, roughness: 0.7 }));
+  sample1.position.set(fx - 4.5, 0.75, fz + 10.5); sample1.rotation.z = 0.08;
+  const sample2 = sample1.clone(); sample2.position.x = fx - 6.8; sample2.rotation.z = -0.06;
+  const sample3 = sample1.clone(); sample3.material = new THREE.MeshStandardMaterial({ color: 0x8a9aa8, metalness: 0.5, roughness: 0.5 });
+  sample3.position.x = fx - 9.1; sample3.rotation.z = 0.05;
+  g.add(sample1, sample2, sample3);
+  worldGroup.add(g, signFc);
 }
 
 // ---------- ПРОТЕСТ В КУПИНО + мебель в жилых домах Купино ----------
@@ -9418,6 +9612,8 @@ function updateNPCs(dt) {
     else if (n.type === 'protester') updateProtester(n, dt);
     else if (n.type === 'ftsg') updateFtsgWorker(n, dt);
     else if (n.type === 'ftsgcop') { n.animT += dt; n.mesh.rotation.y = Math.sin(n.animT * 1.5) * 0.25; }
+    else if (n.type === 'director') updateDirector(n, dt);
+    else if (n.type === 'chasecop') { n.animT += dt; n.mesh.rotation.y = Math.sin(n.animT * 1.5) * 0.25; }
     else if (n.type === 'prisoner') { n.animT += dt; n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 1.5) * 0.2; }
     else if (n.type === 'ksold' || n.type === 'psold') updateWarSoldier(n, dt);
     else updateCiv(n, dt);
@@ -11014,6 +11210,14 @@ function killNPC(n) {
       tsmAlert('ok', 'ПРЕЗИДЕНТ TSG', '🎯 МИССИЯ «ВТОРОЙ БОСС» — ВЫПОЛНЕНА', 'Второй босс ликвидирован в Припольше, дом №4 (он даже не встал с кровати). ГОСУДАРСТВО ОДОБРЯЕТ ✅ — ареста не будет. Наследство: 1 000 000 000 000 монет (триллион). Жена и сын в порядке… наверное.', true);
       showMsg('💰 ТРИЛЛИОН ТВОЙ. Государство одобряет ✅');
     }
+    return;
+  }
+  if (n.type === 'director') {
+    addCoins(500);
+    showMsg('🎯 Директор нейтрализован. МРСБ и СОБР одобряют ✅ (+500)');
+    chaseState = 'done';
+    chaseSession++;
+    try { NEWS_ITEMS.unshift('ДИРЕКТОР НЕЙТРАЛИЗОВАН У МОРЯ ОСТА. МРСБ: «ДЕЛО ЗАКРЫТО».'); } catch (e) {}
     return;
   }
   if (n.type === 'ftsg') {
