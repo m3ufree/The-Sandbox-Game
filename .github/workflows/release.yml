@@ -59,15 +59,6 @@ jobs:
           path: rel
       - name: Rename APK
         run: mv rel/app-debug.apk rel/tsg.apk
-      - name: Clean old release assets
-        run: |
-          for rel in $(gh api "repos/${{ github.repository }}/releases" --jq '.[].id'); do
-            for id in $(gh api "repos/${{ github.repository }}/releases/$rel" --jq '.assets[].id'); do
-              gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$id" || true
-            done
-          done
-        env:
-          GH_TOKEN: ${{ github.token }}
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
