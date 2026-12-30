@@ -1214,6 +1214,7 @@ function buildVillageHouses() {
 }
 
 function buildWorld(map) {
+  clearTrafficAI();
   disposeWorld();
   clearChickens();
   removeSnow();
@@ -8151,6 +8152,120 @@ function buildCar(kind) {
   return g;
 }
 
+// ============================================================
+// TSG TRAFFIC AI v1.0 — локальный трафик открытого мира
+// Работает без серверов; создаёт не более 12 машин рядом с игроком.
+// ============================================================
+
+const TRAFFIC_MAX = 12;
+const TRAFFIC_ACTIVE_RADIUS = 115;
+const TRAFFIC_SPAWN_AHEAD = 55;
+const TRAFFIC_LANES = [
+  { x: 122, direction: 1 },   // Южное направление: Купино -> Кубитеево
+  { x: 126, direction: -1 }   // Северное направление: Кубитеево -> Купино
+];
+const trafficCars = [];
+
+function createTrafficCar(lane) {
+  const mesh = buildCar(randKind());
+  const z = clamp(
+    player.pos.z + lane.direction * rand(TRAFFIC_SPAWN_AHEAD, 90),
+    8,
+    GH * TILE - 8
+  );
+  mesh.position.set(lane.x, 0, z);
+  mesh.rotation.y = lane.direction > 0 ? 0 : Math.PI;
+  worldGroup.add(mesh);
+
+  const car = {
+    mesh,
+    lane,
+    speed: rand(7, 11),
+    cruiseSpeed: rand(8, 13),
+    braking: false
+  };
+  trafficCars.push(car);
+  return car;
+}
+
+function removeTrafficCar(car) {
+  if (!car) return;
+  if (worldGroup) worldGroup.remove(car.mesh);
+  // Геометрии и материалы buildCar могут совместно использоваться,
+  // поэтому здесь удаляем только объект из сцены.
+  const index = trafficCars.indexOf(car);
+  if (index !== -1) trafficCars.splice(index, 1);
+}
+
+function trafficObstacleAhead(car) {
+  const x = car.mesh.position.x;
+  const z = car.mesh.position.z;
+  const direction = car.lane.direction;
+
+  // Проверяем другие машины на той же полосе.
+  for (const other of trafficCars) {
+    if (other === car) continue;
+    const dx = Math.abs(other.mesh.position.x - x);
+    const ahead = (other.mesh.position.z - z) * direction;
+    if (dx < 2.2 && ahead > 0 && ahead < 12) return true;
+  }
+
+  // Игрок тоже считается препятствием.
+  if (S.map === 'world') {
+    const dx = Math.abs(player.pos.x - x);
+    const ahead = (player.pos.z - z) * direction;
+    if (dx < 2.1 && ahead > 0 && ahead < 10) return true;
+  }
+
+  return false;
+}
+
+function updateTrafficAI(dt) {
+  if (S.map !== 'world' || !worldGroup || !S.started || !S.playing) {
+    return;
+  }
+
+  // Удаляем машины, которые далеко от игрока.
+  for (const car of [...trafficCars]) {
+    const dx = car.mesh.position.x - player.pos.x;
+    const dz = car.mesh.position.z - player.pos.z;
+    if (Math.hypot(dx, dz) > TRAFFIC_ACTIVE_RADIUS + 25) {
+      removeTrafficCar(car);
+    }
+  }
+
+  // Создаём машины небольшими порциями до лимита.
+  while (trafficCars.length < TRAFFIC_MAX) {
+    const lane = TRAFFIC_LANES[randInt(TRAFFIC_LANES.length)];
+    createTrafficCar(lane);
+  }
+
+  for (const car of trafficCars) {
+    const mesh = car.mesh;
+    car.braking = trafficObstacleAhead(car);
+
+    // Плавное ускорение и торможение.
+    const target = car.braking ? 0 : car.cruiseSpeed;
+    const rate = car.braking ? 13 : 4;
+    car.speed += clamp(target - car.speed, -rate * dt, rate * dt);
+
+    // Удержание центра полосы.
+    const laneError = car.lane.x - mesh.position.x;
+    mesh.position.x += clamp(laneError * 2.5 * dt, -dt * 1.5, dt * 1.5);
+
+    mesh.position.z += car.lane.direction * car.speed * dt;
+
+    // На концах доступной дороги машина удаляется и заменяется новой.
+    if (mesh.position.z < 5 || mesh.position.z > GH * TILE - 5) {
+      removeTrafficCar(car);
+    }
+  }
+}
+
+function clearTrafficAI() {
+  for (const car of [...trafficCars]) removeTrafficCar(car);
+}
+
 function randKind() {
   return ['fedralil', 'lariri', 'titro', 'granta'][randInt(4)];
 }
@@ -12375,6 +12490,7 @@ function loop(now) {
         btnTvLink.classList.toggle('nearest', !!tvAim);
       }
       updatePhysics(dt);
+      updateTrafficAI(dt);
       updateNPCs(dt);
       updateChickens(dt);
       updateProjectiles(dt);
