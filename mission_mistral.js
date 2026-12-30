@@ -199,10 +199,16 @@ export class MistralMission {
         this.showMessage('Рядом нет бота. Подойдите ближе.');
         return;
       }
+      if (bot.userData.boss && bot.userData.shield) {
+        bot.userData.shield = false;
+        this.showMessage('AI Agent: «передам человеку». Щит поддержки отключён!');
+        this.refreshHud();
+        return;
+      }
       bot.userData.disabled = true;
       bot.visible = false;
       this.showMessage(bot.userData.boss
-        ? 'AI Agent: «передам человеку». Щит снят, агент отключён.'
+        ? 'AI Agent отключён.'
         : 'Support Bot отключён. Thanks for reaching out…');
       if (this.bots.every(b => b.userData.disabled)) {
         this.stage = 2;
