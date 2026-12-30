@@ -12697,12 +12697,7 @@ function tsgPeterMissionRender() {
       tsgPeterMissionIndex++;
       if (tsgPeterMissionIndex === 6) tsgPeterMissionTeleportToExecutionBuilding();
     } else {
-      tsgPeterMissionDone = true;
-      try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: tsgPeterMissionIndex, done: true })); } catch (e) {}
-      tsgPeterMissionCard.innerHTML = '<div style="font-size:11px;color:#8fb4d8;font-weight:800">TSG STORY MODE</div><h2>Миссия завершена</h2><p>Материалы дела сохранены. Расследование продолжается…</p><button id="tsg-peter-restart" class="tsg-peter-action">Пройти ещё раз</button>';
-      const restart = document.getElementById('tsg-peter-restart');
-      if (restart) restart.addEventListener('click', () => { tsgPeterMissionIndex = -1; tsgPeterMissionDone = false; try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: -1, done: false })); } catch (e) {} tsgPeterMissionRender(); });
-      try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: tsgPeterMissionIndex, done: true })); } catch (e) {}
+      tsgPeterMissionPlayFinalCutscene();
       return;
     }
     try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: tsgPeterMissionIndex, done: false })); } catch (e) {}
@@ -12780,6 +12775,75 @@ function tsgPeterMissionPlayIntro() {
     showMsg('📍 Директор дошёл до ТЦ «Пётр». Поступил вызов полиции.');
     if (tsgPeterMissionOverlay) tsgPeterMissionOverlay.style.display = 'flex';
     tsgPeterMissionRender();
+  };
+  requestAnimationFrame(animate);
+}
+
+
+function tsgPeterMissionPlayFinalCutscene() {
+  if (S.map !== 'world') return;
+  const oldPlaying = S.playing;
+  S.playing = false;
+  if (tsgPeterMissionOverlay) tsgPeterMissionOverlay.style.display = 'none';
+  const stage = new THREE.Group();
+  const mat = (color) => new THREE.MeshStandardMaterial({color, roughness:0.9});
+  const wall=mat(0x343b45), floorMat=mat(0x55545a), wood=mat(0x503b2e), suit=mat(0x242b35), skin=mat(0xc99f82), gold=mat(0xb69a58);
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(18,.3,14),floorMat); floor.position.y=-.16; stage.add(floor);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(18,7,.35),wall); back.position.set(0,3.5,-6.8); stage.add(back);
+  const door=new THREE.Group(), panel=new THREE.Mesh(new THREE.BoxGeometry(2.2,4.1,.18),wood);
+  panel.position.y=2.05; door.add(panel); door.position.set(5.2,0,-6.48); stage.add(door);
+  const person=(x,z,clothing)=>{
+    const p=new THREE.Group();
+    const torso=new THREE.Mesh(new THREE.BoxGeometry(.72,1.05,.38),clothing); torso.position.y=1.03; p.add(torso);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),skin); head.position.y=1.69; p.add(head);
+    const legs=new THREE.Mesh(new THREE.BoxGeometry(.58,.75,.32),clothing); legs.position.y=.38; p.add(legs);
+    p.position.set(x,0,z); stage.add(p); return p;
+  };
+  person(0,-4.1,suit);
+  person(0,1.5,mat(0x4b515c));
+  person(-2.2,1.3,suit); person(2.2,1.3,suit);
+  const bench=new THREE.Mesh(new THREE.BoxGeometry(4.5,1.05,1.1),wood); bench.position.set(0,.8,-4.7); stage.add(bench);
+  const emblem=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.12,24),gold); emblem.rotation.x=Math.PI/2; emblem.position.set(0,4.2,-6.55); stage.add(emblem);
+  const lamp=new THREE.PointLight(0xffdca8,2.2,24); lamp.position.set(0,5.8,1); stage.add(lamp);
+  stage.position.set(player.pos.x,0,player.pos.z+9); scene.add(stage);
+  const cameraStart=camera.position.clone(), cameraRot=camera.rotation.clone();
+  const target=stage.position.clone().add(new THREE.Vector3(0,1.7,-1.5));
+  const start=performance.now(), duration=8500;
+  const black=document.createElement('div');
+  black.style.cssText='position:fixed;inset:0;z-index:3000;background:#000;opacity:0;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-family:Arial,sans-serif;transition:opacity 1.2s ease;pointer-events:none';
+  black.innerHTML='<div style="font-size:clamp(22px,5vw,42px);font-weight:900;letter-spacing:5px;text-align:center">ДЕЛО ЗАКРЫТО</div>';
+  document.body.appendChild(black);
+  const sound=()=>{
+    try {
+      const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
+      const ctx=new AC(), osc=ctx.createOscillator(), gain=ctx.createGain();
+      osc.type='triangle'; osc.frequency.setValueAtTime(115,ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(48,ctx.currentTime+.16);
+      gain.gain.setValueAtTime(.0001,ctx.currentTime); gain.gain.exponentialRampToValueAtTime(.22,ctx.currentTime+.012); gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.24);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime+.25); setTimeout(()=>ctx.close().catch(()=>{}),500);
+    } catch(e) {}
+  };
+  let ended=false;
+  const animate=(now)=>{
+    const t=Math.min(1,(now-start)/duration), e=t*t*(3-2*t);
+    camera.position.set(cameraStart.x+(target.x+.5-cameraStart.x)*e,cameraStart.y+(target.y+2.4-cameraStart.y)*e,cameraStart.z+(target.z+8.5-cameraStart.z)*e);
+    camera.lookAt(target);
+    if(t<.72){requestAnimationFrame(animate);return;}
+    if(ended)return; ended=true; door.rotation.y=-.15; sound();
+    setTimeout(()=>{black.style.opacity='1';},260);
+    setTimeout(()=>{
+      black.style.pointerEvents='auto';
+      const btn=document.createElement('button'); btn.textContent='ВЕРНУТЬСЯ В ИГРУ';
+      btn.style.cssText='margin-top:24px;padding:13px 20px;border:1px solid #777;border-radius:10px;background:#171717;color:#fff;font-weight:800';
+      btn.onclick=()=>{
+        black.remove(); scene.remove(stage);
+        stage.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});
+        camera.position.copy(cameraStart); camera.rotation.copy(cameraRot); S.playing=oldPlaying;
+        tsgPeterMissionDone=true;
+        try{localStorage.setItem('tsg-peter-mission-v1',JSON.stringify({index:6,done:true}));}catch(e){}
+        if(tsgPeterMissionOverlay){tsgPeterMissionOverlay.style.display='flex';tsgPeterMissionRender();}
+      };
+      black.appendChild(btn);
+    },2200);
   };
   requestAnimationFrame(animate);
 }
