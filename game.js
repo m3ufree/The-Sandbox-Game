@@ -6454,6 +6454,7 @@ function renderPortal() {
     html += '<div class="pt-card gray">🔒 Остальные услуги доступны после регистрации</div>';
   } else {
     html += '<div class="pt-card"><b>ГРАЖДАНИН:</b> ' + p.name + ' <span class="pt-ok">✅</span><br><span class="wf-note">личное дело №' + (1000 + (p.name.length * 731) % 9000) + '-TSG</span></div>';
+    html += '<div class="pt-card" style="border:1px solid #4779a8;background:linear-gradient(135deg,#172b3d,#111b27)"><b>🚨 СПЕЦИАЛЬНОЕ ЗАДАНИЕ · ТЦ «ПЁТР»</b><br><span class="wf-note">Полицейская миссия · Кубитеево → Купино → расследование</span><br><button class="pt-btn" id="pt-peter-mission">▶ АКТИВИРОВАТЬ МИССИЮ</button></div>';
     // Wi-Fi школы
     html += '<div class="pt-card"><b>📶 ЗАЯВКА НА Wi-Fi ШКОЛЫ</b><br>';
     if (p.schoolWifi) html += 'Заявка одобрена ✅<br>Сеть: kupino_school<br>Пароль: <b>ggg11g</b>';
@@ -6501,6 +6502,23 @@ function renderPortal() {
     const pp = portalLoad(); pp.schoolWifi = true; portalSave(pp);
     playPop(); showMsg('🏛 Заявка на Wi-Fi школы одобрена! Пароль в Госпортале');
     renderPortal();
+  });
+  const peterBtn = document.getElementById('pt-peter-mission');
+  if (peterBtn) peterBtn.addEventListener('click', () => {
+    if (S.map !== 'world') { showMsg('Перейди на карту открытого мира, чтобы начать миссию.'); return; }
+    playPop();
+    tsgPeterMissionIndex = 0;
+    tsgPeterMissionDone = false;
+    try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: 0, done: false })); } catch (e) {}
+    tsgPeterMissionWasPlaying = S.playing;
+    closePhone();
+    S.playing = false;
+    if (tsgPeterMissionOverlay) {
+      tsgPeterMissionOverlay.style.display = 'flex';
+      tsgPeterMissionRender();
+    } else {
+      showMsg('Миссия загружается. Открой приложение после перезапуска игры.');
+    }
   });
   const pb = document.getElementById('pt-pass-btn');
   if (pb) pb.addEventListener('click', () => {
