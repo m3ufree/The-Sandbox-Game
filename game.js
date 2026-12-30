@@ -6512,8 +6512,10 @@ function renderPortal() {
     tsgPeterMissionIndex = 0;
     tsgPeterMissionDone = false;
     try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: 0, done: false })); } catch (e) {}
-    tsgPeterMissionWasPlaying = S.playing;
+    // Телефон ставит игру на паузу. Запоминаем состояние после его закрытия,
+    // иначе кат-сцена вернёт S.playing=false и заблокирует всё управление.
     closePhone();
+    tsgPeterMissionWasPlaying = true;
     S.playing = false;
     if (tsgPeterMissionOverlay) {
       tsgPeterMissionOverlay.style.display = 'flex';
