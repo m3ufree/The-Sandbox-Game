@@ -365,6 +365,9 @@ function bfsReach() {
 
 function zoneOf(i, j, map) {
   if (map !== 'world') return map;
+  // Кубитеево занимает южные ряды карты; дорога остаётся по центру.
+  if (j >= 61 && j <= 70) return 'kubiteevoFrozen';
+  if (j >= 71 && j <= 80) return 'kubiteevoHot';
   if (j <= 21) return 'village';
   if (j <= 41) return 'city';
   if (i <= 21) return 'forest';
@@ -450,7 +453,9 @@ function generateGrid(map) {
       if (i > 0 && j > 0 && i < GW - 1 && j < GH - 1) grid[idx(i, j)] = 0;
     }
   } else if (map === 'world') {
-    GW = GH = 61;
+    // Увеличиваем только открытую карту: старые координаты остаются прежними.
+    GW = 61;
+    GH = 81;
     grid = new Uint8Array(GW * GH);
     grid.fill(0);
     // Шоссе Стеклянное - Купино - Филекарл
@@ -524,6 +529,22 @@ function generateGrid(map) {
     for (let j = 42; j < 60; j++) for (let i = 1; i < 60; i++) {
       if (Math.random() < 0.035) grid[idx(i, j)] = 1;
     }
+    // КУБИТЕЕВО (юг): новая страна, дорога Купино—Кубитеево.
+    // Две центральные полосы i=30/31 остаются свободными для шоссе.
+    for (let j = 61; j <= 80; j++) {
+      for (let i = 1; i < 60; i++) {
+        if (i === 30 || i === 31) {
+          grid[idx(i, j)] = 0;
+          continue;
+        }
+        // Север страны — заснеженный биом, юг — жаркий сухой биом.
+        const obstacleChance = j <= 70 ? 0.075 : 0.055;
+        if (Math.random() < obstacleChance) grid[idx(i, j)] = 1;
+      }
+    }
+    // Свободная площадка у въезда и конечной точки дороги.
+    for (let j = 61; j <= 64; j++) for (let i = 26; i <= 35; i++) grid[idx(i, j)] = 0;
+    for (let j = 77; j <= 80; j++) for (let i = 26; i <= 35; i++) grid[idx(i, j)] = 0;
     // кладбище (ограда)
     for (let i = 40; i <= 47; i++) for (let j = 50; j <= 56; j++) {
       const edge = i === 40 || i === 47 || j === 50 || j === 56;
@@ -719,6 +740,30 @@ function setWeather(w, announce) {
   applyAtmosphere();
 }
 
+// Локальный климат Кубитеево не меняет общую погоду Купино.
+let kubiteevoClimateZone = null;
+function updateKubiteevoClimate() {
+  if (S.map !== 'world') {
+    kubiteevoClimateZone = null;
+    return;
+  }
+  const tileZ = Math.floor(player.pos.z / TILE);
+  let climate = null;
+  if (tileZ >= 61 && tileZ <= 70) {
+    climate = { zone: 'frozen', temperature: -25, label: 'Кубитеево · Мороз' };
+  } else if (tileZ >= 71 && tileZ <= 80) {
+    climate = { zone: 'hot', temperature: 35, label: 'Кубитеево · Жара' };
+  }
+  if (!climate) {
+    kubiteevoClimateZone = null;
+    return;
+  }
+  if (kubiteevoClimateZone === climate.zone) return;
+  kubiteevoClimateZone = climate.zone;
+  const temp = climate.temperature > 0 ? '+' + climate.temperature : String(climate.temperature);
+  showMsg('🇰🇺 ' + climate.label + ': ' + temp + '°C');
+}
+
 function updateWeather(dt) {
   if (!scene) return;
   weatherT -= dt;
@@ -805,7 +850,10 @@ function applyAtmosphere() {
 }
 
 function buildWalls(cfg, map) {
-  const zoneTiles = { yard: [], forest: [], city: [], village: [], waste: [] };
+  const zoneTiles = {
+    yard: [], forest: [], city: [], village: [], waste: [],
+    kubiteevoFrozen: [], kubiteevoHot: []
+  };
   const fenceTiles = [];
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
     const v = grid[idx(i, j)];
@@ -817,6 +865,8 @@ function buildWalls(cfg, map) {
   if (zoneTiles.city.length) buildCityBuildings(zoneTiles.city);
   if (zoneTiles.village.length) buildWinterTrees(zoneTiles.village, map === 'world');
   if (zoneTiles.waste.length) buildWasteRocks(zoneTiles.waste);
+  if (zoneTiles.kubiteevoFrozen.length) buildWinterTrees(zoneTiles.kubiteevoFrozen, true);
+  if (zoneTiles.kubiteevoHot.length) buildWasteRocks(zoneTiles.kubiteevoHot);
   if (fenceTiles.length) buildFences(fenceTiles);
 }
 
@@ -2755,6 +2805,25 @@ function buildRoadsAndWinter() {
   wasteGround.position.set(GW * TILE / 2, 0.02, 50.5 * TILE);
   wasteGround.receiveShadow = true;
   worldGroup.add(wasteGround);
+
+  // Кубитеево: отдельные покрытия двух климатических зон.
+  const frozenGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(GW * TILE, 10 * TILE),
+    new THREE.MeshStandardMaterial({ color: 0xcbd8df, roughness: 0.9 })
+  );
+  frozenGround.rotation.x = -Math.PI / 2;
+  frozenGround.position.set(GW * TILE / 2, 0.025, 65.5 * TILE);
+  frozenGround.receiveShadow = true;
+  worldGroup.add(frozenGround);
+
+  const hotGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(GW * TILE, 10 * TILE),
+    new THREE.MeshStandardMaterial({ color: 0xb58a52, roughness: 1 })
+  );
+  hotGround.rotation.x = -Math.PI / 2;
+  hotGround.position.set(GW * TILE / 2, 0.026, 75.5 * TILE);
+  hotGround.receiveShadow = true;
+  worldGroup.add(hotGround);
   // асфальт шоссе
   const roadMat = new THREE.MeshStandardMaterial({ map: makeRoadTexture(), roughness: 0.9 });
   for (const jRow of [20, 40]) {
@@ -2770,6 +2839,37 @@ function buildRoadsAndWinter() {
   roadV.position.set(31 * TILE, 0.045, GH * TILE / 2);
   roadV.receiveShadow = true;
   worldGroup.add(roadV);
+
+  // Дорожный указатель: въезд в Кубитеево и расстояние по маршруту.
+  const signGroup = new THREE.Group();
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x45413a, roughness: 1 });
+  // Текст указателя рисуется на canvas, без внешних изображений и шрифтов.
+  const signTexture = canvasTexture(512, (ctx, size) => {
+    ctx.fillStyle = '#176b3a';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(12, 12, size - 24, size - 24);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 58px Arial';
+    ctx.fillText('КУБИТЕЕВО', size / 2, size * 0.40);
+    ctx.font = 'bold 42px Arial';
+    ctx.fillText('100 КМ', size / 2, size * 0.68);
+  });
+  const signMat = new THREE.MeshStandardMaterial({ map: signTexture, roughness: 0.8 });
+  const postGeo = new THREE.CylinderGeometry(0.09, 0.11, 3.2, 8);
+  for (const x of [31 * TILE - 2.2, 31 * TILE + 2.2]) {
+    const post = new THREE.Mesh(postGeo, postMat);
+    post.position.set(x, 1.6, 61 * TILE + 1.8);
+    signGroup.add(post);
+  }
+  const board = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.25, 0.18), signMat);
+  board.position.set(31 * TILE, 2.65, 61 * TILE + 1.8);
+  signGroup.add(board);
+  worldGroup.add(signGroup);
+
   // Дом Разработчика — детали
   const r = houseRects.find(rr => rr.hi === 7 && rr.hj === 7);
   if (r) buildDevHouseDetails(r);
@@ -12303,6 +12403,7 @@ function loop(now) {
 
   updateSnow(dt);
   updateWeather(dt);
+  if (S.started) updateKubiteevoClimate();
   skyDome.position.copy(camera.position);
   if (skyDome.material.uniforms) skyDome.material.uniforms.sunDir.value.copy(sun.position).normalize();
   if (padState.active && S.started && S.playing && !S.bagOpen) {
