@@ -1213,6 +1213,40 @@ function buildVillageHouses() {
   }
 }
 
+
+function buildKubiteevoDirectorHome() {
+  // Дом директора расположен в южной части Кубитеево.
+  if (!worldGroup || worldGroup.getObjectByName('kubiteevoDirectorHome')) return;
+  const g = new THREE.Group();
+  g.name = 'kubiteevoDirectorHome';
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xb9a58b, roughness: 0.9 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x4b4140, roughness: 0.95 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x253d50, metalness: 0.35, roughness: 0.25, emissive: 0x142535, emissiveIntensity: 0.2 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.18, 9), new THREE.MeshStandardMaterial({ color: 0x76634e }));
+  floor.position.set(0, 0.09, 0); g.add(floor);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(10, 3.2, 0.35), wallMat);
+  back.position.set(0, 1.6, -4.4); g.add(back);
+  const left = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.2, 8.5), wallMat);
+  left.position.set(-4.85, 1.6, 0); g.add(left);
+  const right = left.clone(); right.position.x = 4.85; g.add(right);
+  const frontA = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 0.35), wallMat);
+  frontA.position.set(-3.4, 1.6, 4.4); g.add(frontA);
+  const frontB = frontA.clone(); frontB.position.x = 3.4; g.add(frontB);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.65, 0.35), wallMat);
+  lintel.position.set(0, 2.88, 4.4); g.add(lintel);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.45, 9.8), roofMat);
+  roof.position.set(0, 3.35, 0); g.add(roof);
+  const window1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.15, 0.12), glassMat);
+  window1.position.set(-2.8, 1.95, 4.62); g.add(window1);
+  const window2 = window1.clone(); window2.position.x = 2.8; g.add(window2);
+  const sign = makeSign('ДОМ ДИРЕКТОРА', 0x343b45, 0xffe0a0);
+  sign.scale.set(0.55, 0.55, 1);
+  sign.position.set(0, 4.2, 4.65); g.add(sign);
+  // Южная зона Кубитеево: рядом с трассой, но не на проезжей части.
+  g.position.set(148, 0, 300);
+  worldGroup.add(g);
+}
+
 function buildWorld(map) {
   clearTrafficAI();
   disposeWorld();
@@ -1263,6 +1297,7 @@ function buildWorld(map) {
     buildMyHome();
     buildOktilaevsk();
     buildExecutionBuilding();
+    buildKubiteevoDirectorHome();
     buildChaseLandmarks();
     armGeneratorEvent();
     spawnChickens();
@@ -12510,6 +12545,7 @@ function loop(now) {
     }
   }
 
+  if (tsgPeterMissionButton) tsgPeterMissionButton.style.display = S.started ? 'block' : 'none';
   if (S.started) mpUpdate(dt);
 
   if (sun.castShadow) {
@@ -12563,6 +12599,122 @@ function loop(now) {
   }
   updateTvCss();
 }
+
+
+/* ============================================================
+   TSG STORY MISSION — «ТЦ ПЁТР»
+   Локальная сюжетная миссия, без внешних серверов.
+   ============================================================ */
+const TSG_PETER_MISSION_STEPS = [
+  { title: 'Предыстория · Кубитеево', place: 'Дом директора, Кубитеево', body: 'Кат-сцена за несколько часов до происшествия. Директор нервничает, смотрит на фотографию ТЦ «Пётр» и произносит: «Я ненавижу ТЦ Пётр! Я их ненавижу, я хочу убить их директора!». Затем он надевает одежду в военном стиле и выходит из дома. Подробности подготовки нападения не показываются.', objective: 'Посмотреть вступительную кат-сцену.' },
+  { title: 'Тревога в ТЦ «Пётр»', place: 'Купино · ТЦ «Пётр»', body: 'В торговом центре объявлена чрезвычайная ситуация. Посетители эвакуируются. В звуковом фоне слышны тревожные объявления и отдалённые резкие звуки. Четыре человека оказались затронуты происшествием; диспетчер направляет полицию и скорую помощь.', objective: 'Получить вызов и прибыть к торговому центру.' },
+  { title: 'CCTV · Потеря сигнала', place: 'Комната охраны ТЦ', body: 'На мониторах охраны видны разные зоны торгового центра. На одной записи появляется директор. Слышны тревожные звуки; затем камера повреждается и падает. Изображение пропадает, а монитор показывает CAM 03 — SIGNAL LOST. Остальные камеры продолжают работать.', objective: 'Просмотреть запись системы видеонаблюдения.' },
+  { title: 'Полицейская операция', place: 'ТЦ «Пётр»', body: 'Игрок получает вызов по рации: CODE RED. Игрок — сотрудник полиции. Вместе с коллегами он помогает посетителям покинуть опасную зону, поддерживает безопасный периметр и координируется со спецподразделением. Опасность устраняют подготовленные сотрудники.', objective: 'Помочь эвакуации и дождаться команды полиции.' },
+  { title: 'Задержание', place: 'ТЦ «Пётр» · периметр', body: 'После устранения угрозы директор задержан сотрудниками полиции. Игрок участвует в оформлении задержания и сопровождает подозреваемого к служебному автомобилю. Сцена без рукопашных инструкций и без графических подробностей.', objective: 'Подтвердить задержание и завершить оформление.' },
+  { title: 'Доставка в тюрьму', place: 'Полицейский участок · тюрьма', body: 'Задержанного доставляют в тюрьму. Сотрудники учреждения принимают его и оформляют документы. Материалы происшествия передаются следственным органам.', objective: 'Завершить передачу задержанного.' },
+  { title: 'Судебное решение', place: 'Здание исполнения приговора', body: 'После отдельного судебного разбирательства судья объявляет решение. Игрок телепортируется в уже существующее здание исполнения приговора. Кат-сцена заканчивается затемнением до любых событий исполнения; казнь и жестокие сцены не показываются.', objective: 'Посмотреть финальную судебную кат-сцену.' },
+  { title: 'BODY CAM · EVIDENCE #004', place: 'Полицейский участок', body: 'После операции сотрудники обнаруживают телефон директора. Следователь открывает сохранённую вертикальную видеозапись с интерфейсом BODY CAM — REC. На ней слышны объявления ТЦ и фоновые звуки происшествия; изображение теряет фокус, появляются помехи, затем запись обрывается.', objective: 'Просмотреть запись и сохранить её как улику.' },
+  { title: 'Финальная улика', place: 'Кабинет следователя', body: 'На мониторе появляется: EVIDENCE #004 · BODY CAM RECORDING · LOCATION: ТЦ ПЁТР · STATUS: SAVED. Следователь сохраняет материалы дела. Камера медленно отдаляется от монитора.', objective: 'Завершить расследовательскую часть миссии.' },
+  { title: 'Миссия завершена', place: 'Полицейский участок', body: 'Чрезвычайная ситуация локализована. Материалы переданы следствию. На экране появляется надпись: «Расследование продолжается…».', objective: 'Миссия завершена.' }
+];
+let tsgPeterMissionIndex = -1;
+let tsgPeterMissionDone = false;
+let tsgPeterMissionWasPlaying = false;
+let tsgPeterMissionButton = null;
+let tsgPeterMissionOverlay = null;
+let tsgPeterMissionCard = null;
+
+function tsgPeterMissionTeleportToExecutionBuilding() {
+  if (S.map !== 'world') return;
+  // Координаты внутренней площадки существующего buildExecutionBuilding().
+  player.pos.set(78, EYE_HEIGHT, 138);
+  player.yaw = Math.PI;
+  player.pitch = 0;
+  camera.position.set(player.pos.x, player.pos.y, player.pos.z);
+  camera.rotation.set(0, player.yaw, 0);
+  flashlight.position.copy(camera.position);
+  playerLight.position.copy(camera.position);
+}
+
+function tsgPeterMissionRender() {
+  if (!tsgPeterMissionCard) return;
+  if (tsgPeterMissionIndex < 0) {
+    tsgPeterMissionCard.innerHTML = '<div style="font-size:11px;letter-spacing:1.5px;color:#8fb4d8;font-weight:800">TSG STORY MODE</div><h2 style="margin:8px 0">ТЦ «Пётр»</h2><p>Полицейская сюжетная миссия: Кубитеево → Купино → расследование.</p><p style="color:#aab7c5">Прогресс сохраняется на этом устройстве. Миссия работает офлайн.</p><button id="tsg-peter-next" class="tsg-peter-action">Начать миссию</button>';
+  } else {
+    const st = TSG_PETER_MISSION_STEPS[tsgPeterMissionIndex];
+    const isLast = tsgPeterMissionIndex === TSG_PETER_MISSION_STEPS.length - 1;
+    tsgPeterMissionCard.innerHTML =
+      '<div style="font-size:11px;letter-spacing:1.5px;color:#8fb4d8;font-weight:800">МИССИЯ · ' + (tsgPeterMissionIndex + 1) + '/' + TSG_PETER_MISSION_STEPS.length + '</div>' +
+      '<h2 style="margin:8px 0 4px">' + st.title + '</h2>' +
+      '<div style="font-size:12px;color:#9eafbf;margin-bottom:12px">📍 ' + st.place + '</div>' +
+      '<p style="line-height:1.5">' + st.body + '</p>' +
+      '<div style="margin:14px 0;padding:10px;border-left:3px solid #6ca9e8;background:#182330;border-radius:6px"><b>Задача:</b><br>' + st.objective + '</div>' +
+      (tsgPeterMissionDone ? '<div style="color:#8fe0a4;font-weight:800">✓ МИССИЯ ПРОЙДЕНА</div>' : '') +
+      '<button id="tsg-peter-next" class="tsg-peter-action">' + (isLast ? 'Завершить' : 'Продолжить') + '</button>' +
+      '<div style="font-size:11px;color:#8292a3;margin-top:8px">Кат-сцена сюжетная; опасные события не воспроизводятся интерактивно.</div>';
+  }
+  const next = document.getElementById('tsg-peter-next');
+  if (next) next.addEventListener('click', () => {
+    playClick();
+    if (tsgPeterMissionIndex < 0) {
+      if (S.map !== 'world') { showMsg('Миссия доступна на карте открытого мира.'); return; }
+      tsgPeterMissionDone = false;
+      tsgPeterMissionIndex = 0;
+    } else if (tsgPeterMissionIndex < TSG_PETER_MISSION_STEPS.length - 1) {
+      tsgPeterMissionIndex++;
+      if (tsgPeterMissionIndex === 6) tsgPeterMissionTeleportToExecutionBuilding();
+    } else {
+      tsgPeterMissionDone = true;
+      try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: tsgPeterMissionIndex, done: true })); } catch (e) {}
+      tsgPeterMissionCard.innerHTML = '<div style="font-size:11px;color:#8fb4d8;font-weight:800">TSG STORY MODE</div><h2>Миссия завершена</h2><p>Материалы дела сохранены. Расследование продолжается…</p><button id="tsg-peter-restart" class="tsg-peter-action">Пройти ещё раз</button>';
+      const restart = document.getElementById('tsg-peter-restart');
+      if (restart) restart.addEventListener('click', () => { tsgPeterMissionIndex = -1; tsgPeterMissionDone = false; tsgPeterMissionRender(); });
+      try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: tsgPeterMissionIndex, done: true })); } catch (e) {}
+      return;
+    }
+    try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: tsgPeterMissionIndex, done: false })); } catch (e) {}
+    tsgPeterMissionRender();
+  });
+}
+
+function initTsgPeterMission() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('tsg-peter-mission-v1') || 'null');
+    if (saved && Number.isInteger(saved.index) && saved.index >= 0 && saved.index < TSG_PETER_MISSION_STEPS.length) {
+      tsgPeterMissionIndex = saved.index;
+      tsgPeterMissionDone = !!saved.done;
+    }
+  } catch (e) {}
+  const style = document.createElement('style');
+  style.textContent = '.tsg-peter-launch{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 58px);z-index:45;border:1px solid #5b86b5;border-radius:12px;background:#142334;color:#f4f7fb;padding:10px 13px;font:800 12px Arial;box-shadow:0 4px 18px #0008}.tsg-peter-overlay{position:fixed;inset:0;z-index:1000;background:#05090eeF;display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;font-family:Arial,sans-serif;color:#f1f5f9}.tsg-peter-card{width:min(520px,100%);max-height:82vh;overflow:auto;background:#111b27;border:1px solid #42566d;border-radius:18px;padding:20px;box-shadow:0 20px 70px #000b}.tsg-peter-card p{font-size:14px;color:#d4deea}.tsg-peter-action{width:100%;border:0;border-radius:11px;padding:13px;background:#3978b8;color:white;font-weight:800;font-size:14px;margin-top:8px}.tsg-peter-close{float:right;border:0;border-radius:8px;background:#293747;color:#fff;padding:7px 10px}';
+  document.head.appendChild(style);
+  tsgPeterMissionButton = document.createElement('button');
+  tsgPeterMissionButton.className = 'tsg-peter-launch';
+  tsgPeterMissionButton.textContent = '📋 МИССИЯ: ТЦ ПЁТР';
+  tsgPeterMissionButton.style.display = 'none';
+  document.body.appendChild(tsgPeterMissionButton);
+  tsgPeterMissionOverlay = document.createElement('div');
+  tsgPeterMissionOverlay.className = 'tsg-peter-overlay';
+  tsgPeterMissionOverlay.innerHTML = '<div class="tsg-peter-card"><button class="tsg-peter-close" id="tsg-peter-close">Закрыть ✕</button><div id="tsg-peter-card"></div></div>';
+  document.body.appendChild(tsgPeterMissionOverlay);
+  tsgPeterMissionCard = document.getElementById('tsg-peter-card');
+  const close = () => {
+    tsgPeterMissionOverlay.style.display = 'none';
+    if (S.started) S.playing = tsgPeterMissionWasPlaying;
+  };
+  document.getElementById('tsg-peter-close').addEventListener('click', close);
+  tsgPeterMissionButton.addEventListener('click', () => {
+    if (S.map !== 'world') { showMsg('Перейди на карту открытого мира, чтобы начать миссию.'); return; }
+    tsgPeterMissionWasPlaying = S.playing;
+    S.playing = false;
+    tsgPeterMissionOverlay.style.display = 'flex';
+    tsgPeterMissionRender();
+    playPop();
+  });
+  tsgPeterMissionOverlay.addEventListener('click', e => { if (e.target === tsgPeterMissionOverlay) close(); });
+}
+initTsgPeterMission();
+
 
 buildWorld('world');
 
