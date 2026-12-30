@@ -1,4 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { MistralMission } from './mission_mistral.js';
 
 // ============================================================
 //  THE SANDBOX GAME — maps: yard / forest / city / village
@@ -6455,6 +6456,7 @@ function renderPortal() {
   } else {
     html += '<div class="pt-card"><b>ГРАЖДАНИН:</b> ' + p.name + ' <span class="pt-ok">✅</span><br><span class="wf-note">личное дело №' + (1000 + (p.name.length * 731) % 9000) + '-TSG</span></div>';
     html += '<div class="pt-card" style="border:1px solid #4779a8;background:linear-gradient(135deg,#172b3d,#111b27)"><b>🚨 СПЕЦИАЛЬНОЕ ЗАДАНИЕ · ТЦ «ПЁТР»</b><br><span class="wf-note">Полицейская миссия · Кубитеево → Купино → расследование</span><br><button class="pt-btn" id="pt-peter-mission">▶ АКТИВИРОВАТЬ МИССИЮ</button></div>';
+    html += '<div class="pt-card" style="border:1px solid #9a6acb;background:linear-gradient(135deg,#291c3d,#111b27)"><b>🧠 САТИРИЧЕСКАЯ МИССИЯ · ШТУРМ ОФИСА MISTRAL</b><br><span class="wf-note">Стеклянный офис · боты поддержки · AI Agent · RESET PULSE</span><br><button class="pt-btn" id="pt-mistral-mission">▶ АКТИВИРОВАТЬ МИССИЮ</button></div>';
     // Wi-Fi школы
     html += '<div class="pt-card"><b>📶 ЗАЯВКА НА Wi-Fi ШКОЛЫ</b><br>';
     if (p.schoolWifi) html += 'Заявка одобрена ✅<br>Сеть: kupino_school<br>Пароль: <b>ggg11g</b>';
@@ -6519,6 +6521,17 @@ function renderPortal() {
     } else {
       showMsg('Миссия загружается. Открой приложение после перезапуска игры.');
     }
+  });
+  const mistralBtn = document.getElementById('pt-mistral-mission');
+  if (mistralBtn) mistralBtn.addEventListener('click', () => {
+    if (S.map !== 'world') { showMsg('Перейди на карту открытого мира, чтобы начать миссию.'); return; }
+    playPop();
+    closePhone();
+    S.playing = true;
+    if (!tsgMistralMission) {
+      tsgMistralMission = new MistralMission({ scene, player, showMessage: message => showMsg(message) });
+    }
+    tsgMistralMission.activate();
   });
   const pb = document.getElementById('pt-pass-btn');
   if (pb) pb.addEventListener('click', () => {
@@ -12594,6 +12607,7 @@ function loop(now) {
   if (S.started) updateTSGES(dt);
   if (S.started) updateSchool(dt);
   if (S.started) updatePortalPickup(dt);
+  if (tsgMistralMission) tsgMistralMission.update(dt);
   if (S.started) updateBoss5(dt);
   if (S.started) updateCityFires(dt);
   if (S.started) updateHackUnits(dt);
@@ -12766,6 +12780,7 @@ function initTsgPeterMission() {
   tsgPeterMissionOverlay.addEventListener('click', e => { if (e.target === tsgPeterMissionOverlay) close(); });
 }
 initTsgPeterMission();
+let tsgMistralMission = null;
 
 
 buildWorld('world');
