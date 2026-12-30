@@ -2843,7 +2843,22 @@ function buildRoadsAndWinter() {
   // Дорожный указатель: въезд в Кубитеево и расстояние по маршруту.
   const signGroup = new THREE.Group();
   const postMat = new THREE.MeshStandardMaterial({ color: 0x45413a, roughness: 1 });
-  const signMat = new THREE.MeshStandardMaterial({ color: 0x176b3a, roughness: 0.8 });
+  // Текст указателя рисуется на canvas, без внешних изображений и шрифтов.
+  const signTexture = canvasTexture(512, (ctx, size) => {
+    ctx.fillStyle = '#176b3a';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(12, 12, size - 24, size - 24);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 58px Arial';
+    ctx.fillText('КУБИТЕЕВО', size / 2, size * 0.40);
+    ctx.font = 'bold 42px Arial';
+    ctx.fillText('100 КМ', size / 2, size * 0.68);
+  });
+  const signMat = new THREE.MeshStandardMaterial({ map: signTexture, roughness: 0.8 });
   const postGeo = new THREE.CylinderGeometry(0.09, 0.11, 3.2, 8);
   for (const x of [31 * TILE - 2.2, 31 * TILE + 2.2]) {
     const post = new THREE.Mesh(postGeo, postMat);
@@ -2853,13 +2868,6 @@ function buildRoadsAndWinter() {
   const board = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.25, 0.18), signMat);
   board.position.set(31 * TILE, 2.65, 61 * TILE + 1.8);
   signGroup.add(board);
-  // Простые контрастные полосы делают указатель заметным даже без текстур.
-  const stripe = new THREE.Mesh(
-    new THREE.BoxGeometry(4.5, 0.07, 0.025),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
-  );
-  stripe.position.set(31 * TILE, 2.65, 61 * TILE + 1.69);
-  signGroup.add(stripe);
   worldGroup.add(signGroup);
 
   // Дом Разработчика — детали
