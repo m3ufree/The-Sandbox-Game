@@ -391,7 +391,9 @@ function placeHouse(hi, hj, w, d) {
 }
 
 function generateGrid(map) {
-  const stdW = COLS * 2 + 1;
+  // Открытый мир включает дальние районы и Кубитеево (до j=80).
+  // Отдельные небольшие карты сохраняют стандартную сетку 29×29.
+  const stdW = map === 'world' ? 81 : COLS * 2 + 1;
   if (GW !== stdW || GH !== stdW || grid.length !== stdW * stdW) {
     GW = stdW;
     GH = stdW;
