@@ -12711,34 +12711,77 @@ function tsgPeterMissionRender() {
 }
 
 function tsgPeterMissionPlayIntro() {
-  const scenes = [
-    { head: 'КУБИТЕЕВО · НЕСКОЛЬКО ЧАСОВ РАНЬШЕ', body: 'Камера показывает дом директора. Он выходит из дома, и кадр постепенно затемняется.' },
-    { head: 'КУПИНО · ТЦ «ПЁТР»', body: 'Камера переносится к торговому центру. Внутри начинается эвакуация, на экране появляется тревожное оповещение.' },
-    { head: 'ПОЛИЦИЯ · ВХОДЯЩИЙ ВЫЗОВ', body: 'На служебном телефоне появляется вызов: «ТЦ ПЁТР · ТРЕБУЕТСЯ ПОМОЩЬ». Игрок заступает на полицейское задание.' }
-  ];
-  let n = 0;
-  const showScene = () => {
-    if (!tsgPeterMissionOverlay || tsgPeterMissionOverlay.style.display === 'none') return;
-    const scene = scenes[n];
-    tsgPeterMissionCard.innerHTML =
-      '<div style="font-size:11px;letter-spacing:2px;color:#8fb4d8;font-weight:800">TSG CINEMATIC · ' + (n + 1) + '/3</div>' +
-      '<h2 style="margin:14px 0">' + scene.head + '</h2>' +
-      '<p style="line-height:1.7;min-height:76px">' + scene.body + '</p>' +
-      '<button id="tsg-peter-skip" class="tsg-peter-action">Пропустить кат-сцену</button>';
-    const skip = document.getElementById('tsg-peter-skip');
-    if (skip) skip.addEventListener('click', finish);
-    n++;
-    if (n < scenes.length) tsgPeterMissionIntroTimer = setTimeout(showScene, 2600);
-    else tsgPeterMissionIntroTimer = setTimeout(finish, 2600);
-  };
-  const finish = () => {
-    if (tsgPeterMissionIntroTimer) clearTimeout(tsgPeterMissionIntroTimer);
-    tsgPeterMissionIntroTimer = null;
+  // Настоящая 3D-кат-сцена: директор выходит из своего дома в Кубитеево
+  // и пешком направляется к ТЦ «Пётр». Опасные действия не показываются.
+  if (S.map !== 'world') {
+    showMsg('Миссия доступна на карте открытого мира.');
+    return;
+  }
+  const home = new THREE.Vector3(148, 0, 304.6);
+  const mallGate = new THREE.Vector3(40, 0, 119.5);
+  const actor = new THREE.Group();
+  const coat = new THREE.MeshStandardMaterial({ color: 0x343b48, roughness: 0.8 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xd9b69b, roughness: 0.9 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.25, 0.42), coat);
+  body.position.y = 1.05;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), skin);
+  head.position.y = 1.86;
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.75, 0.28), coat);
+  const legR = legL.clone();
+  legL.position.set(-0.2, 0.38, 0);
+  legR.position.set(0.2, 0.38, 0);
+  actor.add(body, head, legL, legR);
+  actor.position.copy(home);
+  scene.add(actor);
+
+  const oldPlaying = S.playing;
+  S.playing = false;
+  if (tsgPeterMissionOverlay) tsgPeterMissionOverlay.style.display = 'none';
+  const oldCameraPosition = camera.position.clone();
+  const oldCameraRotation = camera.rotation.clone();
+  const duration = 18000;
+  const startedAt = performance.now();
+  showMsg('🎬 КАТ-СЦЕНА: ДОМ ДИРЕКТОРА · КУБИТЕЕВО');
+  showMsg('Директор выходит из дома и направляется в сторону Купино.');
+
+  const animate = (now) => {
+    const t = Math.min(1, (now - startedAt) / duration);
+    const eased = t * t * (3 - 2 * t);
+    actor.position.lerpVectors(home, mallGate, eased);
+    actor.rotation.y = Math.atan2(mallGate.x - home.x, -(mallGate.z - home.z));
+    const step = Math.sin((now - startedAt) * 0.012) * 0.28;
+    legL.rotation.x = step;
+    legR.rotation.x = -step;
+    const camTarget = actor.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+    const camOffset = new THREE.Vector3(7, 5, 10);
+    camera.position.copy(actor.position).add(camOffset);
+    camera.lookAt(camTarget);
+    if (t < 1) {
+      requestAnimationFrame(animate);
+      return;
+    }
+    scene.remove(actor);
+    actor.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
+    // Игрок встречает продолжение миссии у ТЦ «Пётр».
+    player.pos.set(40, EYE_HEIGHT, 127);
+    player.yaw = 0;
+    player.pitch = 0;
+    camera.position.set(player.pos.x, player.pos.y, player.pos.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(0, player.yaw, 0);
+    flashlight.position.copy(camera.position);
+    playerLight.position.copy(camera.position);
+    S.playing = oldPlaying;
     tsgPeterMissionIndex = 1;
     try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: 1, done: false })); } catch (e) {}
+    showMsg('📍 Директор дошёл до ТЦ «Пётр». Поступил вызов полиции.');
+    if (tsgPeterMissionOverlay) tsgPeterMissionOverlay.style.display = 'flex';
     tsgPeterMissionRender();
   };
-  showScene();
+  requestAnimationFrame(animate);
 }
 
 function initTsgPeterMission() {
