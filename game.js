@@ -6515,7 +6515,7 @@ function renderPortal() {
     S.playing = false;
     if (tsgPeterMissionOverlay) {
       tsgPeterMissionOverlay.style.display = 'flex';
-      tsgPeterMissionRender();
+      tsgPeterMissionPlayIntro();
     } else {
       showMsg('Миссия загружается. Открой приложение после перезапуска игры.');
     }
@@ -12638,6 +12638,7 @@ const TSG_PETER_MISSION_STEPS = [
 let tsgPeterMissionIndex = -1;
 let tsgPeterMissionDone = false;
 let tsgPeterMissionWasPlaying = false;
+let tsgPeterMissionIntroTimer = null;
 let tsgPeterMissionButton = null;
 let tsgPeterMissionOverlay = null;
 let tsgPeterMissionCard = null;
@@ -12695,6 +12696,37 @@ function tsgPeterMissionRender() {
   });
 }
 
+function tsgPeterMissionPlayIntro() {
+  const scenes = [
+    { head: 'КУБИТЕЕВО · НЕСКОЛЬКО ЧАСОВ РАНЬШЕ', body: 'Камера показывает дом директора. Он выходит из дома, и кадр постепенно затемняется.' },
+    { head: 'КУПИНО · ТЦ «ПЁТР»', body: 'Камера переносится к торговому центру. Внутри начинается эвакуация, на экране появляется тревожное оповещение.' },
+    { head: 'ПОЛИЦИЯ · ВХОДЯЩИЙ ВЫЗОВ', body: 'На служебном телефоне появляется вызов: «ТЦ ПЁТР · ТРЕБУЕТСЯ ПОМОЩЬ». Игрок заступает на полицейское задание.' }
+  ];
+  let n = 0;
+  const showScene = () => {
+    if (!tsgPeterMissionOverlay || tsgPeterMissionOverlay.style.display === 'none') return;
+    const scene = scenes[n];
+    tsgPeterMissionCard.innerHTML =
+      '<div style="font-size:11px;letter-spacing:2px;color:#8fb4d8;font-weight:800">TSG CINEMATIC · ' + (n + 1) + '/3</div>' +
+      '<h2 style="margin:14px 0">' + scene.head + '</h2>' +
+      '<p style="line-height:1.7;min-height:76px">' + scene.body + '</p>' +
+      '<button id="tsg-peter-skip" class="tsg-peter-action">Пропустить кат-сцену</button>';
+    const skip = document.getElementById('tsg-peter-skip');
+    if (skip) skip.addEventListener('click', finish);
+    n++;
+    if (n < scenes.length) tsgPeterMissionIntroTimer = setTimeout(showScene, 2600);
+    else tsgPeterMissionIntroTimer = setTimeout(finish, 2600);
+  };
+  const finish = () => {
+    if (tsgPeterMissionIntroTimer) clearTimeout(tsgPeterMissionIntroTimer);
+    tsgPeterMissionIntroTimer = null;
+    tsgPeterMissionIndex = 1;
+    try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: 1, done: false })); } catch (e) {}
+    tsgPeterMissionRender();
+  };
+  showScene();
+}
+
 function initTsgPeterMission() {
   try {
     const saved = JSON.parse(localStorage.getItem('tsg-peter-mission-v1') || 'null');
@@ -12717,6 +12749,8 @@ function initTsgPeterMission() {
   document.body.appendChild(tsgPeterMissionOverlay);
   tsgPeterMissionCard = document.getElementById('tsg-peter-card');
   const close = () => {
+    if (tsgPeterMissionIntroTimer) clearTimeout(tsgPeterMissionIntroTimer);
+    tsgPeterMissionIntroTimer = null;
     tsgPeterMissionOverlay.style.display = 'none';
     if (S.started) S.playing = tsgPeterMissionWasPlaying;
   };
