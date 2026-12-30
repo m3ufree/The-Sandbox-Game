@@ -12668,7 +12668,7 @@ function tsgPeterMissionRender() {
       try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: tsgPeterMissionIndex, done: true })); } catch (e) {}
       tsgPeterMissionCard.innerHTML = '<div style="font-size:11px;color:#8fb4d8;font-weight:800">TSG STORY MODE</div><h2>Миссия завершена</h2><p>Материалы дела сохранены. Расследование продолжается…</p><button id="tsg-peter-restart" class="tsg-peter-action">Пройти ещё раз</button>';
       const restart = document.getElementById('tsg-peter-restart');
-      if (restart) restart.addEventListener('click', () => { tsgPeterMissionIndex = -1; tsgPeterMissionDone = false; tsgPeterMissionRender(); });
+      if (restart) restart.addEventListener('click', () => { tsgPeterMissionIndex = -1; tsgPeterMissionDone = false; try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: -1, done: false })); } catch (e) {} tsgPeterMissionRender(); });
       try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: tsgPeterMissionIndex, done: true })); } catch (e) {}
       return;
     }
