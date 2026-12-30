@@ -12693,6 +12693,9 @@ function tsgPeterMissionRender() {
       if (S.map !== 'world') { showMsg('Миссия доступна на карте открытого мира.'); return; }
       tsgPeterMissionDone = false;
       tsgPeterMissionIndex = 0;
+      try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: 0, done: false })); } catch (e) {}
+      tsgPeterMissionPlayIntro();
+      return;
     } else if (tsgPeterMissionIndex < TSG_PETER_MISSION_STEPS.length - 1) {
       tsgPeterMissionIndex++;
       if (tsgPeterMissionIndex === 6) tsgPeterMissionTeleportToExecutionBuilding();
@@ -12769,7 +12772,7 @@ function tsgPeterMissionPlayIntro() {
     camera.rotation.set(0, player.yaw, 0);
     flashlight.position.copy(camera.position);
     playerLight.position.copy(camera.position);
-    S.playing = oldPlaying;
+    S.playing = tsgPeterMissionWasPlaying;
     tsgPeterMissionIndex = 1;
     try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: 1, done: false })); } catch (e) {}
     showMsg('📍 Директор дошёл до ТЦ «Пётр». Поступил вызов полиции.');
