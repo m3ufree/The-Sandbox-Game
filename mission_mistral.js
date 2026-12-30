@@ -147,11 +147,19 @@ export class MistralMission {
     this.stage = 0;
     this.seconds = 10;
     // Создаём офис рядом с игроком, не перестраивая основную карту.
-    this.base.set(this.player.pos.x, 0, this.player.pos.z);
+    // Ставим офис перед игроком, а самого игрока — снаружи перед входом.
+    // Так здание не появляется вокруг камеры и его видно сразу после запуска.
+    const forwardX = -Math.sin(this.player.yaw || 0);
+    const forwardZ = -Math.cos(this.player.yaw || 0);
+    this.base.set(
+      this.player.pos.x + forwardX * 18,
+      0,
+      this.player.pos.z + forwardZ * 18
+    );
     this.root.position.copy(this.base);
     this.root.visible = true;
-    this.player.pos.set(this.base.x, 1.7, this.base.z + 7);
-    this.player.yaw = Math.PI;
+    this.player.pos.set(this.base.x, 1.7, this.base.z + 14);
+    this.player.yaw = 0;
     this.player.pitch = 0;
     this.makeHud();
     window.addEventListener('keydown', this.onKey);
