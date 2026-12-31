@@ -11,19 +11,29 @@
   html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'Arial Black', 'Segoe UI', Arial, sans-serif; }
   #game-canvas { display: block; }
 
-  /* Smart TV (ULTRA TV) */
-  #smarttv-overlay { z-index: 40; }
-  #smarttv-body { width: min(560px, 94vw); max-height: 86vh; background: #0b0d12; border: 2px solid #223244; border-radius: 12px; box-shadow: 0 0 40px #000; display: flex; flex-direction: column; overflow: hidden; }
-  #smarttv-head { display: flex; justify-content: space-between; padding: 10px 14px; background: #10141c; color: #7fd0ff; font: bold 13px 'Courier New',monospace; letter-spacing: 0.08em; }
-  #smarttv-view { flex: 1; overflow-y: auto; padding: 14px; }
-  #smarttv-foot { display: flex; gap: 8px; padding: 10px 14px; background: #10141c; }
-  #smarttv-foot button { flex: 1; background: #16202e; color: #cfe6ff; border: 1px solid #2a3c52; border-radius: 6px; padding: 8px; font: bold 12px 'Courier New',monospace; cursor: pointer; }
-  .stv-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .stv-tile { background: linear-gradient(160deg,#141c28,#0d1119); border: 1px solid #24344a; border-radius: 10px; padding: 16px 8px; cursor: pointer; text-align: center; transition: transform .08s, border-color .08s; }
-  .stv-tile:hover { border-color: #37a6ff; transform: translateY(-2px); }
-  .stv-ticon { font-size: 30px; }
-  .stv-tname { color: #e8f2ff; font: bold 13px Arial; margin-top: 6px; }
-  .stv-tsub { color: #6a7f96; font: 10px 'Courier New',monospace; margin-top: 3px; }
+  /* Smart TV — Google TV-inspired full-screen launcher */
+  #smarttv-overlay { z-index: 40; padding: 3vh 3vw; background: radial-gradient(ellipse at 70% 0%,#263c59 0%,#101722 45%,#080b11 100%); }
+  #smarttv-body { width: min(1120px,96vw); height: min(760px,94vh); background: #101722; border: 1px solid #34465d; border-radius: 22px; box-shadow: 0 24px 80px #000b; display: flex; flex-direction: column; overflow: hidden; text-align:left; }
+  #smarttv-head { display: flex; justify-content: space-between; align-items:center; padding: 18px 26px; background: #121b29; color: #dceaff; font: bold 14px Arial,sans-serif; letter-spacing: .04em; }
+  #smarttv-view { flex: 1; overflow-y: auto; padding: 24px 28px; }
+  #smarttv-foot { display: flex; gap: 10px; padding: 12px 18px; background: #121b29; }
+  #smarttv-foot button { flex: 1; background: #243247; color: #e4efff; border: 1px solid #435a77; border-radius: 10px; padding: 11px; font: bold 12px Arial,sans-serif; cursor: pointer; }
+  .stv-hero { min-height:170px; padding:24px; border-radius:18px; background:linear-gradient(100deg,#203f62,#245d78 55%,#5a477f); display:flex; flex-direction:column; align-items:flex-start; justify-content:center; margin-bottom:24px; }
+  .stv-kicker,.stv-section-title { color:#9bb6d5; font:bold 11px Arial,sans-serif; letter-spacing:.16em; }
+  .stv-hero-title { color:white; font:bold clamp(22px,4vw,36px) Arial,sans-serif; margin-top:10px; }
+  .stv-hero-sub { color:#d5e6f7; font:13px Arial,sans-serif; margin-top:7px; }
+  .stv-hero-btn { margin-top:16px; border:0; border-radius:18px; padding:10px 18px; background:#fff; color:#172335; font:bold 12px Arial; cursor:pointer; }
+  .stv-section-title { margin:18px 0 12px; color:#dce8f8; }
+  .stv-tiles { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 12px; }
+  .stv-tile { min-height:116px; background: linear-gradient(160deg,#26364b,#1a2637); border: 1px solid #3b506b; border-radius: 14px; padding: 16px 10px; cursor: pointer; text-align: left; display:flex; flex-direction:column; align-items:flex-start; transition: transform .08s,border-color .08s; }
+  .stv-tile:hover { border-color: #8bc7ff; transform: translateY(-2px); }
+  .stv-tile.stv-featured { background:linear-gradient(145deg,#285f80,#273e65); }
+  .stv-ticon { font-size: 28px; }
+  .stv-tname { color: #f0f6ff; font: bold 14px Arial; margin-top: 9px; }
+  .stv-tsub { color: #a9bad0; font: 11px Arial,sans-serif; margin-top: 4px; }
+  .stv-recommend { display:flex;align-items:center;gap:14px;padding:15px 18px;background:#1a2636;border:1px solid #34465d;border-radius:14px;color:#fff; }
+  .stv-recommend>span {font-size:30px}.stv-recommend b,.stv-recommend small{display:block}.stv-recommend small{color:#a9bad0;margin-top:5px;font:12px Arial;}
+  @media(max-width:600px){#smarttv-overlay{padding:1vh 1vw}#smarttv-body{width:98vw;height:98vh;border-radius:14px}#smarttv-view{padding:14px}.stv-hero{min-height:145px;padding:17px}#smarttv-head{padding:13px 15px}}
   .stv-info { color: #54697f; font: 10px 'Courier New',monospace; text-align: center; margin-top: 12px; }
   .stv-plrow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .stv-pl { background: #16202e; color: #9fb6cc; border: 1px solid #2a3c52; border-radius: 6px; padding: 6px 10px; font: bold 11px 'Courier New',monospace; cursor: pointer; }
@@ -649,7 +659,7 @@
 
 <div id="smarttv-overlay" class="overlay hidden">
   <div id="smarttv-body">
-    <div id="smarttv-head"><span>📺 ULTRA TV · SMART TV</span><span id="smarttv-status">TSG 5G</span></div>
+    <div id="smarttv-head"><span>📺 TSG SMART TV</span><span id="smarttv-status">TSG 5G</span></div>
     <div id="smarttv-view"></div>
     <div id="smarttv-foot"><button id="smarttv-home">🏠 HOME</button><button id="smarttv-back">◀ НАЗАД</button><button id="smarttv-off">⏻ ВЫКЛ ТЕЛЕВИЗОР</button></div>
   </div>
@@ -786,7 +796,7 @@
   }
 })();
 </script>
-<script type="module" src="game.js?v=130"></script>
+<script type="module" src="game.js?v=131"></script>
 <div id="boss-frame-wrap"><iframe id="boss-frame" src="about:blank" allow="fullscreen"></iframe></div>
 <button id="boss-frame-close">✖ ВЫЙТИ</button>
 </body>
