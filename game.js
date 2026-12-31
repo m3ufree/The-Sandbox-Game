@@ -5105,6 +5105,7 @@ function buildKupinoLandmarks() {
     // Ряд гаражей с отдельными воротами.
     const garageMat = new THREE.MeshStandardMaterial({ color: 0x777d83, roughness: 0.9 });
     const garageDoorMat = new THREE.MeshStandardMaterial({ color: 0x343b43, roughness: 0.85 });
+    const garageRoofMat = new THREE.MeshStandardMaterial({ color: 0x454c55, roughness: 0.8 });
     for (let i = 0; i < 4; i++) {
       const gx = 203 + i * 5.1;
       const garage = new THREE.Group();
@@ -5112,7 +5113,7 @@ function buildKupinoLandmarks() {
       shell.position.y = 1.8;
       const gDoor = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.65, 0.14), garageDoorMat);
       gDoor.position.set(0, 1.35, 2.67);
-      const gRoof = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.25, 5.5), roofMat);
+      const gRoof = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.25, 5.5), garageRoofMat);
       gRoof.position.y = 3.72;
       garage.add(shell, gDoor, gRoof);
       garage.position.set(gx, 0, 216);
