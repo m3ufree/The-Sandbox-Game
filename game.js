@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { MistralMission } from './mission_mistral.js?v=2';
+import { createMopMirrorEvent } from './event_mop_mirror.js?v=1';
 
 // ============================================================
 //  THE SANDBOX GAME — maps: yard / forest / city / village
@@ -306,6 +307,7 @@ let spawnedGroup = null;
 let objects = [];
 let uidCounter = 1;
 let builtMap = null;
+let mopMirrorEvent = null;
 const houseRects = [];
 const windowMats = [];
 
@@ -1249,6 +1251,7 @@ function buildKubiteevoDirectorHome() {
 }
 
 function buildWorld(map) {
+  if (mopMirrorEvent) { mopMirrorEvent.dispose(); mopMirrorEvent = null; }
   clearTrafficAI();
   disposeWorld();
   clearChickens();
@@ -1329,6 +1332,9 @@ function buildWorld(map) {
   player.yaw = Math.PI * 0.75;
   player.pitch = 0;
   builtMap = map;
+  if (map === 'world') {
+    mopMirrorEvent = createMopMirrorEvent({ THREE, parent: worldGroup, getPlayerPosition: () => player.pos, showMessage: showMsg });
+  }
 
   if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnFtsgWorkers(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); spawnChase(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
@@ -12129,6 +12135,7 @@ const SHOP = [
   { id: 'kuku', name: 'КОМБО «КУКУШНИК»', desc: 'костюм курицы + пистолет «Я дебил» (стреляет курицами)', price: 2000 },
   { id: 'police', name: 'КОМБО «ПОЛИЦИЯ»', desc: 'форма + пистолет + наручники (копы не трогают)', price: 3400 },
   { id: 'gerda', name: 'ГЕРДА ГОМБГУМ', desc: 'скин + дробовик + 1000 монет', price: 100, once: true },
+  { id: 'mirror', name: '🪞 ЗЕРКАЛО ДЛЯ ДОМА', desc: 'Новое зеркало для дома в Стеклянном', price: 80 },
   { id: 'monster', name: '🥤 MONSTER DRINK', desc: 'ускорение 30 сек (39 банок = кома?)', price: 25, food: true },
   { id: 'lime', name: '🍋 LIME JUICE', desc: 'восстанавливает 50 HP', price: 15, food: true },
   { id: 'limonad', name: '🍾 ЛИМОНАД', desc: 'лёгкий бафф скорости 60 сек', price: 10, food: true },
@@ -12144,6 +12151,10 @@ function giveItem(id) {
 function saveOwned() { try { localStorage.setItem('tsg-owned', JSON.stringify(OWNED)); } catch (e) {} }
 function buyCombo(item) {
   if (item.food) { buyFood(item); return; }
+  if (item.id === 'mirror' && (!mopMirrorEvent || !mopMirrorEvent.canBuyMirror(player.pos))) {
+    showMsg('🪞 Зеркало можно купить только после поломки и в магазине Купино.');
+    return;
+  }
   if (item.once && OWNED.gerda) { showMsg('🧴 Герда уже была. Одноразово!'); return; }
   if (OWNED[item.id]) { showMsg('Уже куплено!'); return; }
   if (coins < item.price) { showMsg('🪙 Не хватает монет: нужно ' + item.price + ', у тебя ' + coins); return; }
@@ -12154,6 +12165,7 @@ function buyCombo(item) {
   updateCoinsHud();
   renderShop();
   playPoof();
+  if (item.id === 'mirror') { mopMirrorEvent.markPurchased(); return; }
   if (item.id === 'maniac') { giveItem('machete'); showMsg('💀 МАНЬЯК! Мачете в рюкзаке. NPC тебя боятся!'); }
   if (item.id === 'kuku') { giveItem('pistol-debil'); showMsg('🐔 КУКУШНИК! Пистолет «Я дебил» — стреляет резиновыми курицами!'); }
   if (item.id === 'police') { giveItem('gun-pistol'); showMsg('👮 ПОЛИЦИЯ! Копы считают тебя своим. Пистолет в рюкзаке.'); }
@@ -12700,6 +12712,7 @@ function loop(now) {
       updateProjectiles(dt);
       updateKbRain(dt);
       updateFX(dt);
+      if (mopMirrorEvent && S.map === 'world' && !S.driving) mopMirrorEvent.update(dt, player.pos);
       ozCd = Math.max(0, ozCd - dt);
       if (S.gameOn && S.tvObj) updateTvGame(dt);
       if (S.tvChan === 'news' && S.tvObj) updateNews(dt);
