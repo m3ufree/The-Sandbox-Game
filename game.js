@@ -1,6 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { MistralMission } from './mission_mistral.js?v=2';
 import { createMopMirrorEvent } from './event_mop_mirror.js?v=1';
+import { createAndroid19TvEvent } from './event_tv_android19.js?v=1';
 
 // ============================================================
 //  THE SANDBOX GAME — maps: yard / forest / city / village
@@ -308,6 +309,7 @@ let objects = [];
 let uidCounter = 1;
 let builtMap = null;
 let mopMirrorEvent = null;
+let android19TvEvent = null;
 const houseRects = [];
 const windowMats = [];
 
@@ -1255,6 +1257,7 @@ function buildKubiteevoDirectorHome() {
 
 function buildWorld(map) {
   if (mopMirrorEvent) { mopMirrorEvent.dispose(); mopMirrorEvent = null; }
+  if (android19TvEvent) { android19TvEvent.dispose(); android19TvEvent = null; }
   clearTrafficAI();
   disposeWorld();
   clearChickens();
@@ -1337,6 +1340,7 @@ function buildWorld(map) {
   builtMap = map;
   if (map === 'world') {
     mopMirrorEvent = createMopMirrorEvent({ THREE, parent: worldGroup, getPlayerPosition: () => player.pos, showMessage: showMsg });
+    android19TvEvent = createAndroid19TvEvent({ THREE, parent: worldGroup, showMessage: showMsg, isPlaying: () => S.playing, setPlaying: value => { S.playing = value; } });
   }
 
   if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnFtsgWorkers(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); spawnChase(); }
@@ -7903,6 +7907,7 @@ document.getElementById('btn-shout').addEventListener('touchstart', (e) => {
 btnCar.addEventListener('touchstart', (e) => {
   e.preventDefault();
   if (!S.playing) return;
+  if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return;
   if (S.driving) { exitCar(); return; }
   const c = nearestCar(9);
   if (c) { enterCar(c); return; }
@@ -8023,7 +8028,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -12815,6 +12820,7 @@ function loop(now) {
       updateKbRain(dt);
       updateFX(dt);
       if (mopMirrorEvent && S.map === 'world' && !S.driving) mopMirrorEvent.update(dt, player.pos);
+  if (android19TvEvent && S.map === 'world' && S.started) android19TvEvent.update(dt, player.pos);
       ozCd = Math.max(0, ozCd - dt);
       if (S.gameOn && S.tvObj) updateTvGame(dt);
       if (S.tvChan === 'news' && S.tvObj) updateNews(dt);
