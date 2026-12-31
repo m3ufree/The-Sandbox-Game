@@ -1040,6 +1040,9 @@ function addVillageProps(zone) {
 
 const HOUSE_WALLS = [0xcfc3a8, 0xb8c0a8, 0xc9a88a, 0xb0a494, 0xd8cdb4];
 const ROOF_COLS = [0x6b3a2e, 0x4a4a52, 0x5a4632, 0x3e4a3e];
+// Общий резервный материал: защищает редкие/старые вызовы крыш,
+// где roofMat используется без локального объявления.
+const roofMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.9 });
 
 function addHouseFurniture(g, r) {
   const W = r.w * TILE, D = r.d * TILE;
@@ -12233,7 +12236,7 @@ function renderShop() {
     const row = document.createElement('div');
     row.className = 'bag-row';
     const owned = !item.food && (OWNED[item.id] || (item.once && OWNED.gerda));
-    row.innerHTML = '<span>' + (item.id === 'maniac' ? '💀' : item.id === 'kuku' ? '🐔' : item.id === 'police' ? '👮' : '🧴') + '</span>' +
+    row.innerHTML = '<span>' + (item.id === 'maniac' ? '💀' : item.id === 'kuku' ? '🐔' : item.id === 'police' ? '👮' : item.id === 'mirror' ? '🪞' : '🧴') + '</span>' +
       '<span>' + item.name + '<br><small style="color:#8a847a;font-size:10px;">' + item.desc + '</small></span>' +
       '<span class="cnt">' + (owned ? '✅' : '🪙' + item.price) + '</span>' +
       '<span class="add">' + (owned ? 'КУПЛЕНО' : 'КУПИТЬ') + '</span>';
