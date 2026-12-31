@@ -7966,6 +7966,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyX') deleteAimed();
   if (e.code === 'KeyE') { if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
+    if (!hasTvRemote) { showMsg('📺 Нужен пульт из рюкзака.'); return; }
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
     else if (e.code === 'KeyC' && S.tvObj) { if (S.tvChan === 'tvcable') tvcNextChannel(S.tvObj); else watchTv(S.tvObj); }
@@ -11036,6 +11037,7 @@ function startVideoMode(o, p) {
 }
 
 function watchTv(o) {
+  if (!hasTvRemote) { showMsg('📺 Без пульта телевизор не управляется. Открой рюкзак и возьми пульт.'); return; }
   if (o.smart) { smartTvToggle(o); return; }
   const p = parseVideo(o.url);
   if (S.tvObj !== o) {
@@ -11086,6 +11088,7 @@ function sleepNow() {
 }
 
 function setTvLink(o) {
+  if (!hasTvRemote) { showMsg('📺 Нужен пульт для управления телевизором.'); return; }
   const u = window.prompt('Ссылка на видео (YouTube или mp4):', o.url || '');
   if (u === null) return;
   const t = u.trim();
@@ -11220,6 +11223,7 @@ function smartTvClose(silent) {
   }
 }
 function smartTvToggle(o) {
+  if (!hasTvRemote) { showMsg('📺 Нужен пульт! Он лежит в рюкзаке.'); return; }
   if (!smartOverlay.classList.contains('hidden')) { smartTvClose(); return; }
   if (S.tvObj !== o) stopTvScreen();
   smartTvOpen(o);
@@ -11363,30 +11367,32 @@ function smartTvRender() {
 }
 
 function smartTvRenderHome() {
-  const d = document.createElement('div');
-  d.className = 'stv-tiles';
+  smartView.innerHTML = '';
+  const hero = document.createElement('section');
+  hero.className = 'stv-hero';
+  hero.innerHTML = '<div class="stv-kicker">SMART TV · ДЛЯ ТЕБЯ</div><div class="stv-hero-title">СМОТРИ. ИГРАЙ. ОТКРЫВАЙ.</div><div class="stv-hero-sub">ТВ-платформа TSG в стиле Google TV</div>';
+  const heroBtn = document.createElement('button');
+  heroBtn.className = 'stv-hero-btn'; heroBtn.textContent = '▶ ОТКРЫТЬ TVCABLE';
+  heroBtn.addEventListener('click', () => { smartViewName = 'tvcable'; smartTvRender(); });
+  hero.appendChild(heroBtn); smartView.appendChild(hero);
+  const section = document.createElement('div'); section.className = 'stv-section-title'; section.textContent = 'ВАШИ ПРИЛОЖЕНИЯ'; smartView.appendChild(section);
+  const d = document.createElement('div'); d.className = 'stv-tiles';
   const noSig = netRegion() === 'pripolsha' && war.occupied !== 'pripolsha';
-  const mk = (icon, label, sub, fn) => {
-    const t = document.createElement('div');
-    t.className = 'stv-tile';
-    t.innerHTML = '<div class="stv-ticon">' + icon + '</div><div class="stv-tname">' + label + '</div><div class="stv-tsub">' + sub + '</div>';
-    t.addEventListener('click', fn);
-    d.appendChild(t);
+  const mk = (icon, label, sub, fn, cls) => {
+    const t = document.createElement('button'); t.type = 'button'; t.className = 'stv-tile' + (cls ? ' '+cls : '');
+    t.innerHTML = '<span class="stv-ticon">' + icon + '</span><span class="stv-tname">' + label + '</span><span class="stv-tsub">' + sub + '</span>';
+    t.addEventListener('click', fn); d.appendChild(t);
   };
   const cached = tvcState.cache[smartTvSt.pl];
-  mk('📺', 'TVCable', noSig ? 'Нет сигнала' : (cached ? cached.length + ' каналов' : 'кабельное ТВ'), () => { smartViewName = 'tvcable'; smartTvRender(); });
-  mk('📢', 'Новости', '12.0 Новости игры', () => {
-    if (netRegion() === 'pripolsha' && war.occupied !== 'pripolsha') { showMsg('📺 Нет сигнала TVCable'); return; }
-    smartTvClose();
-    startNewsMode(smartObj);
-    showMsg('📢 12.0 НОВОСТИ · C — след. канал');
-  });
-  mk('⚙️', 'Настройки', 'громкость · источник · Wi-Fi', () => { smartViewName = 'settings'; smartTvRender(); });
+  mk('📺','TVCable',noSig?'Нет сигнала':(cached?cached.length+' каналов':'Прямой эфир'),()=>{smartViewName='tvcable';smartTvRender();},'stv-featured');
+  mk('📢','Новости','Новости TSG',()=>{if(noSig){showMsg('📺 Нет сигнала');return;}smartTvClose();startNewsMode(smartObj);showMsg('📢 12.0 НОВОСТИ');});
+  mk('🎮','Игры','Подключённая приставка',()=>{if(!nearestConsoleTo(smartObj)){showMsg('🎮 Поставь приставку рядом с телевизором');return;}smartTvClose();startGameMode(smartObj);});
+  mk('🔗','Видео','Открыть ссылку YouTube / MP4',()=>{setTvLink(smartObj);const p=parseVideo(smartObj.url);if(p){smartTvClose();startVideoMode(smartObj,p);}});
+  mk('⚙️','Настройки','Сеть и громкость',()=>{smartViewName='settings';smartTvRender();});
   smartView.appendChild(d);
-  const info = document.createElement('div');
-  info.className = 'stv-info';
-  info.textContent = 'ULTRA TV 4K · SmartTSG 5.0 · ' + smartRegionName() + (noSig ? ' · 📺 Нет сигнала TVCable' : ' · 📺 TVCable: OK');
-  smartView.appendChild(info);
+  const rowTitle=document.createElement('div');rowTitle.className='stv-section-title';rowTitle.textContent='ПРОДОЛЖИТЬ ИЗУЧАТЬ';smartView.appendChild(rowTitle);
+  const hint=document.createElement('div');hint.className='stv-recommend';hint.innerHTML='<span>🌐</span><div><b>Добро пожаловать в Smart TV</b><small>Выбери приложение выше. Для управления используй пульт из рюкзака.</small></div>';smartView.appendChild(hint);
+  const info=document.createElement('div');info.className='stv-info';info.textContent='ULTRA TV 4K · SmartTSG · '+netName()+' · '+smartRegionName();smartView.appendChild(info);
 }
 
 function smartTvRenderTvc() {
@@ -11498,6 +11504,7 @@ function smartTvRenderSettings() {
 }
 
 // ---------- Backpack (inventory) ----------
+let hasTvRemote = true; // базовый предмет: пульт сразу лежит в рюкзаке
 const bagOverlay = document.getElementById('bag-overlay');
 const bagList = document.getElementById('bag-list');
 const btnBag = document.getElementById('btn-bag');
@@ -11510,6 +11517,16 @@ function bagCount(id) {
 
 function renderBag() {
   bagList.innerHTML = '';
+  const remoteRow = document.createElement('div');
+  remoteRow.className = 'bag-row';
+  remoteRow.innerHTML = '<span>🎛️</span><span>ПУЛЬТ SMART TV<br><small style="color:#8a847a;font-size:10px;">Управление телевизорами и Smart TV</small></span><span class="cnt">×1</span><span class="add">ИСПОЛЬЗОВАТЬ</span>';
+  remoteRow.querySelector('.add').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const target = findAimed();
+    if (target && target.tv) { closeBag(); watchTv(target); }
+    else showMsg('🎛️ Пульт готов. Наведи прицел на телевизор и нажми ИСПОЛЬЗОВАТЬ.');
+  });
+  bagList.appendChild(remoteRow);
   CATALOG.forEach((def, i) => {
     const n = bagCount(def.id);
     const row = document.createElement('div');
