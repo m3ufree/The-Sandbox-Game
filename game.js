@@ -4888,6 +4888,39 @@ function buildKupinoLandmarks() {
   const jet = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.4, 10), new THREE.MeshStandardMaterial({ color: 0x7ac0e0, transparent: true, opacity: 0.55, roughness: 0.1 }));
   jet.position.set(cx, 2.1, fz);
   worldGroup.add(basin, water, jet);
+  // Шуточные весы на центральной площади: измеряют вес салата «Оливье».
+  const olivierScale = new THREE.Group();
+  const scaleBaseMat = new THREE.MeshStandardMaterial({ color: 0x343b43, metalness: 0.55, roughness: 0.38 });
+  const scaleSteelMat = new THREE.MeshStandardMaterial({ color: 0xb9c2c9, metalness: 0.8, roughness: 0.25 });
+  const scaleScreenMat = new THREE.MeshStandardMaterial({ color: 0x14251d, emissive: 0x1c7a43, emissiveIntensity: 0.45, roughness: 0.25 });
+  const scaleBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.28, 2.2), scaleBaseMat);
+  scaleBase.position.y = 0.14;
+  const scaleTop = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.12, 1.8), scaleSteelMat);
+  scaleTop.position.y = 0.34;
+  const scalePost = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.75, 0.18), scaleBaseMat);
+  scalePost.position.set(0, 0.75, -0.78);
+  const scaleDisplay = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.58, 0.12), scaleScreenMat);
+  scaleDisplay.position.set(0, 1.05, -0.78);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.55, 0.32, 18), new THREE.MeshStandardMaterial({ color: 0xe7e2d5, roughness: 0.35 }));
+  bowl.position.set(0, 0.58, 0.12);
+  const salad = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 10), new THREE.MeshStandardMaterial({ color: 0x9cae55, roughness: 0.95 }));
+  salad.scale.set(1, 0.42, 0.82);
+  salad.position.set(0, 0.78, 0.12);
+  const peas = new THREE.MeshStandardMaterial({ color: 0x4b8c43, roughness: 0.9 });
+  for (let pi = 0; pi < 9; pi++) {
+    const pea = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), peas);
+    const angle = pi * 2.399;
+    pea.position.set(Math.cos(angle) * (0.16 + (pi % 3) * 0.09), 0.88 + (pi % 2) * 0.015, 0.12 + Math.sin(angle) * (0.16 + (pi % 3) * 0.09));
+    olivierScale.add(pea);
+  }
+  const screenText = makeSign('ОЛИВЬЕ · 3.7 КГ', 0x173b2b, 0x9bffb5);
+  screenText.scale.set(0.42, 0.42, 1);
+  screenText.position.set(0, 1.08, -0.69);
+  olivierScale.add(scaleBase, scaleTop, scalePost, scaleDisplay, bowl, salad, screenText);
+  olivierScale.position.set(cx + 8.5, 0, fz + 1.5);
+  olivierScale.rotation.y = -0.35;
+  olivierScale.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  worldGroup.add(olivierScale);
   // здание Президента
   const px = 47 * TILE, pz = 25.5 * TILE;
   const prez = new THREE.Mesh(
