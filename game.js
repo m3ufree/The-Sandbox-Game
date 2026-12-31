@@ -4989,6 +4989,108 @@ function buildKupinoLandmarks() {
   const signS = makeSign('ПРОДУКТЫ 24', 0x2a5a2a, 0xffee88);
   signS.position.set(sX, 5.6, sZ + 1 * TILE + 0.15);
   worldGroup.add(shopB, signS);
+  // ---------- Новый городской квартал: вокзал, университет, пожарная часть, кинотеатр, завод и гаражи ----------
+  {
+    const makePublicBuilding = (name, x, z, options = {}) => {
+      const w = options.w || 16, d = options.d || 12, h = options.h || 7;
+      const wall = new THREE.MeshStandardMaterial({ color: options.wall || 0x9aa3aa, roughness: 0.82 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: options.roof || 0x3d4650, roughness: 0.8 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0x6da6c8, emissive: 0x1b3444, emissiveIntensity: 0.25, metalness: 0.25, roughness: 0.25 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x252b32, roughness: 0.9 });
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall);
+      body.position.y = h / 2;
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.45, d + 0.5), roofMat);
+      roof.position.y = h + 0.2;
+      group.add(body, roof);
+      // Фасадные окна и центральный вход.
+      const cols = Math.max(3, Math.floor(w / 3.2));
+      for (let i = 0; i < cols; i++) {
+        const wx = -w / 2 + (i + 0.5) * (w / cols);
+        if (Math.abs(wx) < 1.25) continue;
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.65, 0.12), glass);
+        win.position.set(wx, Math.min(h - 1.4, 3.1), d / 2 + 0.07);
+        group.add(win);
+      }
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.5, 0.16), dark);
+      door.position.set(0, 1.25, d / 2 + 0.08);
+      group.add(door);
+      const sign = makeSign(name, options.sign || 0x243b55, 0xffffff);
+      sign.scale.set(0.72, 0.72, 1);
+      sign.position.set(0, h + 1.5, d / 2 + 0.18);
+      group.add(sign);
+      group.position.set(x, 0, z);
+      group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      worldGroup.add(group);
+      return group;
+    };
+
+    // Вокзал с платформой, навесом и условными рельсами.
+    const station = makePublicBuilding('ВОКЗАЛ КУПИНО', 148, 180, { w: 18, d: 12, h: 6.5, wall: 0xb7b0a2, roof: 0x454c55, sign: 0x25445d });
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(24, 0.25, 4), new THREE.MeshStandardMaterial({ color: 0x777d82, roughness: 0.95 }));
+    platform.position.set(148, 0.12, 172);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(20, 0.25, 3.5), new THREE.MeshStandardMaterial({ color: 0x3d596b, metalness: 0.35, roughness: 0.6 }));
+    canopy.position.set(148, 4.2, 172);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x555b60, metalness: 0.75, roughness: 0.35 });
+    const rail1 = new THREE.Mesh(new THREE.BoxGeometry(28, 0.12, 0.12), railMat);
+    const rail2 = rail1.clone();
+    rail1.position.set(148, 0.08, 167.8);
+    rail2.position.set(148, 0.08, 169.1);
+    worldGroup.add(platform, canopy, rail1, rail2);
+
+    // Университетский корпус с центральным входом.
+    makePublicBuilding('УНИВЕРСИТЕТ', 180, 180, { w: 20, d: 14, h: 9, wall: 0xc4bda9, roof: 0x59616a, sign: 0x28543d });
+    const uniWing = new THREE.Mesh(new THREE.BoxGeometry(5, 3.2, 0.5), new THREE.MeshStandardMaterial({ color: 0x9b927f, roughness: 0.9 }));
+    uniWing.position.set(180, 1.6, 187.3);
+    worldGroup.add(uniWing);
+
+    // Пожарная часть: красные ворота для выезда машин и учебная башня.
+    makePublicBuilding('ПОЖАРНАЯ ЧАСТЬ', 212, 180, { w: 18, d: 13, h: 6, wall: 0xd2d0c8, roof: 0x9b3430, sign: 0x8c2424 });
+    for (const gx of [207.5, 216.5]) {
+      const bay = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 0.18), new THREE.MeshStandardMaterial({ color: 0x9b2929, roughness: 0.7 }));
+      bay.position.set(gx, 1.7, 186.65);
+      worldGroup.add(bay);
+    }
+    const fireTower = new THREE.Mesh(new THREE.BoxGeometry(3.2, 11, 3.2), new THREE.MeshStandardMaterial({ color: 0xb9b5aa, roughness: 0.9 }));
+    fireTower.position.set(221, 5.5, 173.5);
+    worldGroup.add(fireTower);
+
+    // Кинотеатр с яркой вывеской и козырьком.
+    makePublicBuilding('КИНОТЕАТР', 148, 216, { w: 18, d: 13, h: 7, wall: 0x565b68, roof: 0x292d3a, sign: 0x6a2c78 });
+    const marquee = new THREE.Mesh(new THREE.BoxGeometry(12, 0.8, 0.45), new THREE.MeshStandardMaterial({ color: 0xd9a83b, emissive: 0x8a5a12, emissiveIntensity: 0.45 }));
+    marquee.position.set(148, 5.4, 223);
+    worldGroup.add(marquee);
+
+    // Заводской корпус, труба и наружные резервуары.
+    makePublicBuilding('ЗАВОД КУПИНО', 180, 216, { w: 20, d: 14, h: 8, wall: 0x858d91, roof: 0x454c50, sign: 0x39464d });
+    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.35, 15, 10), new THREE.MeshStandardMaterial({ color: 0x9a5142, roughness: 0.9 }));
+    chimney.position.set(188, 7.5, 208.5);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 4.5, 12), new THREE.MeshStandardMaterial({ color: 0x7d969c, metalness: 0.35, roughness: 0.55 }));
+    tank.position.set(168.5, 2.25, 208.5);
+    worldGroup.add(chimney, tank);
+
+    // Ряд гаражей с отдельными воротами.
+    const garageMat = new THREE.MeshStandardMaterial({ color: 0x777d83, roughness: 0.9 });
+    const garageDoorMat = new THREE.MeshStandardMaterial({ color: 0x343b43, roughness: 0.85 });
+    for (let i = 0; i < 4; i++) {
+      const gx = 203 + i * 5.1;
+      const garage = new THREE.Group();
+      const shell = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.6, 5.2), garageMat);
+      shell.position.y = 1.8;
+      const gDoor = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.65, 0.14), garageDoorMat);
+      gDoor.position.set(0, 1.35, 2.67);
+      const gRoof = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.25, 5.5), roofMat);
+      gRoof.position.y = 3.72;
+      garage.add(shell, gDoor, gRoof);
+      garage.position.set(gx, 0, 216);
+      garage.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      worldGroup.add(garage);
+    }
+    const garageSign = makeSign('ГАРАЖИ', 0x3b4148, 0xffffff);
+    garageSign.position.set(210.5, 5.1, 219);
+    worldGroup.add(garageSign);
+  }
+
   // ---------- отель «Третьякова» (миссия «Напади на босса») ----------
   const htx = HOTEL_POS.x, htz = HOTEL_POS.z;
   const hotM = new THREE.MeshStandardMaterial({ color: 0x9a7048, roughness: 0.85 });
