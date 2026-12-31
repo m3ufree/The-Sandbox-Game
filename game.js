@@ -5010,6 +5010,55 @@ function buildKupinoLandmarks() {
   const bR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 1.2 }));
   bR.position.set(polX + 1, 6.4, polZ + 1.25 * TILE);
   worldGroup.add(signSt, bL, bR);
+
+  // Новогодняя ёлка в центре Купино, рядом с полицейским участком.
+  // Декоративная low-poly модель: конусы, гирлянда, игрушки и звезда.
+  const xmasTree = new THREE.Group();
+  const treeX = polX + 10.5, treeZ = polZ + 0.6;
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x684329, roughness: 0.95 });
+  const pineMat = new THREE.MeshStandardMaterial({ color: 0x126b3b, roughness: 0.9 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd34e, metalness: 0.45, roughness: 0.28, emissive: 0x6b3d08, emissiveIntensity: 0.22 });
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xd93636, metalness: 0.2, roughness: 0.35 });
+  const blueMat = new THREE.MeshStandardMaterial({ color: 0x3989e8, metalness: 0.25, roughness: 0.3 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.52, 1.5, 7), trunkMat);
+  trunk.position.y = 0.75;
+  xmasTree.add(trunk);
+  for (let tier = 0; tier < 4; tier++) {
+    const radius = 3.5 - tier * 0.72;
+    const height = 3.8 - tier * 0.18;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 9), pineMat);
+    cone.position.y = 2.0 + tier * 1.65;
+    cone.castShadow = true;
+    xmasTree.add(cone);
+  }
+  // Шарики распределены по ярусам; их мало, чтобы не нагружать мобильные устройства.
+  for (let k = 0; k < 18; k++) {
+    const tier = Math.floor(k / 6);
+    const angle = (k % 6) * Math.PI / 3 + tier * 0.32;
+    const radius = 2.65 - tier * 0.72;
+    const ornament = new THREE.Mesh(
+      new THREE.SphereGeometry(0.19, 7, 6),
+      k % 3 === 0 ? goldMat : k % 3 === 1 ? redMat : blueMat
+    );
+    ornament.position.set(Math.cos(angle) * radius, 2.25 + tier * 1.65, Math.sin(angle) * radius);
+    xmasTree.add(ornament);
+  }
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), goldMat);
+  star.position.y = 8.15;
+  xmasTree.add(star);
+  // Небольшие тёплые огни гирлянды.
+  const garlandMat = new THREE.MeshStandardMaterial({ color: 0xffefb0, emissive: 0xffc34d, emissiveIntensity: 1.35 });
+  for (let k = 0; k < 12; k++) {
+    const angle = k * Math.PI / 6;
+    const tier = Math.floor(k / 4);
+    const radius = 2.8 - tier * 0.78;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.105, 6, 5), garlandMat);
+    bulb.position.set(Math.cos(angle) * radius, 2.7 + tier * 1.65, Math.sin(angle) * radius);
+    xmasTree.add(bulb);
+  }
+  xmasTree.position.set(treeX, 0, treeZ);
+  xmasTree.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  worldGroup.add(xmasTree);
   spawnCopAt(polX, polZ + 7);
   // больница
   const hX = 36 * TILE, hZ = 26.5 * TILE;
