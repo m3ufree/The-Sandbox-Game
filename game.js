@@ -8248,8 +8248,8 @@ function createTrafficCar(lane) {
   const car = {
     mesh,
     lane,
-    speed: rand(7, 11),
-    cruiseSpeed: rand(8, 13),
+    speed: rand(10, 14),
+    cruiseSpeed: rand(12, 18),
     braking: false
   };
   trafficCars.push(car);
@@ -8314,7 +8314,7 @@ function updateTrafficAI(dt) {
 
     // Плавное ускорение и торможение.
     const target = car.braking ? 0 : car.cruiseSpeed;
-    const rate = car.braking ? 13 : 4;
+    const rate = car.braking ? 16 : 5.5;
     car.speed += clamp(target - car.speed, -rate * dt, rate * dt);
 
     // Удержание центра полосы.
@@ -9213,13 +9213,13 @@ function updateCar(dt) {
 
   if (grounded) {
     const pit = obj.id === 'car-pitbike';
-    const acc = Math.abs(fwdSpeed) < (pit ? 16 : 22) ? (pit ? 26 : 20) : (pit ? 16 : 11); // v2.28.8-SPEED: машины быстрее (сбить директора 🤣)
+    const acc = Math.abs(fwdSpeed) < (pit ? 20 : 28) ? (pit ? 32 : 27) : (pit ? 21 : 17); // v2.28.9-SPEED: ускорен весь транспорт
     fwdSpeed += throttle * acc * dt;
     fwdSpeed *= (1 - (throttle !== 0 ? 0.4 : 2.2) * dt);
     latSpeed *= (1 - 6 * dt);
     carState.heading += steer * dt * 2.1 * clamp(Math.abs(fwdSpeed) / 6, 0, 1) * (fwdSpeed < 0 ? -1 : 1);
   }
-  fwdSpeed = clamp(fwdSpeed, -12, obj.id === 'car-pitbike' ? 42 : 38);
+  fwdSpeed = clamp(fwdSpeed, -15, obj.id === 'car-pitbike' ? 60 : 55);
   obj.vel.x = fx * fwdSpeed + rx * latSpeed;
   obj.vel.z = fz * fwdSpeed + rz * latSpeed;
 
