@@ -12692,6 +12692,56 @@ settingsOverlay.addEventListener('click', (e) => e.stopPropagation());
 document.getElementById('settings-btn').addEventListener('click', (e) => { e.stopPropagation(); openSettings(); });
 document.getElementById('settings-btn2').addEventListener('click', (e) => { e.stopPropagation(); openSettings(); });
 
+// ---------- Новогодний эффект v3.0.0: безопасный 3D-фейерверк ----------
+// Только визуальные частицы в игровом мире; без реальной пиротехники.
+const tsgNewYearParticles = [];
+let tsgNewYearTimer = 3.5;
+const tsgNewYearColors = [0xffd34e, 0xff5d73, 0x55d8ff, 0x9b7bff, 0x75ed9b, 0xffffff];
+function updateNewYearFirework(dt) {
+  tsgNewYearTimer -= dt;
+  if (tsgNewYearTimer <= 0) {
+    tsgNewYearTimer = 10 + Math.random() * 5;
+    const forward = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+    const center = camera.position.clone().addScaledVector(forward, 27);
+    center.y = Math.max(center.y + 13, 18);
+    const color = tsgNewYearColors[Math.floor(Math.random() * tsgNewYearColors.length)];
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
+    const geo = new THREE.SphereGeometry(0.105, 6, 5);
+    for (let i = 0; i < 30; i++) {
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(center);
+      scene.add(mesh);
+      const a = Math.random() * Math.PI * 2;
+      const z = Math.random() * 2 - 1;
+      const spread = 4.2 + Math.random() * 3.2;
+      const flat = Math.sqrt(1 - z * z);
+      tsgNewYearParticles.push({
+        mesh,
+        vx: Math.cos(a) * flat * spread,
+        vy: z * spread + 1.4,
+        vz: Math.sin(a) * flat * spread,
+        life: 1.45 + Math.random() * 0.35,
+        maxLife: 1.8
+      });
+    }
+    if (typeof playPop === 'function') playPop();
+  }
+  for (let i = tsgNewYearParticles.length - 1; i >= 0; i--) {
+    const p = tsgNewYearParticles[i];
+    p.life -= dt;
+    p.vy -= 5.2 * dt;
+    p.mesh.position.x += p.vx * dt;
+    p.mesh.position.y += p.vy * dt;
+    p.mesh.position.z += p.vz * dt;
+    p.mesh.material.opacity = Math.max(0, p.life / p.maxLife);
+    p.mesh.scale.setScalar(Math.max(0.05, p.life / p.maxLife));
+    if (p.life <= 0) {
+      scene.remove(p.mesh);
+      tsgNewYearParticles.splice(i, 1);
+    }
+  }
+}
+
 // ---------- Main loop ----------
 let lastT = performance.now();
 let fpsAcc = 0, fpsN = 0;
@@ -12789,6 +12839,7 @@ function loop(now) {
 
   updateSnow(dt);
   updateWeather(dt);
+  if (S.started) updateNewYearFirework(dt);
   if (S.started) updateKubiteevoClimate();
   skyDome.position.copy(camera.position);
   if (skyDome.material.uniforms) skyDome.material.uniforms.sunDir.value.copy(sun.position).normalize();
