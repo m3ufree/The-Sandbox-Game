@@ -1249,9 +1249,100 @@ function buildKubiteevoDirectorHome() {
   const sign = makeSign('ДОМ ДИРЕКТОРА', 0x343b45, 0xffe0a0);
   sign.scale.set(0.55, 0.55, 1);
   sign.position.set(0, 4.2, 4.65); g.add(sign);
+  // --- внутри остались вещи, но там никого нет ---
+  const dhWood = new THREE.MeshStandardMaterial({ color: 0x6a4a2c, roughness: 0.85 });
+  // кровать с красным одеялом
+  const dhBed = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 1.7), dhWood);
+  dhBed.position.set(-3.1, 0.25, -3.1);
+  const dhMatt = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.25, 1.5), new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.8 }));
+  dhMatt.position.set(-3.1, 0.62, -3.1);
+  const dhQuilt = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.18, 1.5), new THREE.MeshStandardMaterial({ color: 0xb32a2a, roughness: 0.8 }));
+  dhQuilt.position.set(-3.4, 0.8, -3.1);
+  g.add(dhBed, dhMatt, dhQuilt);
+  // стол: бумаги и недоеденная банка тушёнки
+  const dhTable = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.72, 0.9), dhWood);
+  dhTable.position.set(2.9, 0.36, -1.6);
+  const dhTop = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.1, 1.1), dhWood);
+  dhTop.position.set(2.9, 0.78, -1.6);
+  const dhPaper = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.7), new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.9 }));
+  dhPaper.position.set(2.6, 0.85, -1.7); dhPaper.rotation.y = 0.4;
+  const dhCan = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 10), new THREE.MeshStandardMaterial({ color: 0xc8a43c, metalness: 0.6, roughness: 0.4 }));
+  dhCan.position.set(3.3, 0.94, -1.5);
+  const dhChair = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.55), dhWood);
+  dhChair.position.set(2.9, 0.45, -0.45);
+  g.add(dhTable, dhTop, dhPaper, dhCan, dhChair);
+  // полка с тушёнкой «Премиум»
+  const dhShelf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.5), dhWood);
+  dhShelf.position.set(0.5, 1.7, -4.0);
+  for (let ci = 0; ci < 4; ci++) {
+    const shCan = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0xc8a43c, metalness: 0.6, roughness: 0.4 }));
+    shCan.position.set(-0.1 + ci * 0.4, 1.85, -4.0);
+    g.add(shCan);
+  }
+  g.add(dhShelf);
+  // старый диван
+  const dhSofaM = new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: 0.95 });
+  const dhSofa = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 1.0), dhSofaM);
+  dhSofa.position.set(-1.0, 0.22, 2.8);
+  const dhSofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 0.25), dhSofaM);
+  dhSofaBack.position.set(-1.0, 0.85, 3.3);
+  g.add(dhSofa, dhSofaBack);
+  // выключенный телевизор на тумбе
+  const dhTvStand = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 0.7), dhWood);
+  dhTvStand.position.set(-4.0, 0.25, 0.6);
+  const dhTv = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 1.2), new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.6 }));
+  dhTv.position.set(-4.1, 0.95, 0.6);
+  const dhTvScreen = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.95), new THREE.MeshStandardMaterial({ color: 0x0a0c0e, roughness: 0.3 }));
+  dhTvScreen.position.set(-3.82, 0.95, 0.6);
+  g.add(dhTvStand, dhTv, dhTvScreen);
+  // чемодан у двери
+  const dhCase = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 0.6), new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.8 }));
+  dhCase.position.set(3.3, 0.15, 3.2); dhCase.rotation.y = 0.5;
+  g.add(dhCase);
+  // пыльный ковёр
+  const dhRug = new THREE.Mesh(new THREE.BoxGeometry(5, 0.05, 3.5), new THREE.MeshStandardMaterial({ color: 0x5a3a2a, roughness: 1 }));
+  dhRug.position.set(0, 0.13, 0.5);
+  g.add(dhRug);
+  // портрет директора в рамке
+  const dhPortrait = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 320;
+    const x = c.getContext('2d');
+    x.fillStyle = '#cfc4a8'; x.fillRect(0, 0, 256, 320);
+    x.fillStyle = '#1c2340'; x.fillRect(88, 160, 80, 130);
+    x.beginPath(); x.ellipse(128, 290, 95, 60, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#d8a878'; x.beginPath(); x.ellipse(128, 120, 46, 54, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#2a2018'; x.beginPath(); x.ellipse(128, 78, 50, 24, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#a02020'; x.fillRect(118, 190, 20, 70);
+    x.strokeStyle = '#8a6a2a'; x.lineWidth = 16; x.strokeRect(8, 8, 240, 304);
+    x.fillStyle = '#2a2a2a'; x.fillRect(48, 252, 160, 42);
+    x.fillStyle = '#ffe0a0'; x.font = '900 26px Arial'; x.textAlign = 'center';
+    x.fillText('ДИРЕКТОР', 128, 282);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
+  })();
+  dhPortrait.position.set(0, 2.1, -4.18);
+  g.add(dhPortrait);
+  // тусклая лампа — дома тихо и никого
+  const dhLamp = new THREE.PointLight(0xffd8a0, 3, 9, 1.6);
+  dhLamp.position.set(0, 2.9, 0);
+  g.add(dhLamp);
   // Южная зона Кубитеево: рядом с трассой, но не на проезжей части.
   g.position.set(148, 0, 300);
   worldGroup.add(g);
+}
+function dirHomeInteract() {
+  if (S.map !== 'world' || !worldGroup || !worldGroup.getObjectByName('kubiteevoDirectorHome')) return false;
+  const pts = [
+    [148, 295.6, '📸 ФОТО ДИРЕКТОРА в рамке на стене... Директора больше нет, а дом остался. 🕯'],
+    [150.9, 298.4, '📝 Записка на столе: «Пельменей не трогать. Тушёнку — наследникам».'],
+    [150.5, 296, '🥫 Полка с тушёнкой «Премиум». Пахнет пельменями... и пылью.'],
+    [144.2, 300.6, '📺 Старый телевизор выключен. В доме тихо, никого нет.'],
+    [151.3, 303.2, '🧳 Чемодан собран... он так и не успел никуда уехать.'],
+  ];
+  for (const [px, pz, m] of pts) {
+    if (Math.hypot(player.pos.x - px, player.pos.z - pz) < 2.2) { showMsg(m); return true; }
+  }
+  return false;
 }
 
 function buildWorld(map) {
@@ -8167,7 +8258,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.train) { releaseTrain(true); return; } if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorCorpse()) useDirectorCorpse(); else if (nearTrainDoor()) boardNizryad(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (S.train) { releaseTrain(true); return; } if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorCorpse()) useDirectorCorpse(); else if (dirHomeInteract()); else if (nearTrainDoor()) boardNizryad(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
