@@ -5068,6 +5068,35 @@ function buildDirectorCorpse() {
   sign.position.set(cx - 5.5, 1.1, cz + halfD + 4.6);
   worldGroup.add(g, sign);
 }
+// 💥 ТРЦ «OfficeX» взорвался (v3.1.6-BOOM) — сталь не выдержала после удара воздушной бомбы
+function buildOfficexBoom() {
+  const bx = 210, bz = 216; // подножие башни OfficeX
+  const rubM = new THREE.MeshStandardMaterial({ color: 0x4a4642, roughness: 0.95 });
+  const burnM = new THREE.MeshStandardMaterial({ color: 0x241d18, roughness: 1, emissive: 0x531000, emissiveIntensity: 0.35 });
+  for (let k = 0; k < 14; k++) {
+    const rb = new THREE.Mesh(new THREE.BoxGeometry(rand(0.6, 2.2), rand(0.3, 1.0), rand(0.6, 2.0)), k % 3 === 0 ? burnM : rubM);
+    rb.position.set(bx + rand(-11, 11), rand(0.15, 0.6), bz + rand(-13, 13));
+    rb.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
+    rb.castShadow = true; rb.receiveShadow = true;
+    worldGroup.add(rb);
+  }
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(6, 0.4, 4), burnM); // обгоревшая плита прислонилась к башне
+  slab.position.set(bx + 9, 2.2, bz - 6); slab.rotation.set(0.5, 0.4, 0.15);
+  worldGroup.add(slab);
+  const smokeM = new THREE.MeshStandardMaterial({ color: 0x191919, transparent: true, opacity: 0.6, roughness: 1 });
+  for (const sc of [[bx - 6, bz + 4], [bx + 5, bz + 9], [bx + 1, bz - 10]]) {
+    for (let k = 0; k < 6; k++) {
+      const sm = new THREE.Mesh(new THREE.SphereGeometry(1.6 - k * 0.12, 8, 8), smokeM);
+      sm.position.set(sc[0] + Math.sin(k) * 0.8, 1.2 + k * 2.4, sc[1] + Math.cos(k * 0.7) * 0.8);
+      worldGroup.add(sm);
+    }
+  }
+  const glow = new THREE.PointLight(0xff5a1a, 1.2, 26); glow.position.set(bx, 1.5, bz); // тление
+  worldGroup.add(glow);
+  const sg = makeSign('ТРЦ OFFICEX · ВЗОРВАН 21.12.2026 · РАБОЧИЙ БУРГЕР УЦЕЛЕЛ 🍔', 0x1a0d08, 0xffb070);
+  sg.position.set(bx - 12, 2.0, bz + 2); sg.rotation.y = 0.9;
+  worldGroup.add(sg);
+}
 function nearDirectorCorpse() {
   if (S.map !== 'world') return false;
   const o = worldGroup.children.find(m => m.name === 'director-corpse');
@@ -5212,6 +5241,7 @@ function buildKupinoLandmarks() {
   worldGroup.add(mall, signMall);
   kupinoLand = { mall, glassBand, signMall };
   buildDirectorCorpse(); // 💀 пасхалка: тело директора у южного фасада
+  buildOfficexBoom(); // 💥 ТРЦ OfficeX взорвался (v3.1.6-BOOM)
   buildGrigoriyMall();
   // коллизия ТЦ: периметр (2) = стены, интерьер (0) = зал, вход с юга
   for (let i = 7; i <= 12; i++) for (let j = 24; j <= 28; j++) {
@@ -11305,6 +11335,14 @@ function startGame() {
   S.lastDmg = 99;
   updateHpBar();
   deathOverlay.classList.add('hidden');
+
+  // 💥 ТРЦ OfficeX взорвался — срочная новость 12.0 при старте (v3.1.6-BOOM)
+  setTimeout(() => {
+    if (!S.started || S.map !== 'world') return;
+    showMsg('💥 ТРЦ «OfficeX» ВЗОРВАЛСЯ! Башня не выдержала после удара воздушной бомбы. «Рабочий Бургер» на 20 этаже… всё ещё работает. 🍔');
+    try { tsmAlert('warn', 'TSGES · СЕВЕР-КУПИНО', '💥 ТРЦ OFFICEX ВЗОРВАЛСЯ', '20-этажная башня ТРЦ «OfficeX» взорвалась 21.12.2026 — сталь не выдержала после удара воздушной бомбы. Жертв нет: все были в «Рабочем Бургере». Лифт OfficeX работает ЧУДОМ.', false); } catch (e) {}
+    try { NEWS_ITEMS.unshift('ТРЦ «OFFICEX» ВЗОРВАЛСЯ. БАШНЯ НЕ ВЫДЕРЖАЛА ПОСЛЕ УДАРА ВОЗДУШНОЙ БОМБЫ. «РАБОЧИЙ БУРГЕР» НА 20 ЭТАЖЕ УЦЕЛЕЛ. 🍔'); } catch (e) {}
+  }, 3500);
 
   if (IS_TOUCH) {
     S.playing = true;
