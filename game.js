@@ -5329,6 +5329,33 @@ function buildKupinoLandmarks() {
     fireTower.position.set(221, 5.5, 173.5);
     worldGroup.add(fireTower);
 
+    // Дом культуры возле вокзала — Ул. Менде, 12.
+    makePublicBuilding('ДОМ КУЛЬТУРЫ', 148, 198, { w: 16, d: 11, h: 7.5, wall: 0xc9b89a, roof: 0x6b4a3a, sign: 0x7a3b2e });
+    const dkRoofDeco = new THREE.Mesh(new THREE.BoxGeometry(5, 1.1, 0.5), new THREE.MeshStandardMaterial({ color: 0xd9c27a, emissive: 0x8a6a1a, emissiveIntensity: 0.4 }));
+    dkRoofDeco.position.set(148, 8.6, 203.7);
+    worldGroup.add(dkRoofDeco);
+    const dkAddress = (() => {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+      const x = c.getContext('2d');
+      x.fillStyle = '#2e2a22'; x.fillRect(0, 0, 512, 160);
+      x.strokeStyle = '#101010'; x.lineWidth = 10; x.strokeRect(5, 5, 502, 150);
+      x.fillStyle = '#ffe9b0'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = '900 56px Arial'; x.fillText('УЛ. МЕНДЕ, 12', 256, 56);
+      x.font = '900 44px Arial'; x.fillText('СЕРВЕР-КУПИНО', 256, 116);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.7), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }));
+    })();
+    dkAddress.position.set(148, 3.6, 203.8);
+    worldGroup.add(dkAddress);
+    const dkColumn = (cx) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 4.6, 8), new THREE.MeshStandardMaterial({ color: 0xe4dcc8, roughness: 0.75 }));
+      col.position.set(cx, 2.3, 204.2);
+      col.castShadow = true;
+      worldGroup.add(col);
+      return col;
+    };
+    dkColumn(143); dkColumn(153);
+
     // Кинотеатр с яркой вывеской и козырьком.
     makePublicBuilding('КИНОТЕАТР', 148, 216, { w: 18, d: 13, h: 7, wall: 0x565b68, roof: 0x292d3a, sign: 0x6a2c78 });
     const marquee = new THREE.Mesh(new THREE.BoxGeometry(12, 0.8, 0.45), new THREE.MeshStandardMaterial({ color: 0xd9a83b, emissive: 0x8a5a12, emissiveIntensity: 0.45 }));
