@@ -6153,6 +6153,7 @@ function phoneShow(view) {
   if (view === 'wifi') renderWifi();
   if (view === 'portal') renderPortal();
   if (view === 'calls') renderCalls();
+  if (view === 'trains') renderTrains();
   if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
 }
@@ -6771,6 +6772,39 @@ function closeBossArena() {
   if (!w || !f) return;
   w.classList.remove('open');
   setTimeout(() => { f.src = 'about:blank'; }, 200);
+}
+function renderTrains() {
+  const b = document.getElementById('trains-body');
+  if (!b) return;
+  if (S.map !== 'world') {
+    b.innerHTML = '<div class="pt-card">🚆 Поезда ходят только в большом мире.<br>Открой карту мира — там железная дорога TSG.</div>';
+    return;
+  }
+  let html = '<div style="text-align:center;font-weight:800;font-size:12px;color:#8aff9a;margin:4px 0">🚆 ПОЕЗДА TSG · РЖД КУПИНО</div>';
+  for (const t of trains) {
+    let st;
+    if (t.forceStop > 0) st = '<span style="color:#ff6a5a">ТОРМОЗИМ (телефон)</span>';
+    else if (t.dwell > 0) st = '<span style="color:#7cff7c">СТОИТ · ' + Math.ceil(t.dwell) + 'с</span>';
+    else st = Math.round(Math.abs(t.speed) * KMH) + ' км/ч';
+    const dist = Math.round(Math.hypot(RAIL_X - player.pos.x, t.g.position.z - player.pos.z));
+    html += '<div class="pt-card"><b>' + t.name + '</b><br>Статус: ' + st + ' · ' + dist + 'м от тебя</div>';
+  }
+  html += '<button class="pt-btn" id="train-stop-btn" style="width:100%">🛑 ОСТАНОВИТЬ БЛИЖАЙШИЙ ПОЕЗД</button>';
+  html += '<div style="font-size:10px;color:#8a96a4;margin-top:6px">Пока поезд стоит — можно зайти внутрь или держаться за крышу сколько угодно.</div>';
+  b.innerHTML = html;
+  const btn = document.getElementById('train-stop-btn');
+  if (btn) btn.addEventListener('click', () => { playClick(); requestTrainStop(); });
+}
+function requestTrainStop() {
+  if (S.map !== 'world' || !trains.length) { showMsg('🚆 Поездов нет — они ходят только в большом мире.'); return; }
+  let best = null, bd = Infinity;
+  for (const t of trains) {
+    const d = Math.abs(t.g.position.z - player.pos.z);
+    if (d < bd) { bd = d; best = t; }
+  }
+  best.forceStop = 8;
+  renderTrains();
+  showMsg('🚆 Машинист «' + best.name + '»: «Принял, тормозим!» · ' + Math.round(bd) + 'м до тебя — успей взяться за крышу!');
 }
 function renderCalls() {
   const b = document.getElementById('calls-body');
@@ -8721,7 +8755,8 @@ function createTrain(kind, z) {
   for (const w of g.children) w.position.z += total / 2;
   g.position.set(RAIL_X, 0, z);
   worldGroup.add(g);
-  const t = { g, kind, name: spec.name, cruise: spec.cruise, roofTop: spec.roofTop, speed: spec.cruise * 0.6, dir: Math.random() < 0.5 ? 1 : -1, halfLen: total / 2, zMin: total / 2 + 6, zMax: GH * TILE - total / 2 - 6 };
+  const zMin = total / 2 + 6, zMax = GH * TILE - total / 2 - 6;
+  const t = { g, kind, name: spec.name, cruise: spec.cruise, roofTop: spec.roofTop, speed: spec.cruise * 0.6, dir: Math.random() < 0.5 ? 1 : -1, halfLen: total / 2, zMin, zMax, stops: [0.25, 0.75].map(f => zMin + (zMax - zMin) * f), stopState: 0, dwell: 0, dwellActive: false, forceStop: 0 };
   g.rotation.y = t.dir > 0 ? 0 : Math.PI;
   trains.push(t);
   return t;
@@ -8772,9 +8807,9 @@ function nearTrainToGrab() {
   return null;
 }
 function grabTrainRoof(t) {
-  S.train = { t, mode: 'roof', ax: clamp(player.pos.x - RAIL_X, -1.2, 1.2), az: clamp(player.pos.z - t.g.position.z, -(t.halfLen - 1.2), t.halfLen - 1.2) };
+  S.train = { t, mode: 'roof', ax: clamp(player.pos.x - RAIL_X, -1.2, 1.2), az: clamp(player.pos.z - t.g.position.z, -(t.halfLen - 1.2), t.halfLen - 1.2), grip: 4 };
   playClick();
-  showMsg('🚆 ВЗЯЛСЯ ЗА КРЫШУ «' + t.name + '» · ПРОБЕЛ/E — отпустить (на скорости УЛЕТИШЬ!)');
+  showMsg('🚆 ВЗЯЛСЯ ЗА КРЫШУ «' + t.name + '» · руки держат 4 секунды! ПРОБЕЛ/E — отпустить');
 }
 function nearTrainDoor() {
   for (const t of trains) {
@@ -8823,6 +8858,13 @@ function updateTrainRider(dt) {
     r.ax += fx * 2.6 * dt;
     if (Math.abs(r.az) > t.halfLen - 1.1 || Math.abs(r.ax) > 1.25) { releaseTrain(true, '💀 Соскользнул с крыши на ходу! ПОЛЕТЕЛ!'); return; }
     if (t.speed > 44 && Math.random() < 0.4 * dt) { releaseTrain(true, '💨 СДУЛО ВЕТРОМ НА 600 КМ/Ч!'); return; }
+    // руки держат 4 с на ходу; пока поезд стоит — руки отдыхают
+    if (Math.abs(t.speed) > 6) {
+      r.grip -= dt;
+      if (r.grip <= 0) { releaseTrain(true, '💀 РУКИ ОТПУСТИЛИСЬ (держался 4 секунды)! ПОЛЕТЕЛ!'); return; }
+    } else {
+      r.grip = Math.min(4, r.grip + dt * 2.5);
+    }
     player.pos.set(RAIL_X + r.ax, t.roofTop + EYE_HEIGHT, t.g.position.z + r.az);
   } else {
     player.pos.set(RAIL_X + r.ax, 1.5, t.g.position.z + r.az);
@@ -8831,7 +8873,9 @@ function updateTrainRider(dt) {
   camera.position.set(player.pos.x, player.pos.y, player.pos.z);
   const hud = trainHUD();
   hud.style.display = 'block';
-  hud.textContent = '🚆 ' + t.name + ' · ' + Math.round(Math.abs(t.speed) * KMH) + ' км/ч · ' + (r.mode === 'roof' ? 'ПРОБЕЛ/E — ОТПУСТИТЬ РУКИ (улетишь!)' : 'E — ВЫЙТИ НА ОСТАНОВКЕ');
+  hud.textContent = '🚆 ' + t.name + ' · ' + Math.round(Math.abs(t.speed) * KMH) + ' км/ч · ' + (r.mode === 'roof'
+    ? 'РУКИ: ' + Math.max(0, r.grip).toFixed(1) + 'с · ПРОБЕЛ/E — отпустить'
+    : (t.dwell > 0 ? 'ОСТАНОВКА · ' + Math.ceil(t.dwell) + 'с · E — выйти' : 'E — выйти на остановке'));
 }
 function updateTrains(dt) {
   if (S.map !== 'world' || !worldGroup || !S.started || !S.playing) return;
@@ -8839,7 +8883,19 @@ function updateTrains(dt) {
   for (const t of trains) {
     const edge = Math.min(t.g.position.z - t.zMin, t.zMax - t.g.position.z);
     if (edge <= 0.15) t.dir *= -1;
-    const target = t.cruise * Math.min(1, Math.max(0, edge) / 12);
+    // остановки по маршруту (стоят 6с — можно зайти/сесть, руки на крыше отдыхают)
+    let stopT = Infinity;
+    for (const sz of t.stops) { const d = Math.abs(t.g.position.z - sz); if (d < stopT) stopT = d; }
+    if (t.stopState === 1 && stopT > 14) { t.stopState = 0; t.dwellActive = false; }
+    if (t.stopState === 0 && stopT < 12) t.stopState = 1;
+    let target = t.cruise * Math.min(1, Math.max(0, edge) / 12);
+    if (t.stopState === 1) {
+      target = Math.min(target, t.cruise * Math.min(1, stopT / 10));
+      if (stopT < 0.6 && !t.dwellActive) { t.dwellActive = true; t.dwell = 6; }
+    }
+    if (t.dwell > 0) { t.dwell -= dt; target = 0; if (t.dwell <= 0) t.dwell = 0; }
+    // торможение по кнопке с телефона
+    if (t.forceStop > 0) { t.forceStop -= dt; target = 0; }
     t.speed += clamp(target - t.speed, -9 * dt, 7 * dt);
     t.g.position.z += t.dir * t.speed * dt;
     t.g.rotation.y = t.dir > 0 ? 0 : Math.PI;
