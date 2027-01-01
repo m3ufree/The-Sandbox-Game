@@ -12722,6 +12722,7 @@ function updateNewYearFirework(dt) {
       const flat = Math.sqrt(1 - z * z);
       tsgNewYearParticles.push({
         mesh,
+        geo,
         vx: Math.cos(a) * flat * spread,
         vy: z * spread + 1.4,
         vz: Math.sin(a) * flat * spread,
@@ -12743,6 +12744,11 @@ function updateNewYearFirework(dt) {
     if (p.life <= 0) {
       scene.remove(p.mesh);
       tsgNewYearParticles.splice(i, 1);
+      // освобождаем GPU-ресурсы залпа, когда умерла его последняя частица
+      if (!tsgNewYearParticles.some(q => q.geo === p.geo)) {
+        p.geo.dispose();
+        p.mesh.material.dispose();
+      }
     }
   }
 }
