@@ -114,6 +114,21 @@ export function createAndroid19TvEvent({ THREE, parent, showMessage, isPlaying, 
   const info = overlay.querySelector('#a19-info');
   const content = overlay.querySelector('#a19-content');
 
+  function paintRadio() {
+    paint('Радио-ТВ TSG', 'прямой эфир · высокий уровень развития TVCable');
+    const tracks = ['Новости: силуэт арестован', 'Хит: «ЗА ЗАПИСЬ.» — Гоша feat. СОБР', 'Пельменный час (24/7)', 'Прогноз: кетчуп в районе ТЦ «Пётр»'];
+    ctx.fillStyle = '#0a1a2e';
+    for (let i = 0; i < 26; i++) {
+      const h = 8 + Math.abs(Math.sin(i * 2.7)) * 42;
+      ctx.fillRect(40 + i * 16, 250 - h, 8, h);
+    }
+    ctx.fillStyle = '#ffd34e'; ctx.font = '15px Arial';
+    tracks.forEach((t, i) => ctx.fillText('\u25b6 ' + t, 30, 120 + i * 24));
+    ctx.fillStyle = '#76edaa'; ctx.font = '13px Arial';
+    ctx.fillText('Радио-ТВ: звук И картинка. TSG работает над этим.', 30, 232);
+    texture.needsUpdate = true;
+  }
+
   function render() {
     if (view === 'off') {
       info.textContent = 'Телевизор выключен';
@@ -142,11 +157,11 @@ export function createAndroid19TvEvent({ THREE, parent, showMessage, isPlaying, 
       content.querySelector('#a19-submit').onclick=()=>connectWifi(input.value);
       paint('Настройки','Wi-Fi • TVCable');
     } else if (view === 'tv') {
-      const channels = ['TSG Новости','Купино ТВ','Погода TSG'];
+      const channels = ['TSG Новости','Купино ТВ','Погода TSG','Радио-ТВ TSG'];
       info.textContent = 'TVCable • локальный демонстрационный эфир';
       content.innerHTML = '<p style="font-size:20px">📺 '+channels[channel]+'</p><button id="a19-next">Следующий канал</button>';
       content.querySelector('#a19-next').onclick=()=>{channel=(channel+1)%channels.length;render();};
-      paint('TVCable',channels[channel]);
+      if (channel === 3) paintRadio(); else paint('TVCable',channels[channel]);
     } else {
       const label = view === 'media' ? 'Медиатека' : 'Игры';
       info.textContent = label;
@@ -194,7 +209,7 @@ export function createAndroid19TvEvent({ THREE, parent, showMessage, isPlaying, 
       if (k==='down') selected=(selected+2)%4;
       if (k==='ok') { openApp(['tv','media','settings','games'][selected]); return; }
       paintHome();
-    } else if (view === 'tv' && k === 'ok') { channel=(channel+1)%3; render(); }
+    } else if (view === 'tv' && k === 'ok') { channel=(channel+1)%4; render(); }
   }
 
   function open() {

@@ -1,7 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { MistralMission } from './mission_mistral.js?v=2';
 import { createMopMirrorEvent } from './event_mop_mirror.js?v=1';
-import { createAndroid19TvEvent } from './event_tv_android19.js?v=2';
+import { createAndroid19TvEvent } from './event_tv_android19.js?v=3';
 
 // ============================================================
 //  THE SANDBOX GAME — maps: yard / forest / city / village
