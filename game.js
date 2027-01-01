@@ -4451,6 +4451,12 @@ function playDirdedCutscene() {
   cap.style.cssText = 'position:absolute;top:14px;left:50%;transform:translateX(-50%);color:#ff5050;font:700 13px monospace;background:rgba(0,0,0,.7);padding:6px 12px;border:1px solid #ff5050;border-radius:4px;letter-spacing:1px;white-space:nowrap;z-index:2;';
   ov.appendChild(cap);
   document.body.appendChild(ov);
+  // 🔊 звук боди-камеры (запись с Диска): удар в файле на 5.9с, в катсцене на T=8.2 → старт на T=2.3, конец звука ~T=14.4
+  const au = document.createElement('audio');
+  au.src = 'videos/dirded-fall.m4a?v=149';
+  au.preload = 'auto';
+  ov.appendChild(au);
+  let soundStarted = false;
   const ctx = cv.getContext('2d');
   const W = 960, H = 540, GY = 480;
   let raf = 0, closed = false;
@@ -4460,7 +4466,7 @@ function playDirdedCutscene() {
   for (let i = 0; i < 14; i++) cans.push({ dx: (Math.random() - 0.5) * 60, dy: (Math.random() - 0.5) * 40, x: 0, y: 0, vx: (Math.random() - 0.5) * 320, vy: -60 - Math.random() * 160, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12, free: false, ground: false, bounces: 0 });
   const dust = [];
   let poolW = 0, impactT = -1, lastTs = 0;
-  function closeIt() { if (closed) return; closed = true; if (raf) cancelAnimationFrame(raf); ov.remove(); window.removeEventListener('keydown', escH, true); try { showMsg('💀 запись завершена. тушёнка не помогла. вот тупой.'); } catch (e) {} }
+  function closeIt() { if (closed) return; closed = true; if (raf) cancelAnimationFrame(raf); try { au.pause(); } catch (e) {} ov.remove(); window.removeEventListener('keydown', escH, true); try { showMsg('💀 запись завершена. тушёнка не помогла. вот тупой.'); } catch (e) {} }
   const escH = (e) => { if (e.code === 'Escape' || e.code === 'KeyE') { e.stopPropagation(); closeIt(); } };
   window.addEventListener('keydown', escH, true);
   ov.addEventListener('click', closeIt);
@@ -4504,6 +4510,7 @@ function playDirdedCutscene() {
   function frame() {
     const T = (performance.now() - t0) / 1000;
     lastTs = T;
+    if (!soundStarted && T >= 2.3) { soundStarted = true; try { au.currentTime = 0; } catch (e) {} const pp = au.play(); if (pp && pp.catch) pp.catch(() => { au.muted = true; au.play().catch(() => {}); }); }
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'left';
     if (T < 2.2) { // ТИТР
