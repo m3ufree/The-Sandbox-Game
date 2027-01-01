@@ -4626,6 +4626,11 @@ function buildChaseLandmarks() {
   const camSign = makeSign('КАМЕРЫ ТЦ «ПЁТР» · 20.12.2026 12:56:09 · ВООРУЖЁННОЕ НАПАДЕНИЕ: ДИРЕКТОР 💀', 0x1a0a0a, 0xff6a6a);
   camSign.scale.set(0.34, 0.34, 1);
   camSign.position.set(OST_SEA.x + 5.4, 3.3, OST_SEA.z - 4);
+  // ПРОКЛЯТАЯ КАССЕТА — лежит у камер ТЦ «Пётр», запись 20.12.2026 12:56:09
+  const ccursed = buildCursedCassette();
+  ccursed.position.set(OST_SEA.x + 4.2, 0, OST_SEA.z - 2.6);
+  ccursed.rotation.y = 0.9;
+  worldGroup.add(ccursed);
   worldGroup.add(sea, seaSign, coordSign, passport, passSign, burn, camBody, camPost, camLed, camSign);
   // ПАЛАТКА БЕГЛЕЦА — здесь директор прячется в лесу
   const txp = TENT_POS.x, tzp = TENT_POS.z;
@@ -8028,7 +8033,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -8824,6 +8829,23 @@ function buildTvRadio() {
   return g;
 }
 
+function buildCursedCassette() {
+  const g = new THREE.Group();
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.05), new THREE.MeshStandardMaterial({ color: 0x0c0c10, roughness: 0.55 }));
+  shell.position.y = 0.11;
+  const label = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.1, 0.052), new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.9 }));
+  label.position.set(0, 0.16, 0);
+  const reelM = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 });
+  const r1 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.056, 12), reelM);
+  r1.rotation.x = Math.PI / 2; r1.position.set(-0.06, 0.07, 0);
+  const r2 = r1.clone(); r2.position.x = 0.06;
+  const dot = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.056), new THREE.MeshStandardMaterial({ color: 0x8a1010, emissive: 0xff2020, emissiveIntensity: 0.9 }));
+  dot.position.set(0.13, 0.07, 0);
+  g.add(shell, label, r1, r2, dot);
+  g.name = 'cursed-cassette';
+  return g;
+}
+
 function buildTvFlat() {
   const g = new THREE.Group();
   const dark = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.5 });
@@ -9112,7 +9134,8 @@ const CATALOG = [
   { id: 'tv-big', name: 'ТВ КИНОТЕАТР', icon: '📺', build: buildTvBig, tv: true },
   { id: 'tv-retro', name: 'ТВ РЕТРО', icon: '📺', build: buildTvRetro, tv: true },
   { id: 'tv-ultra', name: 'ULTRA TV · SMART', icon: '📺', build: buildTvUltra, tv: true, smart: true },
-  { id: 'tv-radio', name: 'ТВ РАДИО-ТВ', icon: '📻', build: buildTvRadio, tv: true, radio: true },
+  { id: 'tv-radio', name: 'ТВ РАДИО-ТВ', icon: '📼', build: buildTvRadio, tv: true, radio: true },
+  { id: 'cassette-cursed', name: 'ПРОКЛЯТАЯ КАССЕТА', icon: '📼', build: buildCursedCassette },
   { id: 'console', name: 'ПРИСТАВКА', icon: '🎮', build: buildConsole, console: true },
   { id: 'connector', name: 'КОННЕКТОР', icon: '🔌', build: buildConnector },
   { id: 'sofa', name: 'ДИВАН', icon: '🛋️', build: buildSofa, seat: true },
@@ -12823,6 +12846,113 @@ document.getElementById('settings-btn2').addEventListener('click', (e) => { e.st
 const tsgNewYearParticles = [];
 let tsgNewYearTimer = 3.5;
 const tsgNewYearColors = [0xffd34e, 0xff5d73, 0x55d8ff, 0x9b7bff, 0x75ed9b, 0xffffff];
+// ===== ПРОКЛЯТАЯ КАССЕТА (СЕЗОН 2 · ЧАСТЬ 7) =====
+let curseOn = false, curseSt = 0, curseAfterT = 0, curseOverlay = null;
+function nearCursedCassette() {
+  if (S.map !== 'world') return false;
+  const o = worldGroup.children.find(m => m.name === 'cursed-cassette');
+  if (!o) return false;
+  return Math.hypot(player.pos.x - o.position.x, player.pos.z - o.position.z) < 3.4;
+}
+function playCurseTone() {
+  if (!AC) return;
+  const t = AC.currentTime;
+  const o = AC.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(220, t);
+  o.frequency.exponentialRampToValueAtTime(38, t + 5.6);
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.22, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 6);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + 6.1);
+}
+function playCurseBlip() {
+  if (!AC) return;
+  const t = AC.currentTime;
+  const o = AC.createOscillator();
+  o.type = 'square';
+  o.frequency.setValueAtTime(66, t);
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.12, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + 0.3);
+}
+function useCursedCassette() { startCurseCutscene(); }
+function startCurseCutscene() {
+  S.playing = false;
+  playCurseTone();
+  if (!curseOverlay) {
+    curseOverlay = document.createElement('div');
+    curseOverlay.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#000;display:none;';
+    const cv = document.createElement('canvas');
+    cv.width = 480; cv.height = 300;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;';
+    curseOverlay.appendChild(cv);
+    document.body.appendChild(curseOverlay);
+    curseOverlay._cv = cv; curseOverlay._ctx = cv.getContext('2d');
+  }
+  curseOverlay.style.display = 'block';
+  curseSt = 0; curseOn = true;
+}
+function updateCurse(dt) {
+  curseSt += dt;
+  const cv = curseOverlay && curseOverlay._cv;
+  if (cv) {
+    const c = curseOverlay._ctx, W = cv.width, H = cv.height;
+    const img = c.createImageData(W, H);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = Math.random() * 90;
+      d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let y = 0; y < H; y += 3) c.fillRect(0, y, W, 1);
+    const k = Math.min(1, Math.max(0, (curseSt - 2.2) / 3.4));
+    if (k > 0) {
+      const h = 40 + k * 300, w = h * 0.32;
+      c.fillStyle = '#050508';
+      c.beginPath();
+      c.arc(W / 2, H - h, w * 0.42, 0, Math.PI * 2); c.fill();
+      c.fillRect(W / 2 - w * 0.42, H - h, w * 0.84, h);
+    }
+    if (curseSt > 2 || Math.floor(curseSt * 8) % 2 === 0) {
+      c.fillStyle = '#cfd4ff'; c.font = 'bold 22px monospace'; c.textAlign = 'center';
+      c.fillText('ПРОКЛЯТАЯ КАССЕТА', W / 2, 40);
+    }
+    c.fillStyle = '#ff5a5a'; c.font = '14px monospace'; c.textAlign = 'center';
+    c.fillText('20.12.2026 12:56:09 · ЗАПИСЬ НЕ ДОЛЖНА СУЩЕСТВОВАТЬ', W / 2, 64);
+    if (k > 0.85) {
+      c.fillStyle = '#fff'; c.font = 'bold 30px monospace';
+      c.fillText('ОН ВИДИТ ТЕБЯ', W / 2, H / 2);
+    }
+  }
+  if (curseSt > 6.2) {
+    curseOn = false;
+    curseOverlay.style.display = 'none';
+    curseAfterT = 60;
+    S.playing = true;
+    flashScreen();
+    S.shakeT = Math.max(S.shakeT, 0.6);
+    tsmAlert('crit', '12.0 · АРХИВ', '📼 ПРОКЛЯТАЯ КАССЕТА', 'Ты посмотрел запись 20.12.2026 12:56:09 с камер ТЦ «Пётр». Проклятие активно 60 секунд. Силуэт знает, где ты.', true);
+    try { NEWS_ITEMS.unshift('ПРОКЛЯТАЯ КАССЕТА: запись 20.12.2026 найдена у камер ТЦ «Пётр» · зритель проклят · 12.0 не рекомендует смотреть'); } catch (e) {}
+  }
+}
+function updateCurseAfter(dt) {
+  if (curseAfterT <= 0) return;
+  const prev = curseAfterT;
+  curseAfterT -= dt;
+  if (prev > 20 && Math.floor(prev) % 7 === 0 && Math.floor(curseAfterT) < Math.floor(prev)) {
+    flashScreen();
+    S.shakeT = Math.max(S.shakeT, 0.5);
+    playCurseBlip();
+    if (Math.random() < 0.5) showMsg('📼 кассета шепчет: «ЗА ЗАПИСЬ.»');
+    else showMsg('📼 силуэт уже был здесь... сзади. шутка. наверное.');
+  }
+  if (curseAfterT <= 0) showMsg('📼 проклятие кассеты ослабло... пока что.');
+}
 function updateNewYearFirework(dt) {
   tsgNewYearTimer -= dt;
   if (tsgNewYearTimer <= 0) {
@@ -12974,6 +13104,8 @@ function loop(now) {
   updateSnow(dt);
   updateWeather(dt);
   if (S.started) updateNewYearFirework(dt);
+  if (curseOn) updateCurse(dt);
+  if (S.started) updateCurseAfter(dt);
   if (S.started) updateKubiteevoClimate();
   skyDome.position.copy(camera.position);
   if (skyDome.material.uniforms) skyDome.material.uniforms.sunDir.value.copy(sun.position).normalize();
