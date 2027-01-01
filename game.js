@@ -4511,6 +4511,30 @@ function lecspavn() {
   showMsg('🌲 lecspavn: спавн в лесу у моря Оста. Палатка беглеца где-то рядом…');
 }
 
+// 💀 dirded — повтор записи боди-камеры: падение директора с 12 этажа (УЛИКА №15)
+function playDirdedCutscene() {
+  if (document.getElementById('dirded-overlay')) return;
+  const ov = document.createElement('div');
+  ov.id = 'dirded-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#000;display:flex;align-items:center;justify-content:center;';
+  const v = document.createElement('video');
+  v.src = 'videos/bodycam-petr3.mp4?v=146';
+  v.playsInline = true; v.autoplay = true;
+  v.style.cssText = 'width:100%;height:100%;object-fit:contain;background:#000;';
+  const cap = document.createElement('div');
+  cap.textContent = '📹 УЛИКА №15 · БОДИ-КАМЕР ТЕРРОРИСТА · 20.12.2026 13:33:41 · ПОВТОР ЗАПИСИ — Esc / клик: закрыть';
+  cap.style.cssText = 'position:absolute;top:14px;left:50%;transform:translateX(-50%);color:#ff5050;font:700 13px monospace;background:rgba(0,0,0,.7);padding:6px 12px;border:1px solid #ff5050;border-radius:4px;letter-spacing:1px;white-space:nowrap;';
+  ov.appendChild(v); ov.appendChild(cap);
+  document.body.appendChild(ov);
+  let closed = false;
+  const closeIt = () => { if (closed) return; closed = true; try { v.pause(); } catch (e) {} ov.remove(); window.removeEventListener('keydown', escH, true); };
+  const escH = (e) => { if (e.code === 'Escape' || e.code === 'KeyE') { e.stopPropagation(); closeIt(); } };
+  window.addEventListener('keydown', escH, true);
+  ov.addEventListener('click', closeIt);
+  v.addEventListener('ended', closeIt);
+  v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+}
+
 function updateDirector(n, dt) {
   const ses2 = chaseSession;
   n.animT += dt;
@@ -7727,6 +7751,7 @@ function runCommand(raw) {
     tlog('  apocalypse — 💀 абсолютный клавиатурный апокалипсис');
     tlog('  spawnkazn — 💀 казнь директора (здание казни, после ареста)');
     tlog('  lecspavn — 🌲 спавн в лесу у моря Оста (палатка беглеца)');
+    tlog('  dirded — 💀 повтор записи боди-камеры (падение с 12 этажа)');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
     closeTerminal();
@@ -7737,6 +7762,9 @@ function runCommand(raw) {
   } else if (c === 'lecspavn') {
     closeTerminal();
     lecspavn();
+  } else if (c === 'dirded') {
+    closeTerminal();
+    playDirdedCutscene();
   } else if (c === 'ozoz' || c === 'ozozozoz') {
     closeTerminal();
     ozBuf = '';
