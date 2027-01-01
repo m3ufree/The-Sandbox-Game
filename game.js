@@ -1,5 +1,4 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { MistralMission } from './mission_mistral.js?v=2';
 import { createMopMirrorEvent } from './event_mop_mirror.js?v=1';
 import { createAndroid19TvEvent } from './event_tv_android19.js?v=3';
 
@@ -1343,7 +1342,7 @@ function buildWorld(map) {
     android19TvEvent = createAndroid19TvEvent({ THREE, parent: worldGroup, showMessage: showMsg, isPlaying: () => S.playing, setPlaying: value => { S.playing = value; } });
   }
 
-  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnFtsgWorkers(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); spawnChase(); }
+  if (map === 'world') { spawnWorldCivs(); spawnHotelNpcs(); spawnBoss3Npcs(); spawnSeverMallNpcs(); spawnProtestNpcs(); restoreBoss5(); tvcableNewsOnce(); spawnChase(); }
   else { for (let k = 0; k < 8; k++) spawnCiv(); }
   clearKbRain();
   spawnBreadMonster();
@@ -1546,8 +1545,6 @@ function tvcableNewsOnce() {
   if (tvcNewsShown) return;
   tvcNewsShown = true;
   setTimeout(() => tsmAlert('info', 'TSGES · TVCable', '📺 TVCable запущен', 'В Стеклянном запущены сервера TVCable и Smart TV. Доступно в Купино, Стеклянном и Филекарле. В Припольше — нет.', false), 5000);
-  // FTSG+* — запрещённая террористическая организация в TSG Federation, создавшая Kengeamm
-  setTimeout(() => tsmAlert('crit', 'TSG FEDERATION · СРОЧНО', '⚠️ «FTSG+*» ЗАПРЕЩЕНА', 'TSG Federation официально признала «FTSG+*» запрещённой террористической организацией. Расследование показало: именно она создала соцсеть Kengeamm. Используй VPN Fg на свой страх и риск.', true), 20000);
 }
 
 // ULTRA TV — Smart TV модель
@@ -4254,78 +4251,6 @@ function spawnSeverMallNpcs() {
   }
 }
 
-// ---------- FTSG+* · работники запрещённой организации пытаются устроиться в OfficeX ----------
-const FTSG_SPOTS = [[204, 218], [216, 220], [210, 223], [206, 221], [214, 217]];
-let ftsgAlerted = false;
-
-function spawnFtsgWorker(sx, sz) {
-  const mesh = buildHumanoid({ shirt: 0x14141c, pants: 0x0c0c12, cap: 0x14141c, hair: 0x101014 });
-  const tag = makeSign('РАБОТНИК FTSG+*', 0x2a0a0a, 0xff5a5a);
-  tag.scale.set(0.0032, 0.0032, 1);
-  tag.position.set(0, 2.2, 0);
-  mesh.add(tag);
-  mesh.position.set(sx, 0, sz);
-  scene.add(shadowify(mesh));
-  npcs.push({ mesh, type: 'ftsg', animT: rand(0, 6), phase: rand(0, 6), arrestT: -1, cop: null });
-}
-
-function spawnFtsgWorkers() {
-  for (const [sx, sz] of FTSG_SPOTS.slice(0, 3)) spawnFtsgWorker(sx, sz);
-}
-
-function spawnFtsgCop(x, z) {
-  const mesh = buildHumanoid({ shirt: 0x2a3a6a, pants: 0x1a2438, cap: 0x1a2438 });
-  const tag = makeSign('ПОЛИЦИЯ', 0x10203a, 0x8ab8ff);
-  tag.scale.set(0.0032, 0.0032, 1);
-  tag.position.set(0, 2.2, 0);
-  mesh.add(tag);
-  mesh.position.set(x + 1.4, 0, z + 1.4);
-  scene.add(shadowify(mesh));
-  const cop = { mesh, type: 'ftsgcop', animT: 0 };
-  npcs.push(cop);
-  return cop;
-}
-
-function updateFtsgWorker(n, dt) {
-  n.animT += dt;
-  const m = n.mesh;
-  if (n.arrestT < 0) {
-    // идёт в отдел кадров OfficeX устраиваться на работу
-    const dx = OX_HR.x - m.position.x, dz = OX_HR.z - m.position.z;
-    const d = Math.hypot(dx, dz);
-    if (d > 0.01) m.rotation.y = Math.atan2(dx, dz);
-    const l = m.userData.limbs;
-    if (l) { const sw = Math.sin(n.animT * 7) * 0.55; l.armL.rotation.x = sw; l.armR.rotation.x = -sw; l.legL.rotation.x = -sw * 0.8; l.legR.rotation.x = sw * 0.8; }
-    if (d > 2.2) {
-      const sp = 1.5 * dt;
-      m.position.x += dx / d * sp;
-      m.position.z += dz / d * sp;
-    } else {
-      // дошёл до отдела кадров — АРЕСТ
-      n.arrestT = 0;
-      n.cop = spawnFtsgCop(m.position.x, m.position.z);
-      playSiren(); setTimeout(playSiren, 750);
-      flashScreen();
-      showMsg('🚨 ПОЛИЦИЯ: «СТОЯТЬ! FTSG+* — запрещённая организация!»');
-      if (!ftsgAlerted) {
-        ftsgAlerted = true;
-        tsmAlert('crit', 'TSGES · СЕВЕР-КУПИНО', '🚨 АРЕСТ У ОТДЕЛА КАДРОВ OFFICEX', 'Полиция задерживает работников «FTSG+*» при попытке трудоустройства в ТРЦ OfficeX. Отдел кадров сотрудничает со следствием. Вакансии — только для лояльных граждан.', true);
-      }
-    }
-  } else {
-    n.arrestT += dt;
-    const l = m.userData.limbs;
-    if (l) { l.armL.rotation.x = -2.6; l.armR.rotation.x = -2.6; } // руки за спину — наручники
-    m.rotation.y += dt * 0.8;
-    if (n.arrestT > 2.2) {
-      const cop = n.cop;
-      removeNPC(n);
-      if (cop && !cop.dead) removeNPC(cop);
-      setTimeout(() => { if (S.started && S.map === 'world') { const s = FTSG_SPOTS[Math.floor(Math.random() * FTSG_SPOTS.length)]; spawnFtsgWorker(s[0], s[1]); } }, 15000);
-    }
-  }
-}
-
 // ---------- ПОГОНЯ: директор сбежал (море Оста → FenceCorp) ----------
 const OST_SEA = { x: 22, z: 74 };   // море Оста (лес, рядом с Обь)
 const FENCECORP = { x: 164, z: 96 }; // офис FenceCorp (Купино, у больницы)
@@ -6194,7 +6119,6 @@ function phoneShow(view) {
   if (view === 'kengeamm') renderKengeamm();
   if (view === 'wifi') renderWifi();
   if (view === 'portal') renderPortal();
-  if (view === 'bosses') renderBossesApp();
   if (view === 'calls') renderCalls();
   if (view === 'dikdat') dikBeatStart(); else dikBeatStop();
   if (view === 'cam') startCam(); else stopCam();
@@ -6671,7 +6595,7 @@ function renderKengeamm() {
   const b = document.getElementById('kg-body');
   if (!b) return;
   if (!vpnOn()) {
-    b.innerHTML = '<div class="kg-blocked">🚫 Kengeamm недоступен<br><span>Соцсеть региона заблокирована. Включи <b>VPN Fg</b> и выбери один из 3 серверов Fg.</span></div><button id="kg-to-vpn">🛡 Открыть VPN Fg</button><div class="kg-legal">Kengeamm — аналог Instagram*<br>*Создана «FTSG+*» — запрещённой террористической организацией в TSG Federation</div>';
+    b.innerHTML = '<div class="kg-blocked">🚫 Kengeamm недоступен<br><span>Соцсеть региона заблокирована. Включи <b>VPN Fg</b> и выбери один из 3 серверов Fg.</span></div><button id="kg-to-vpn">🛡 Открыть VPN Fg</button><div class="kg-legal">Kengeamm — аналог Instagram*</div>';
     const t = document.getElementById('kg-to-vpn');
     if (t) t.addEventListener('click', () => { playClick(); phoneShow('vpn'); });
     return;
@@ -6701,7 +6625,7 @@ function renderKengeamm() {
     '</div>';
   }
   html += '<div class="kg-cmt" style="padding:8px 12px 2px">Kengeamm · сервер: ' + srv.name + ' (' + srv.note + ') · VPN Fg активен 🟢</div>';
-  html += '<div class="kg-legal">Kengeamm — аналог Instagram*<br>*Создана «FTSG+*» — запрещённой террористической организацией в TSG Federation</div>';
+  html += '<div class="kg-legal">Kengeamm — аналог Instagram*</div>';
   b.innerHTML = html;
   b.querySelectorAll('[data-kg-srv]').forEach(el => el.addEventListener('click', () => {
     localStorage.setItem('tsg-kg-server', el.dataset.kgSrv);
@@ -6808,16 +6732,6 @@ function portalLoad() {
 }
 function portalSave(p) { try { localStorage.setItem('tsg-portal', JSON.stringify(p)); } catch (e) {} }
 const PORTAL_VACC = ['От хлебной аллергии 🍞', 'От укуса сороконожки 🐛', 'От 3G-излучения 📡', 'От прогулов (плацебо) 📓'];
-// ----- приложение БОССЫ (арена 10 миссий) -----
-const BOSS_MISSIONS = ['НАПАДИ НА БОССА', 'ВТОРОЙ БОСС', 'РЕЗНЯ НА 3 БОССА', 'БОСС 5: ДИСКОТЕКА', 'БОСС 6: БУНКЕР', 'БОСС 7: КОРОЛЬ ВАЗ', 'БОСС 8: КЛОУН В ТЦ', 'БОСС 9: ДВОЙНИК', 'БОСС 10: АБСОЛЮТНЫЙ', 'ФИНАЛ: КАЗНЬ ВСЕХ'];
-function openBossArena(n) {
-  const w = document.getElementById('boss-frame-wrap');
-  const f = document.getElementById('boss-frame');
-  if (!w || !f) return;
-  f.src = 'bossarena.html?mission=' + n;
-  w.classList.add('open');
-  try { document.exitPointerLock(); } catch (e) {}
-}
 function closeBossArena() {
   const w = document.getElementById('boss-frame-wrap');
   const f = document.getElementById('boss-frame');
@@ -6852,18 +6766,6 @@ function renderCalls() {
   }));
 }
 
-function renderBossesApp() {
-  const b = document.getElementById('bosses-body');
-  if (!b) return;
-  let html = '<div style="text-align:center;font-weight:800;font-size:12px;color:#ffd66a;margin:4px 0">😈 ГОСЗАКАЗ: БОССЫ</div>';
-  html += '<div style="text-align:center;font-size:10px;color:#8a96a4;margin-bottom:6px">Арена на 10 миссий. Выбирай любую. Монеты и оружие — внутри.</div>';
-  for (let i = 1; i <= BOSS_MISSIONS.length; i++) {
-    html += '<button class="pt-btn" data-bossarena="' + i + '" style="display:block;width:92%;margin:4px auto">🎯 МИССИЯ ' + i + ': ' + BOSS_MISSIONS[i - 1] + '</button>';
-  }
-  b.innerHTML = html;
-  b.querySelectorAll('[data-bossarena]').forEach(el => el.addEventListener('click', () => { playClick(); openBossArena(+el.getAttribute('data-bossarena')); }));
-}
-
 function renderPortal() {
   const b = document.getElementById('portal-body');
   if (!b) return;
@@ -6874,8 +6776,6 @@ function renderPortal() {
     html += '<div class="pt-card gray">🔒 Остальные услуги доступны после регистрации</div>';
   } else {
     html += '<div class="pt-card"><b>ГРАЖДАНИН:</b> ' + p.name + ' <span class="pt-ok">✅</span><br><span class="wf-note">личное дело №' + (1000 + (p.name.length * 731) % 9000) + '-TSG</span></div>';
-    html += '<div class="pt-card" style="border:1px solid #4779a8;background:linear-gradient(135deg,#172b3d,#111b27)"><b>🚨 СПЕЦИАЛЬНОЕ ЗАДАНИЕ · ТЦ «ПЁТР»</b><br><span class="wf-note">Полицейская миссия · Кубитеево → Купино → расследование</span><br><button class="pt-btn" id="pt-peter-mission">▶ АКТИВИРОВАТЬ МИССИЮ</button></div>';
-    html += '<div class="pt-card" style="border:1px solid #9a6acb;background:linear-gradient(135deg,#291c3d,#111b27)"><b>🧠 САТИРИЧЕСКАЯ МИССИЯ · ШТУРМ ОФИСА MISTRAL</b><br><span class="wf-note">Стеклянный офис · боты поддержки · AI Agent · RESET PULSE</span><br><button class="pt-btn" id="pt-mistral-mission">▶ АКТИВИРОВАТЬ МИССИЮ</button></div>';
     // Wi-Fi школы
     html += '<div class="pt-card"><b>📶 ЗАЯВКА НА Wi-Fi ШКОЛЫ</b><br>';
     if (p.schoolWifi) html += 'Заявка одобрена ✅<br>Сеть: kupino_school<br>Пароль: <b>ggg11g</b>';
@@ -6896,10 +6796,6 @@ function renderPortal() {
       else html += '☐ ' + v + ' <button class="pt-btn gray" data-vacc="' + v + '">Записаться</button><br>';
     }
     html += '</div>';
-    // ГОСЗАКАЗЫ: боссы (восстановленные миссии 1-3 + миссия «Босс 5»)
-    html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: НАПАДИ НА БОССА</b><br>Босс отдыхает в отеле «Третьякова». Государство выдаёт дробовик и нож.<br>Награда: 1000 монет. Гос. сбор: 1 трлн.<br>' + (p.bossDone ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="1">🔄 Заново</button>' : '<button class="pt-btn" data-boss="1">Принять заказ</button>') + '</div>';
-    if (p.boss2Done) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: РЕЗНЯ НА 3 БОССА</b><br>Отель стал на 12 этажей выше. Третий босс на 4 этаже, охрана стреляет, но мажет.<br>Награда: 3 трлн. Гос. сбор: 1 трлн.<br>' + (p.boss3Done ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="3">🔄 Заново</button>' : '<button class="pt-btn" data-boss="3">Принять заказ</button>') + '</div>';
-    if (p.boss3Done) html += '<div class="pt-card"><b>🎯 ГОСЗАКАЗ: БОСС 5</b><br>' + (p.boss5Done ? '✅ ВЫПОЛНЕНО <button class="pt-btn gray" data-boss-restart="5">🔄 Заново</button>' : (p.boss5Mission ? '🚔 СОБР и полиция уже выехали к тебе. Жди.' : '<button class="pt-btn" data-boss="5">Принять заказ</button>')) + '<br>СОБР приедет К ТЕБЕ. Село Октилаевск, дом 4. Награда: 5 трлн. Гос. сбор: 1 трлн.</div>';
     // Справка о прогулах
     try {
       const m = JSON.parse(localStorage.getItem('tsg-diary') || '{}');
@@ -6924,92 +6820,12 @@ function renderPortal() {
     playPop(); showMsg('🏛 Заявка на Wi-Fi школы одобрена! Пароль в Госпортале');
     renderPortal();
   });
-  const peterBtn = document.getElementById('pt-peter-mission');
-  if (peterBtn) peterBtn.addEventListener('click', () => {
-    if (S.map !== 'world') { showMsg('Перейди на карту открытого мира, чтобы начать миссию.'); return; }
-    playPop();
-    tsgPeterMissionIndex = 0;
-    tsgPeterMissionDone = false;
-    try { localStorage.setItem('tsg-peter-mission-v1', JSON.stringify({ index: 0, done: false })); } catch (e) {}
-    // Телефон ставит игру на паузу. Запоминаем состояние после его закрытия,
-    // иначе кат-сцена вернёт S.playing=false и заблокирует всё управление.
-    closePhone();
-    tsgPeterMissionWasPlaying = true;
-    S.playing = false;
-    if (tsgPeterMissionOverlay) {
-      tsgPeterMissionOverlay.style.display = 'flex';
-      tsgPeterMissionPlayIntro();
-    } else {
-      showMsg('Миссия загружается. Открой приложение после перезапуска игры.');
-    }
-  });
-  const mistralBtn = document.getElementById('pt-mistral-mission');
-  if (mistralBtn) mistralBtn.addEventListener('click', () => {
-    if (S.map !== 'world') { showMsg('Перейди на карту открытого мира, чтобы начать миссию.'); return; }
-    playPop();
-    closePhone();
-    S.playing = true;
-    if (!tsgMistralMission) {
-      tsgMistralMission = new MistralMission({ scene, player, showMessage: message => showMsg(message) });
-    }
-    tsgMistralMission.activate();
-  });
   const pb = document.getElementById('pt-pass-btn');
   if (pb) pb.addEventListener('click', () => {
     const pp = portalLoad(); pp.passport = Date.now() + 5000; portalSave(pp);
     playPop(); showMsg('🏛 Паспорт заказан. Готовность: 5 секунд');
     renderPortal();
   });
-  b.querySelectorAll('[data-boss]').forEach(el => el.addEventListener('click', () => {
-    const which = el.getAttribute('data-boss');
-    const p = portalLoad();
-    addCoins(-1e12);
-    showMsg('🏛 Гос. сбор за принятие миссии: −1 000 000 000 000 монет');
-    if (which === '1') {
-      p.bossMission = true;
-      portalSave(p);
-      giveItem('gun-shotgun');
-      giveItem('machete');
-      tsmAlert('crit', 'TSG Госпортал', '🎯 ГОСЗАКАЗ ПРИНЯТ: НАПАДИ НА БОССА', 'Босс отдыхает в отеле «Третьякова», комната №1. КПП пропустит — ты работаешь с государством.');
-    } else if (which === '3') {
-      p.boss3Mission = true;
-      portalSave(p);
-      tsmAlert('crit', 'TSG Госпортал', '🎯 ГОСЗАКАЗ ПРИНЯТ: РЕЗНЯ НА 3 БОССА', 'Отель «Третьякова» стал на 12 этажей выше. Лифт или лестница — на 4 этаж.');
-    } else if (which === '5') {
-      p.boss5Mission = true;
-      p.boss5Stage = 0;
-      portalSave(p);
-      giveItem('gun-rifle');
-      tsmAlert('crit', 'TSG Госпортал', '🎯 ГОСЗАКАЗ ПРИНЯТ: БОСС 5', 'СОБР и полиция выезжают К ТЕБЕ. План: село Октилаевск, дом 4 → охрана на колени → дискотека → «ЛОЖИТЕСЬ ВСЕ!» → конвой → здание казни. Награда: 5 трлн.');
-      setTimeout(() => { if (boss5Stage() === 0 && !portalLoad().boss5Done) spawnBoss5Convoy(); }, 4000);
-    }
-    renderPortal();
-  }));
-  b.querySelectorAll('[data-boss-restart]').forEach(el => el.addEventListener('click', () => {
-    const which = el.getAttribute('data-boss-restart');
-    const p = portalLoad();
-    addCoins(-1e12);
-    showMsg('🏛 Гос. сбор за перезапуск миссии: −1 000 000 000 000 монет');
-    if (which === '1') {
-      p.bossDone = false; p.bossMission = true; portalSave(p);
-      for (const n of npcs.filter(n => n.type === 'boss' || (n.type === 'prisoner' && n.company === 'kpp'))) removeNPC(n);
-      if (S.map === 'world') spawnHotelNpcs();
-      tsmAlert('ok', 'TSG Госпортал', '🔄 МИССИЯ ПЕРЕЗАПУЩЕНА', 'Босс снова отдыхает в отеле «Третьякова», комната №1.');
-    } else if (which === '3') {
-      p.boss3Done = false; p.boss3Mission = true; portalSave(p);
-      for (const n of npcs.filter(n => ['boss3', 'boss3guard', 'boss3wife'].includes(n.type))) removeNPC(n);
-      if (S.map === 'world') spawnBoss3Npcs();
-      tsmAlert('ok', 'TSG Госпортал', '🔄 МИССИЯ ПЕРЕЗАПУЩЕНА', 'Третий босс снова спит на 4 этаже отеля. Лифт или лестница.');
-    } else if (which === '5') {
-      p.boss5Done = false; p.boss5Stage = 0; p.boss5Mission = true; portalSave(p);
-      boss5.yardDone = false; boss5.disco = false;
-      for (const n of npcs.filter(n => ['boss5', 'oktguard'].includes(n.type))) removeNPC(n);
-      giveItem('gun-rifle');
-      tsmAlert('ok', 'TSG Госпортал', '🔄 МИССИЯ ПЕРЕЗАПУЩЕНА', 'СОБР и полиция снова выезжают К ТЕБЕ. Жди пару секунд.');
-      setTimeout(() => { if (boss5Stage() === 0 && !portalLoad().boss5Done) spawnBoss5Convoy(); }, 4000);
-    }
-    renderPortal();
-  }));
   b.querySelectorAll('[data-vacc]').forEach(el => el.addEventListener('click', () => {
     const pp = portalLoad(); pp.vacc.push(el.dataset.vacc); portalSave(pp);
     playPop(); showMsg('💉 Запись на прививку: ' + el.dataset.vacc);
@@ -10596,8 +10412,6 @@ function updateNPCs(dt) {
       }
     }
     else if (n.type === 'protester') updateProtester(n, dt);
-    else if (n.type === 'ftsg') updateFtsgWorker(n, dt);
-    else if (n.type === 'ftsgcop') { n.animT += dt; n.mesh.rotation.y = Math.sin(n.animT * 1.5) * 0.25; }
     else if (n.type === 'director') updateDirector(n, dt);
     else if (n.type === 'chasecop') { n.animT += dt; n.mesh.rotation.y = Math.sin(n.animT * 1.5) * 0.25; }
     else if (n.type === 'worker12') { n.animT += dt; n.mesh.rotation.y = Math.PI + Math.sin(n.animT * 1.2) * 0.2; }
@@ -11199,8 +11013,6 @@ function updateTvGame(dt) {
 
 // ---------- Channel: 12.0 GAME NEWS ----------
 const NEWS_ITEMS = [
-  'TSG FEDERATION ОФИЦИАЛЬНО ПРИЗНАЛА «FTSG+*» ЗАПРЕЩЁННОЙ ТЕРРОРИСТИЧЕСКОЙ ОРГАНИЗАЦИЕЙ. ИМЕННО ОНА СОЗДАЛА KENGEAMM.',
-  'ПОЛИЦИЯ СЕВЕР-КУПИНО АРЕСТОВЫВАЕТ РАБОТНИКОВ «FTSG+*» ПРИ ПОПЫТКЕ ТРУДОУСТРОЙСТВА В ТРЦ «OFFICEX».',
   'В СЕВЕР-КУПИНО ОТКРЫЛСЯ 20-ЭТАЖНЫЙ ТРЦ «OFFICEX». ОФИСЫ — НА ЭТАЖАХ, ФАСТФУД «РАБОЧИЙ БУРГЕР» — НА 20-М.',
   'В КУПИНО ПРОТЕСТ У ЗДАНИЯ ПРЕЗИДЕНТА: ТРЕБУЮТ ПЕЛЬМЕНИ И СТАБИЛЬНОСТЬ. ПРОТЕСТУЮЩИЕ ПЕРЕКРЫЛИ ДОРОГУ.',
   'КТО-ТО ЗАПУСТИЛ ВОЗДУШНУЮ БОМБУ ПО СТРОЙКЕ ТЦ «СЕВЕРНЫЙ» В СЕВЕР-КУПИНО. НЕДОСТРОЙ ОБРУШИЛСЯ. ПЕЛЬМЕНИ УЦЕЛЕЛИ.',
@@ -12326,12 +12138,6 @@ function killNPC(n) {
     try { NEWS_ITEMS.unshift('ДИРЕКТОР НЕЙТРАЛИЗОВАН У МОРЯ ОСТА. МРСБ: «ДЕЛО ЗАКРЫТО».'); } catch (e) {}
     return;
   }
-  if (n.type === 'ftsg') {
-    // работник запрещённой организации — государство одобряет
-    addCoins(100);
-    showMsg('💻 Работник FTSG+* нейтрализован. TSG Federation одобряет ✅ (+100)');
-    return;
-  }
   if (n.type === 'boss2guard') {
     // охрану второго босса тоже можно — государство не против
     addCoins(50);
@@ -13347,7 +13153,6 @@ function loop(now) {
   if (S.started) updateTSGES(dt);
   if (S.started) updateSchool(dt);
   if (S.started) updatePortalPickup(dt);
-  if (tsgMistralMission) tsgMistralMission.update(dt);
   if (S.started) updateBoss5(dt);
   if (S.started) updateCityFires(dt);
   if (S.started) updateHackUnits(dt);
@@ -13629,8 +13434,7 @@ function initTsgPeterMission() {
   });
   tsgPeterMissionOverlay.addEventListener('click', e => { if (e.target === tsgPeterMissionOverlay) close(); });
 }
-initTsgPeterMission();
-let tsgMistralMission = null;
+try { localStorage.removeItem('tsg-peter-mission-v1'); } catch (e) {} // миссии удалены из игры
 
 
 buildWorld('world');
