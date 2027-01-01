@@ -4564,6 +4564,169 @@ function trainTeleport() {
   showMsg('🚆 ЖЕЛЕЗНАЯ ДОРОГА TSG: ПОЕЗДСАМ (600 км/ч) · РЖМ 667 (грузовой) · НИЖНИЙ РЯД (пассажирский). ПРОБЕЛ у поезда — на крышу, E у «Нижнего Ряда» — внутрь. Отпустишь руки на скорости — УЛЕТИШЬ!');
 }
 
+// ⚰️ ripdir — КАТСЦЕНА: похороны директора на кладбище Купино (canvas-анимация)
+function playRipdirCutscene() {
+  if (document.getElementById('ripdir-overlay')) return;
+  const ov = document.createElement('div');
+  ov.id = 'ripdir-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#000;display:flex;align-items:center;justify-content:center;';
+  const cv = document.createElement('canvas');
+  cv.width = 960; cv.height = 540;
+  cv.style.cssText = 'width:min(100vw,177.7vh);height:min(100vh,56.25vw);';
+  ov.appendChild(cv);
+  const cap = document.createElement('div');
+  cap.textContent = '⚰️ КАТСЦЕНА · ПОХОРОНЫ ДИРЕКТОРА · 23.12.2026 — Esc / клик: закрыть';
+  cap.style.cssText = 'position:absolute;top:14px;left:50%;transform:translateX(-50%);color:#c8b8a0;font:700 13px monospace;background:rgba(0,0,0,.7);padding:6px 12px;border:1px solid #7a6a50;border-radius:4px;letter-spacing:1px;white-space:nowrap;z-index:2;';
+  ov.appendChild(cap);
+  document.body.appendChild(ov);
+  const ctx = cv.getContext('2d');
+  const W = 960, H = 540, GY = 470;
+  let raf = 0, closed = false, lastToll = -9;
+  const t0 = performance.now();
+  function toll() { try { if (typeof AC === 'undefined' || !AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = 196; g.gain.setValueAtTime(0.22, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 1.8); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 1.9); } catch (e) {} }
+  function closeIt() { if (closed) return; closed = true; if (raf) cancelAnimationFrame(raf); ov.remove(); window.removeEventListener('keydown', escH, true); try { showMsg('⚰️ Директор похоронен на кладбище Купино. В гроб положили 3 банки тушёнки — больше не влезло.'); } catch (e) {} }
+  const escH = (e) => { if (e.code === 'Escape' || e.code === 'KeyE') { e.stopPropagation(); closeIt(); } };
+  window.addEventListener('keydown', escH, true);
+  ov.addEventListener('click', closeIt);
+  function fig(x, y, sc, body, head, cry, helmet) {
+    const tt = (performance.now() - t0) / 1000;
+    ctx.save(); ctx.translate(x, y); ctx.scale(sc || 1, sc || 1);
+    ctx.fillStyle = body; ctx.fillRect(-9, -18, 18, 26);
+    ctx.fillStyle = head; ctx.fillRect(-6, -34, 12, 14);
+    if (helmet) { ctx.fillStyle = '#141a2a'; ctx.fillRect(-8, -38, 16, 7); }
+    ctx.fillStyle = body; ctx.fillRect(-14, -16, 6, 20); ctx.fillRect(8, -16, 6, 20);
+    ctx.fillRect(-7, 8, 6, 16); ctx.fillRect(1, 8, 6, 16);
+    if (cry) { ctx.fillStyle = '#8ac8ff'; ctx.fillRect(-4 + Math.sin(tt * 6) * 1.5, -26, 2, 5); }
+    ctx.restore();
+  }
+  function coffin(x, y, sc) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(sc || 1, sc || 1);
+    ctx.fillStyle = '#6a4420'; ctx.fillRect(-55, -18, 110, 36);
+    ctx.fillStyle = '#553717'; ctx.fillRect(-55, -18, 110, 6);
+    ctx.strokeStyle = '#3a2610'; ctx.lineWidth = 2; ctx.strokeRect(-55, -18, 110, 36);
+    ctx.fillStyle = '#e8d8a0'; ctx.fillRect(-6, -28, 12, 9); ctx.fillRect(-2.5, -37, 5, 10);
+    ctx.restore();
+  }
+  function can(x, y, rot) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+    ctx.fillStyle = '#c8a43c'; ctx.fillRect(-6, -9, 12, 18);
+    ctx.fillStyle = '#8a6f22'; ctx.fillRect(-6, -3, 12, 6);
+    ctx.restore();
+  }
+  function drawScene(T) {
+    // небо + дождь
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#7d868f'); sky.addColorStop(1, '#a3abb2');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(180,200,220,0.35)'; ctx.lineWidth = 1;
+    for (let i = 0; i < 70; i++) {
+      const rx = (i * 137 + T * 260 + i * i * 13) % W, ry = (i * 89 + T * 540) % H;
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 12); ctx.stroke();
+    }
+    // земля кладбища
+    ctx.fillStyle = '#4a5238'; ctx.fillRect(0, GY, W, H - GY);
+    ctx.fillStyle = '#3f462f'; ctx.fillRect(0, GY, W, 6);
+    // дальние могилы с крестами
+    ctx.fillStyle = '#43492f';
+    for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(60 + i * 190, GY + 34, 34, 9, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#5a4a30';
+    for (let i = 0; i < 5; i++) { ctx.fillRect(58 + i * 190, GY - 6, 4, 22); ctx.fillRect(51 + i * 190, GY + 0, 18, 4); }
+    // могила (яма)
+    ctx.fillStyle = '#2a2418';
+    ctx.beginPath(); ctx.ellipse(770, GY + 10, 78, 16, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1c1810';
+    ctx.beginPath(); ctx.ellipse(770, GY + 10, 64, 11, 0, 0, 7); ctx.fill();
+  }
+  function crowd(T) {
+    fig(140, 452, 1.15, '#1c2a4a', '#d8a878', false, true);   // СОБР
+    fig(185, 456, 1.05, '#1c2a4a', '#c89a68', false, true);   // СОБР 2
+    fig(240, 454, 1.15, '#c86a8a', '#d8a878', true);          // мама 😳
+    fig(295, 456, 1.1, '#c8b030', '#c89a68', false);          // 12-й работник (жилет)
+    fig(348, 455, 1.05, '#e8e8e8', '#c89a68', false);         // клерк OfficeX
+    // поп (с книжкой)
+    fig(410, 454, 1.15, '#141414', '#d8b890', false);
+    ctx.fillStyle = '#8a6a20'; ctx.fillRect(416, 436, 12, 9);
+  }
+  function frame() {
+    const T = (performance.now() - t0) / 1000;
+    ctx.clearRect(0, 0, W, H);
+    ctx.textAlign = 'left';
+    if (T < 3) { // ТИТР
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#c8b8a0'; ctx.font = '900 34px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('⚰️ ПОХОРОНЫ ДИРЕКТОРА', W / 2, 210);
+      ctx.fillStyle = '#888078'; ctx.font = '700 19px monospace';
+      ctx.fillText('КЛАДБИЩЕ Г. КУПИНО · 23.12.2026 · 14:00', W / 2, 258);
+      ctx.fillStyle = '#666660'; ctx.font = 'italic 16px monospace';
+      ctx.fillText('присутствуют: СОБР, мама, 12-й работник, клерк OfficeX', W / 2, 330);
+      ctx.fillText('тушёнку в гроб не поместилась целиком', W / 2, 356);
+    } else {
+      drawScene(T);
+      crowd(T);
+      ctx.fillStyle = 'rgba(20,20,24,0.55)'; ctx.fillRect(0, 505, W, 35);
+      ctx.fillStyle = '#d8d0c0'; ctx.font = '700 16px monospace'; ctx.textAlign = 'center';
+      if (T < 8) { // НЕСУТ ГРОБ
+        const p = Math.min(1, (T - 3) / 5);
+        const cx = 1150 - p * 380;
+        const bob = Math.sin(T * 7) * 2;
+        coffin(cx, 442 + bob, 0.9);
+        fig(cx - 70, 452 + Math.sin(T * 7) * 2, 1.05, '#1c2a4a', '#c89a68', false, true);
+        fig(cx + 70, 452 + Math.cos(T * 7) * 2, 1.05, '#1c2a4a', '#c89a68', false, true);
+        ctx.fillText('гроб несли два СОБРа — бесплатно, по протоколу', W / 2, 527);
+      } else if (T < 13) { // ОПУСКАЮТ
+        const p = Math.min(1, (T - 8) / 5);
+        coffin(770, 442 + p * 62, 0.9);
+        const st = Math.floor(T);
+        if (st % 2 === 0 && lastToll < st) { lastToll = st; toll(); }
+        ctx.fillText('🔊 колокол. мама плачет. СОБР отдал честь', W / 2, 527);
+      } else if (T < 17) { // ЗЕМЛЯ
+        coffin(770, 504, 0.9);
+        // лопаты земли
+        for (let i = 0; i < 10; i++) {
+          const pt = ((T * 1.4 + i * 0.1) % 1);
+          const dx = 350 + (770 - 350) * pt, dy = 320 + pt * pt * 165 + Math.sin(i * 2) * 10;
+          ctx.fillStyle = '#4a3a22';
+          ctx.beginPath(); ctx.arc(dx, dy, 3.5, 0, 7); ctx.fill();
+        }
+        ctx.fillStyle = '#4a3a22';
+        ctx.beginPath(); ctx.ellipse(770, GY + 8, 80, 8 + (T - 13) * 3, 0, Math.PI, 0); ctx.fill();
+        ctx.fillText('земля. сверху — три банки тушёнки (все, что влезли)', W / 2, 527);
+      } else { // ПАМЯТНИК
+        const p = Math.min(1, (T - 17) / 2.5);
+        const sy = GY + 46 - p * 86;
+        ctx.fillStyle = '#5a5a5e';
+        ctx.fillRect(720, sy, 100, GY + 8 - sy);
+        ctx.fillRect(708, GY + 2, 124, 8);
+        ctx.fillStyle = '#e8e0d0'; ctx.font = '900 17px monospace'; ctx.textAlign = 'center';
+        ctx.fillText('ДИРЕКТОР', 770, sy + 26);
+        ctx.font = '700 13px monospace';
+        ctx.fillText('20.12.2026', 770, sy + 46);
+        ctx.fillStyle = '#ffb0a0'; ctx.font = '700 11px monospace';
+        ctx.fillText('ТУШЁНКА НЕ ПОМОГЛА', 770, sy + 62);
+        // венки
+        ctx.strokeStyle = '#3a5a2a'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.ellipse(640, 452, 24, 30, 0, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(900, 452, 24, 30, 0, 0, 7); ctx.stroke();
+        ctx.fillStyle = '#c82020'; ctx.font = '700 11px monospace';
+        ctx.fillText('СОБР', 640, 456);
+        ctx.fillText('ТУШЁНКА', 900, 456);
+        // банки на могиле
+        can(748, 470, 0.1); can(770, 474, -0.2); can(792, 470, 0.15);
+        if (T > 20) {
+          const al = Math.min(1, (T - 20) / 2);
+          ctx.fillStyle = 'rgba(0,0,0,' + (al * 0.45) + ')'; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = 'rgba(232,224,208,' + al + ')'; ctx.font = '900 36px monospace'; ctx.textAlign = 'center';
+          ctx.fillText('ПРОЩАЙ, ДИРЕКТОР', W / 2, 240);
+          ctx.fillStyle = 'rgba(150,140,130,' + al + ')'; ctx.font = 'italic 17px monospace';
+          ctx.fillText('он был тупой, но наш', W / 2, 286);
+        } else ctx.fillText('памятник. венки. тушёнка как вечный огонь', W / 2, 527);
+      }
+    }
+    if (!closed) raf = requestAnimationFrame(frame);
+  }
+  raf = requestAnimationFrame(frame);
+}
+
 // 💀 dirded — КАТСЦЕНА: падение директора с 12 этажа ТЦ «Пётр» (canvas-анимация)
 function playDirdedCutscene() {
   if (document.getElementById('dirded-overlay')) return;
@@ -7978,6 +8141,7 @@ function runCommand(raw) {
     tlog('  lecspavn — 🌲 спавн в лесу у моря Оста (палатка беглеца)');
     tlog('  train — 🚆 телепорт к железной дороге (Поездсам / РЖМ 667 / Нижний Ряд)');
     tlog('  dirded — 💀 повтор записи боди-камеры (падение с 12 этажа)');
+    tlog('  ripdir — ⚰️ похороны директора (катсцена, кладбище Купино)');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
     closeTerminal();
@@ -7994,6 +8158,9 @@ function runCommand(raw) {
   } else if (c === 'dirded') {
     closeTerminal();
     playDirdedCutscene();
+  } else if (c === 'ripdir') {
+    closeTerminal();
+    playRipdirCutscene();
   } else if (c === 'ozoz' || c === 'ozozozoz') {
     closeTerminal();
     ozBuf = '';
