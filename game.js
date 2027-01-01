@@ -1241,8 +1241,21 @@ function buildKubiteevoDirectorHome() {
   const frontB = frontA.clone(); frontB.position.x = 3.4; g.add(frontB);
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.65, 0.35), wallMat);
   lintel.position.set(0, 2.88, 4.4); g.add(lintel);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.45, 9.8), roofMat);
-  roof.position.set(0, 3.35, 0); g.add(roof);
+  // ☃️ v3.1.8-WINTER: крыша ОБВАЛИЛАСЬ — плиты рухнули внутрь, стропила торчат, зимой дом замело
+  const dhSnowM = new THREE.MeshStandardMaterial({ color: 0xe8eef4, roughness: 0.95 });
+  const dhRuinM = new THREE.MeshStandardMaterial({ color: 0x3a332f, roughness: 1 });
+  const roofA = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.4, 5.2), roofMat);
+  roofA.position.set(-1.6, 1.9, -1.2); roofA.rotation.set(0.5, 0.35, 0.12); g.add(roofA); // плита рухнула внутрь
+  const roofB = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.4, 4.0), roofMat);
+  roofB.position.set(2.6, 0.9, 2.4); roofB.rotation.set(-0.65, -0.5, 0.2); g.add(roofB);
+  for (let i = 0; i < 7; i++) { // обломки стропил
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 3 + (i % 3)), dhRuinM);
+    beam.position.set(-3.5 + (i % 4) * 2.3, 0.35 + (i % 2) * 0.3, -3.4 + (i % 3) * 3.2);
+    beam.rotation.set((i % 2) * 0.5, i * 0.9, (i % 3) * 0.4);
+    g.add(beam);
+  }
+  const topShard = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.5, 0.3), wallMat); // зазубренный остаток стены
+  topShard.position.set(-2.8, 3.35, -4.35); topShard.rotation.z = 0.18; g.add(topShard);
   const window1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.15, 0.12), glassMat);
   window1.position.set(-2.8, 1.95, 4.62); g.add(window1);
   const window2 = window1.clone(); window2.position.x = 2.8; g.add(window2);
@@ -1298,11 +1311,17 @@ function buildKubiteevoDirectorHome() {
   // выключенный телевизор на тумбе
   const dhTvStand = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 0.7), dhWood);
   dhTvStand.position.set(-4.0, 0.25, 0.6);
+  // 📺 телевизор разбился В ХЛАМ — упал с тумбы экраном в пол, платы вылезли, осколки вперемешку со снегом
   const dhTv = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 1.2), new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.6 }));
-  dhTv.position.set(-4.1, 0.95, 0.6);
-  const dhTvScreen = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.95), new THREE.MeshStandardMaterial({ color: 0x0a0c0e, roughness: 0.3 }));
-  dhTvScreen.position.set(-3.82, 0.95, 0.6);
-  g.add(dhTvStand, dhTv, dhTvScreen);
+  dhTv.position.set(-3.2, 0.28, 1.9); dhTv.rotation.set(Math.PI / 2, 0.5, 0);
+  const dhTvBoard = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.5), new THREE.MeshStandardMaterial({ color: 0x1a4a2a, roughness: 0.7 }));
+  dhTvBoard.position.set(-2.7, 0.12, 2.5); dhTvBoard.rotation.y = 0.8;
+  g.add(dhTvStand, dhTv, dhTvBoard);
+  const dhShardM = new THREE.MeshStandardMaterial({ color: 0x7a94a8, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.7 });
+  for (const [sx, sz, sr] of [[-2.9, 1.2, 0.4], [-3.4, 2.3, 1.2], [-2.5, 2.7, 2.1], [-3.8, 1.7, 0.8]]) {
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.2), dhShardM);
+    sh.position.set(sx, 0.14, sz); sh.rotation.y = sr; g.add(sh);
+  }
   // чемодан у двери
   const dhCase = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 0.6), new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.8 }));
   dhCase.position.set(3.3, 0.15, 3.2); dhCase.rotation.y = 0.5;
@@ -1311,6 +1330,22 @@ function buildKubiteevoDirectorHome() {
   const dhRug = new THREE.Mesh(new THREE.BoxGeometry(5, 0.05, 3.5), new THREE.MeshStandardMaterial({ color: 0x5a3a2a, roughness: 1 }));
   dhRug.position.set(0, 0.13, 0.5);
   g.add(dhRug);
+  // ☃️ зима внутри — крыши нет, снег идёт прямо в гостиную
+  for (const [px, pz, w, d] of [[-1.5, -2.0, 3.2, 2.6], [2.8, 1.4, 2.4, 2.0], [0.2, 3.4, 4.0, 2.2], [-3.4, -3.4, 2.0, 1.6]]) {
+    const drift = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), dhSnowM);
+    drift.position.set(px, 0.28, pz); drift.rotation.y = (px + pz) * 0.1;
+    g.add(drift);
+  }
+  const dhSnowBed = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.2, 1.5), dhSnowM);
+  dhSnowBed.position.set(-3.1, 0.82, -3.1); g.add(dhSnowBed); // одеяло не спасти
+  const dhSnowSofa = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 1.0), dhSnowM);
+  dhSnowSofa.position.set(-1.0, 0.5, 2.8); g.add(dhSnowSofa);
+  const dhIceM = new THREE.MeshStandardMaterial({ color: 0xa8c8e0, transparent: true, opacity: 0.75, roughness: 0.15 });
+  for (const wx of [-2.8, 2.8]) for (let k = 0; k < 4; k++) { // сосульки на заколоченных окнах
+    const ic = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3 + (k % 2) * 0.14, 6), dhIceM);
+    ic.position.set(wx - 0.6 + k * 0.4, 1.28, 4.68); ic.rotation.x = Math.PI;
+    g.add(ic);
+  }
   // заброшенность: паутина по углам
   const dhWebM = new THREE.MeshStandardMaterial({ color: 0xd8d8d8, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
   for (const [wx, wy, wz, ry] of [[-4.5, 2.8, -4.0, 0.8], [4.5, 2.8, -4.0, -0.8], [-4.5, 2.7, 4.0, 2.4], [4.5, 2.7, 4.0, -2.4]]) {
@@ -1363,7 +1398,8 @@ function dirHomeInteract() {
     [148, 295.6, '📸 ФОТО ДИРЕКТОРА в рамке на стене... Директора больше нет, а дом остался. 🕯'],
     [150.9, 298.4, '📝 Записка на столе: «Пельменей не трогать. Тушёнку — наследникам».'],
     [150.5, 296, '🥫 Пустые банки тушёнки валяются по полу... Он тут жил ОДИН.'],
-    [144.2, 300.6, '📺 Телевизор разбит. Дом заброшен уже давно.'],
+    [144.2, 300.6, '📺 Телевизор упал с тумбы и разбился В ХЛАМ — осколки экрана вперемешку со снегом.'],
+    [148, 297.5, '☃️ Крыша ОБВАЛИЛАСЬ — теперь в гостиной идёт снег. Кровать и диван замело, сосульки на окнах.'],
     [149.6, 299.2, '🪑 Стул упал... и лежит так уже месяц.'],
     [151.3, 303.2, '🧳 Чемодан собран... он так и не успел никуда уехать.'],
   ];
