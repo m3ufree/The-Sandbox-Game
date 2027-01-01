@@ -4511,28 +4511,164 @@ function lecspavn() {
   showMsg('🌲 lecspavn: спавн в лесу у моря Оста. Палатка беглеца где-то рядом…');
 }
 
-// 💀 dirded — повтор записи боди-камеры: падение директора с 12 этажа (УЛИКА №15)
+// 💀 dirded — КАТСЦЕНА: падение директора с 12 этажа ТЦ «Пётр» (canvas-анимация)
 function playDirdedCutscene() {
   if (document.getElementById('dirded-overlay')) return;
   const ov = document.createElement('div');
   ov.id = 'dirded-overlay';
   ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#000;display:flex;align-items:center;justify-content:center;';
-  const v = document.createElement('video');
-  v.src = 'videos/bodycam-petr3.mp4?v=146';
-  v.playsInline = true; v.autoplay = true;
-  v.style.cssText = 'width:100%;height:100%;object-fit:contain;background:#000;';
+  const cv = document.createElement('canvas');
+  cv.width = 960; cv.height = 540;
+  cv.style.cssText = 'width:min(100vw,177.7vh);height:min(100vh,56.25vw);';
+  ov.appendChild(cv);
   const cap = document.createElement('div');
-  cap.textContent = '📹 УЛИКА №15 · БОДИ-КАМЕР ТЕРРОРИСТА · 20.12.2026 13:33:41 · ПОВТОР ЗАПИСИ — Esc / клик: закрыть';
-  cap.style.cssText = 'position:absolute;top:14px;left:50%;transform:translateX(-50%);color:#ff5050;font:700 13px monospace;background:rgba(0,0,0,.7);padding:6px 12px;border:1px solid #ff5050;border-radius:4px;letter-spacing:1px;white-space:nowrap;';
-  ov.appendChild(v); ov.appendChild(cap);
+  cap.textContent = '💀 КАТСЦЕНА · ПАДЕНИЕ ДИРЕКТОРА · 20.12.2026 13:33:41 — Esc / клик: закрыть';
+  cap.style.cssText = 'position:absolute;top:14px;left:50%;transform:translateX(-50%);color:#ff5050;font:700 13px monospace;background:rgba(0,0,0,.7);padding:6px 12px;border:1px solid #ff5050;border-radius:4px;letter-spacing:1px;white-space:nowrap;z-index:2;';
+  ov.appendChild(cap);
   document.body.appendChild(ov);
-  let closed = false;
-  const closeIt = () => { if (closed) return; closed = true; try { v.pause(); } catch (e) {} ov.remove(); window.removeEventListener('keydown', escH, true); };
+  const ctx = cv.getContext('2d');
+  const W = 960, H = 540, GY = 480;
+  let raf = 0, closed = false;
+  const t0 = performance.now();
+  // банки тушёнки: физика
+  const cans = [];
+  for (let i = 0; i < 14; i++) cans.push({ dx: (Math.random() - 0.5) * 60, dy: (Math.random() - 0.5) * 40, x: 0, y: 0, vx: (Math.random() - 0.5) * 320, vy: -60 - Math.random() * 160, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 12, free: false, ground: false, bounces: 0 });
+  const dust = [];
+  let poolW = 0, impactT = -1, lastTs = 0;
+  function closeIt() { if (closed) return; closed = true; if (raf) cancelAnimationFrame(raf); ov.remove(); window.removeEventListener('keydown', escH, true); try { showMsg('💀 запись завершена. тушёнка не помогла. вот тупой.'); } catch (e) {} }
   const escH = (e) => { if (e.code === 'Escape' || e.code === 'KeyE') { e.stopPropagation(); closeIt(); } };
   window.addEventListener('keydown', escH, true);
   ov.addEventListener('click', closeIt);
-  v.addEventListener('ended', closeIt);
-  v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  function drawDir(x, y, ang, holding, sc) {
+    sc = sc || 1;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc, sc);
+    ctx.fillStyle = '#1c2340'; ctx.fillRect(-16, -6, 32, 44); // пиджак
+    ctx.fillStyle = '#d8a878'; ctx.fillRect(-11, -34, 22, 24); // голова
+    ctx.fillStyle = '#2a2018'; ctx.fillRect(-13, -42, 26, 10); // волосы
+    ctx.fillStyle = '#161c34'; ctx.fillRect(-24, 36, 12, 36); ctx.fillRect(12, 36, 12, 36); // ноги
+    ctx.fillStyle = '#1c2340'; ctx.fillRect(-28, -2, 11, 32); ctx.fillRect(17, -2, 11, 32); // руки
+    if (holding) { ctx.fillStyle = '#c8a43c'; ctx.fillRect(22, 28, 13, 15); }
+    ctx.restore();
+  }
+  function drawCan(x, y, rot) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = '#c8a43c'; ctx.fillRect(-7, -10, 14, 20);
+    ctx.fillStyle = '#8a6f22'; ctx.fillRect(-7, -3, 14, 6);
+    ctx.restore();
+  }
+  function facade(x, w, topY, winShift) {
+    ctx.fillStyle = '#9aa2ac'; ctx.fillRect(x, topY, w, GY - topY);
+    ctx.fillStyle = '#7d848d'; ctx.fillRect(x, topY, 8, GY - topY); ctx.fillRect(x + w - 8, topY, 8, GY - topY);
+    for (let f = 0; f < 12; f++) {
+      const wy = 74 + f * 32 + (winShift || 0);
+      if (wy < topY - 20 || wy > GY - 10) continue;
+      for (let k = 0; k < 4; k++) {
+        ctx.fillStyle = (f === 11) ? '#f2d060' : '#3a4a58'; // 12 этаж светится
+        ctx.fillRect(x + 22 + k * ((w - 44) / 4) + 6, wy, (w - 44) / 4 - 14, 20);
+      }
+    }
+    ctx.fillStyle = '#1a3a6a'; ctx.fillRect(x + 10, 30, w - 20, 26);
+    ctx.fillStyle = '#ffd870'; ctx.font = '900 20px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('ТЦ ПЁТР', x + w / 2, 49);
+  }
+  function tsText(T) {
+    const secs = 13 * 3600 + 33 * 60 + 41 + Math.max(0, T - 2) * 2.2;
+    const hh = Math.floor(secs / 3600), mm = Math.floor(secs / 60) % 60, ss = Math.floor(secs) % 60;
+    return '20.12.2026  ' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+  }
+  function frame() {
+    const T = (performance.now() - t0) / 1000;
+    lastTs = T;
+    ctx.clearRect(0, 0, W, H);
+    ctx.textAlign = 'left';
+    if (T < 2.2) { // ТИТР
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ff5050'; ctx.font = '900 30px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('📹 КАМЕРА №12 · ТЦ «ПЁТР» · 12 ЭТАЖ', W / 2, 200);
+      ctx.fillStyle = '#cccccc'; ctx.font = '700 20px monospace';
+      ctx.fillText('20.12.2026  13:33:41', W / 2, 245);
+      ctx.fillStyle = '#888888'; ctx.font = 'italic 17px monospace';
+      ctx.fillText('он собрал 42 банки тушёнки и решил выйти через окно', W / 2, 320);
+    } else if (T < 4.2) { // ОКНО 12 ЭТАЖА
+      ctx.fillStyle = '#9aa2ac'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#7d848d'; ctx.fillRect(0, 0, 40, H); ctx.fillRect(W - 40, 0, 40, H);
+      ctx.fillStyle = '#2a2e33'; ctx.fillRect(320, 110, 320, 330); // рама
+      ctx.fillStyle = '#5f7d94'; ctx.fillRect(336, 126, 288, 298); // стекло
+      ctx.fillStyle = '#3a3e44'; ctx.fillRect(336, 400, 288, 24); // подоконник изнутри
+      // банки стопкой у окна
+      for (let i = 0; i < 8; i++) drawCan(360 + (i % 4) * 22, 396 - Math.floor(i / 4) * 22, 0);
+      drawDir(480, 330, 0, true, 1.15);
+      ctx.fillStyle = '#ff5050'; ctx.font = '700 20px monospace'; ctx.textAlign = 'left';
+      ctx.fillText(tsText(T), 56, 50);
+      ctx.fillStyle = '#ffd870'; ctx.font = '700 16px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('13:33:52 — он открыл окно. в протоколе: «вышел через окно»', W / 2, 505);
+    } else if (T < 8.2) { // ПАДЕНИЕ
+      const p = Math.min(1, (T - 4.2) / 4);
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#aebfca'); sky.addColorStop(1, '#cdd6dc');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+      facade(90, 260, 40, 0);
+      ctx.fillStyle = '#55585d'; ctx.fillRect(0, GY, W, H - GY); // земля
+      const py = 120 + p * p * 300;
+      drawDir(600, py, p * 9, false, 1.15);
+      // банки летят вокруг
+      for (const c of cans) {
+        if (!c.free) { c.free = true; c.x = 600 + c.dx; c.y = py + c.dy; }
+        if (!c.ground) {
+          c.vy += 900 * 0.016; c.x += c.vx * 0.016; c.y += c.vy * 0.016; c.rot += c.vr * 0.016;
+          if (c.y >= GY - 8) { c.y = GY - 8; if (c.bounces < 1) { c.vy = -c.vy * 0.35; c.vx *= 0.5; c.bounces++; } else { c.ground = true; c.rot = 0; } }
+        }
+        drawCan(c.x, c.y, c.rot);
+      }
+      const fl = 12 - Math.floor(p * 12.9);
+      ctx.fillStyle = '#c0272d'; ctx.font = '900 44px monospace'; ctx.textAlign = 'center';
+      ctx.fillText(fl > 0 ? 'ЭТАЖ ' + fl : 'ЗЕМЛЯ!', 780, 120);
+      ctx.fillStyle = '#ff5050'; ctx.font = '700 20px monospace'; ctx.textAlign = 'left';
+      ctx.fillText(tsText(T), 56, 50);
+    } else if (T < 10.2) { // УДАР
+      if (impactT < 0) impactT = T;
+      const it = T - impactT;
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#aebfca'); sky.addColorStop(1, '#cdd6dc');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+      facade(90, 260, 40, 0);
+      ctx.fillStyle = '#55585d'; ctx.fillRect(0, GY, W, H - GY);
+      // вспышка
+      if (it < 0.2) { ctx.fillStyle = 'rgba(255,255,255,' + (0.85 - it * 4) + ')'; ctx.fillRect(0, 0, W, H); }
+      // пыль
+      if (dust.length === 0) for (let i = 0; i < 16; i++) dust.push({ x: 600 + (Math.random() - 0.5) * 160, r: 6 + Math.random() * 14, vx: (Math.random() - 0.5) * 120, a: 0.55 });
+      ctx.fillStyle = '#8a8d90';
+      for (const d of dust) { d.x += d.vx * 0.016; d.r += 26 * 0.016; d.a = Math.max(0, d.a - 0.012); ctx.globalAlpha = d.a; ctx.beginPath(); ctx.arc(d.x, GY - d.r * 0.4, d.r, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      // лужа
+      poolW = Math.min(150, it * 90);
+      ctx.fillStyle = '#6a0e12'; ctx.beginPath(); ctx.ellipse(610, GY + 12, poolW, 14, 0, 0, 7); ctx.fill();
+      drawDir(600, GY - 16, 1.35, false, 1.15);
+      for (const c of cans) if (c.ground) drawCan(c.x, c.y, c.rot);
+      ctx.fillStyle = '#ff5050'; ctx.font = '700 20px monospace'; ctx.textAlign = 'left';
+      ctx.fillText('20.12.2026  13:34:00', 56, 50);
+      if (it > 0.5) {
+        ctx.fillStyle = (Math.floor(it * 3) % 2) ? '#ff2020' : '#701010'; ctx.font = '900 34px monospace'; ctx.textAlign = 'center';
+        ctx.fillText('СИГНАЛ ПОТЕРЯН', W / 2, 100);
+      }
+    } else { // ФИНАЛЬНАЯ КАРТОЧКА
+      if (impactT < 0) impactT = 8.2;
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ff2020'; ctx.font = '900 46px monospace';
+      ctx.fillText('ТУШЁНКА НЕ ПОМОГЛА', W / 2, 220);
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 26px monospace';
+      ctx.fillText('ДИРЕКТОР УМЕР НА МЕСТЕ', W / 2, 285);
+      ctx.fillStyle = '#888888'; ctx.font = 'italic 18px monospace';
+      ctx.fillText('официальный комментарий: вот тупой.', W / 2, 350);
+      ctx.fillStyle = '#444444'; ctx.font = '700 14px monospace';
+      ctx.fillText('конец катсцены. конец директора.', W / 2, 420);
+      if (Math.floor(T * 2) % 2) { ctx.fillStyle = '#ff2020'; ctx.beginPath(); ctx.arc(60, 60, 9, 0, 7); ctx.fill(); ctx.font = '900 16px monospace'; ctx.textAlign = 'left'; ctx.fillText('REC', 78, 66); }
+    }
+    if (T >= 14) { closeIt(); return; }
+    raf = requestAnimationFrame(frame);
+  }
+  raf = requestAnimationFrame(frame);
 }
 
 function updateDirector(n, dt) {
