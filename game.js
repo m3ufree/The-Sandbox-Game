@@ -1246,6 +1246,14 @@ function buildKubiteevoDirectorHome() {
   const window1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.15, 0.12), glassMat);
   window1.position.set(-2.8, 1.95, 4.62); g.add(window1);
   const window2 = window1.clone(); window2.position.x = 2.8; g.add(window2);
+  // окна заколочены — дом заброшен
+  const dhBoardM = new THREE.MeshStandardMaterial({ color: 0x4a3520, roughness: 1 });
+  for (const wx of [-2.8, 2.8]) {
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.22, 0.08), dhBoardM);
+    b1.position.set(wx, 1.95, 4.72); b1.rotation.z = 0.28; g.add(b1);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.22, 0.08), dhBoardM);
+    b2.position.set(wx, 2.15, 4.74); b2.rotation.z = -0.35; g.add(b2);
+  }
   const sign = makeSign('ДОМ ДИРЕКТОРА', 0x343b45, 0xffe0a0);
   sign.scale.set(0.55, 0.55, 1);
   sign.position.set(0, 4.2, 4.65); g.add(sign);
@@ -1257,7 +1265,7 @@ function buildKubiteevoDirectorHome() {
   const dhMatt = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.25, 1.5), new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.8 }));
   dhMatt.position.set(-3.1, 0.62, -3.1);
   const dhQuilt = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.18, 1.5), new THREE.MeshStandardMaterial({ color: 0xb32a2a, roughness: 0.8 }));
-  dhQuilt.position.set(-3.4, 0.8, -3.1);
+  dhQuilt.position.set(-2.2, 0.7, -2.55); dhQuilt.rotation.y = 0.5; dhQuilt.rotation.z = 0.25;
   g.add(dhBed, dhMatt, dhQuilt);
   // стол: бумаги и недоеденная банка тушёнки
   const dhTable = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.72, 0.9), dhWood);
@@ -1269,7 +1277,7 @@ function buildKubiteevoDirectorHome() {
   const dhCan = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 10), new THREE.MeshStandardMaterial({ color: 0xc8a43c, metalness: 0.6, roughness: 0.4 }));
   dhCan.position.set(3.3, 0.94, -1.5);
   const dhChair = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.55), dhWood);
-  dhChair.position.set(2.9, 0.45, -0.45);
+  dhChair.position.set(1.6, 0.3, -0.8); dhChair.rotation.z = Math.PI / 2; // стул валяется
   g.add(dhTable, dhTop, dhPaper, dhCan, dhChair);
   // полка с тушёнкой «Премиум»
   const dhShelf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.5), dhWood);
@@ -1303,6 +1311,25 @@ function buildKubiteevoDirectorHome() {
   const dhRug = new THREE.Mesh(new THREE.BoxGeometry(5, 0.05, 3.5), new THREE.MeshStandardMaterial({ color: 0x5a3a2a, roughness: 1 }));
   dhRug.position.set(0, 0.13, 0.5);
   g.add(dhRug);
+  // заброшенность: паутина по углам
+  const dhWebM = new THREE.MeshStandardMaterial({ color: 0xd8d8d8, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+  for (const [wx, wy, wz, ry] of [[-4.5, 2.8, -4.0, 0.8], [4.5, 2.8, -4.0, -0.8], [-4.5, 2.7, 4.0, 2.4], [4.5, 2.7, 4.0, -2.4]]) {
+    const web = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.1, 4, 1, true), dhWebM);
+    web.position.set(wx, wy, wz); web.rotation.y = ry; web.rotation.x = Math.PI;
+    g.add(web);
+  }
+  // бумаги разбросаны по полу
+  for (const [px, pz, ry] of [[0.6, 1.8, 1.2], [1.8, 2.6, -0.7], [-0.4, 2.2, 2.3], [2.4, 0.6, 0.5]]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: 0xd8d4c4, roughness: 1 }));
+    p.position.set(px, 0.16, pz); p.rotation.y = ry;
+    g.add(p);
+  }
+  // пустые банки валяются
+  for (const [px, pz, ry, rz] of [[-2.2, 0.4, 0.3, Math.PI / 2], [3.6, 2.2, 1.4, Math.PI / 2], [-1.4, -2.2, 2.2, Math.PI / 2]]) {
+    const fc = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0x8a7430, metalness: 0.5, roughness: 0.6 }));
+    fc.position.set(px, 0.12, pz); fc.rotation.y = ry; fc.rotation.z = rz;
+    g.add(fc);
+  }
   // портрет директора в рамке
   const dhPortrait = (() => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 320;
@@ -1323,7 +1350,7 @@ function buildKubiteevoDirectorHome() {
   dhPortrait.position.set(0, 2.1, -4.18);
   g.add(dhPortrait);
   // тусклая лампа — дома тихо и никого
-  const dhLamp = new THREE.PointLight(0xffd8a0, 3, 9, 1.6);
+  const dhLamp = new THREE.PointLight(0x9ab0c8, 1.4, 8, 1.8); // заброшенно и тускло
   dhLamp.position.set(0, 2.9, 0);
   g.add(dhLamp);
   // Южная зона Кубитеево: рядом с трассой, но не на проезжей части.
@@ -1335,8 +1362,9 @@ function dirHomeInteract() {
   const pts = [
     [148, 295.6, '📸 ФОТО ДИРЕКТОРА в рамке на стене... Директора больше нет, а дом остался. 🕯'],
     [150.9, 298.4, '📝 Записка на столе: «Пельменей не трогать. Тушёнку — наследникам».'],
-    [150.5, 296, '🥫 Полка с тушёнкой «Премиум». Пахнет пельменями... и пылью.'],
-    [144.2, 300.6, '📺 Старый телевизор выключен. В доме тихо, никого нет.'],
+    [150.5, 296, '🥫 Пустые банки тушёнки валяются по полу... Он тут жил ОДИН.'],
+    [144.2, 300.6, '📺 Телевизор разбит. Дом заброшен уже давно.'],
+    [149.6, 299.2, '🪑 Стул упал... и лежит так уже месяц.'],
     [151.3, 303.2, '🧳 Чемодан собран... он так и не успел никуда уехать.'],
   ];
   for (const [px, pz, m] of pts) {
