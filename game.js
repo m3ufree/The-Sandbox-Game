@@ -9412,13 +9412,13 @@ function updateCar(dt) {
 
   if (grounded) {
     const pit = obj.id === 'car-pitbike';
-    const acc = Math.abs(fwdSpeed) < (pit ? 20 : 28) ? (pit ? 32 : 27) : (pit ? 21 : 17); // v2.28.9-SPEED: ускорен весь транспорт
+    const acc = Math.abs(fwdSpeed) < (pit ? 20 : 28) ? (pit ? 40 : 34) : (pit ? 27 : 22); // v3.0.2-FASTCAR: машины быстрее
     fwdSpeed += throttle * acc * dt;
     fwdSpeed *= (1 - (throttle !== 0 ? 0.4 : 2.2) * dt);
     latSpeed *= (1 - 6 * dt);
     carState.heading += steer * dt * 2.1 * clamp(Math.abs(fwdSpeed) / 6, 0, 1) * (fwdSpeed < 0 ? -1 : 1);
   }
-  fwdSpeed = clamp(fwdSpeed, -15, obj.id === 'car-pitbike' ? 60 : 55);
+  fwdSpeed = clamp(fwdSpeed, -15, obj.id === 'car-pitbike' ? 80 : 72); // v3.0.2-FASTCAR: макс. скорость 72/80
   obj.vel.x = fx * fwdSpeed + rx * latSpeed;
   obj.vel.z = fz * fwdSpeed + rz * latSpeed;
 
