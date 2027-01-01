@@ -1258,6 +1258,7 @@ function buildWorld(map) {
   if (mopMirrorEvent) { mopMirrorEvent.dispose(); mopMirrorEvent = null; }
   if (android19TvEvent) { android19TvEvent.dispose(); android19TvEvent = null; }
   clearTrafficAI();
+  clearTrains();
   disposeWorld();
   clearChickens();
   removeSnow();
@@ -1291,6 +1292,7 @@ function buildWorld(map) {
     addCityProps('city');
     addVillageProps('village');
     buildRoadsAndWinter();
+    buildRailway();
     buildKupinoLandmarks();
     buildSchool();
     buildFilekarl();
@@ -4434,6 +4436,13 @@ function lecspavn() {
   player.pos.set(TENT_POS.x + 3, EYE_HEIGHT, TENT_POS.z + 6);
   player.yaw = 0.5;
   showMsg('🌲 lecspavn: спавн в лесу у моря Оста. Палатка беглеца где-то рядом…');
+}
+
+function trainTeleport() {
+  if (!S.started || S.map !== 'world') { showMsg('⚠️ train — только в большом мире.'); return; }
+  player.pos.set(RAIL_X + 5, EYE_HEIGHT, clamp(player.pos.z, 30, GH * TILE - 30));
+  player.yaw = -Math.PI / 2;
+  showMsg('🚆 ЖЕЛЕЗНАЯ ДОРОГА TSG: ПОЕЗДСАМ (600 км/ч) · РЖМ 667 (грузовой) · НИЖНИЙ РЯД (пассажирский). ПРОБЕЛ у поезда — на крышу, E у «Нижнего Ряда» — внутрь. Отпустишь руки на скорости — УЛЕТИШЬ!');
 }
 
 // 💀 dirded — КАТСЦЕНА: падение директора с 12 этажа ТЦ «Пётр» (canvas-анимация)
@@ -7727,6 +7736,7 @@ function runCommand(raw) {
     tlog('  apocalypse — 💀 абсолютный клавиатурный апокалипсис');
     tlog('  spawnkazn — 💀 казнь директора (здание казни, после ареста)');
     tlog('  lecspavn — 🌲 спавн в лесу у моря Оста (палатка беглеца)');
+    tlog('  train — 🚆 телепорт к железной дороге (Поездсам / РЖМ 667 / Нижний Ряд)');
     tlog('  dirded — 💀 повтор записи боди-камеры (падение с 12 этажа)');
     tlog('  close — закрыть терминал');
   } else if (c === 'generator_boom' || c === 'genboom') {
@@ -7738,6 +7748,9 @@ function runCommand(raw) {
   } else if (c === 'lecspavn') {
     closeTerminal();
     lecspavn();
+  } else if (c === 'train') {
+    closeTerminal();
+    trainTeleport();
   } else if (c === 'dirded') {
     closeTerminal();
     playDirdedCutscene();
@@ -8081,7 +8094,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (S.sitting) {
     if (e.code === 'KeyC') sleepNow();
-    if (e.code === 'Space') standUp();
+    if (e.code === 'Space') { if (S.train) { releaseTrain(true); return; } standUp(); }
     if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) e.preventDefault();
     return;
   }
@@ -8093,7 +8106,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorCorpse()) useDirectorCorpse(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (S.train) { releaseTrain(true); return; } if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorCorpse()) useDirectorCorpse(); else if (nearTrainDoor()) boardNizryad(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -8168,6 +8181,7 @@ function updatePlayer(dt) {
     }
   }
   if (S.flying) { updateFlight(dt); return; }
+  if (S.train) { updateTrainRider(dt); return; }
   if (!S.driving && collides(player.pos.x, player.pos.z)) {
     const uo = [[0,0.6],[0,-0.6],[0.6,0],[-0.6,0],[1.2,0],[-1.2,0],[0,1.2],[0,-1.2],[2,0],[-2,0],[0,2],[0,-2],[3,0],[0,3],[-3,0],[0,-3],[4,0],[0,4],[-4,0],[0,-4],[4,4],[-4,4],[4,-4],[-4,-4]];
     for (const [ox, oz] of uo) {
@@ -8218,6 +8232,13 @@ function updatePlayer(dt) {
     }
   }
 
+  if (player.fling && !player.onGround) {
+    const mvx = player.fling.vx * dt, mvz = player.fling.vz * dt;
+    if (!collides(player.pos.x + mvx, player.pos.z)) player.pos.x += mvx;
+    if (!collides(player.pos.x, player.pos.z + mvz)) player.pos.z += mvz;
+    player.fling.vx *= (1 - Math.min(1, 1.1 * dt));
+    player.fling.vz *= (1 - Math.min(1, 1.1 * dt));
+  }
   if (player.moving) {
     player.bobT += dt * (wantSprint ? 13 : 9);
     player.stepT -= dt * (wantSprint ? 1.7 : 1);
@@ -8225,6 +8246,8 @@ function updatePlayer(dt) {
   }
 
   if ((keys['Space'] || padState.jump) && player.onGround) {
+    const gt = nearTrainToGrab();
+    if (gt) { grabTrainRoof(gt); return; }
     player.vy = 5.4;
     player.onGround = false;
     playPoof();
@@ -8243,6 +8266,7 @@ function updatePlayer(dt) {
       player.vy = 0;
       player.onGround = true;
       playFootstep();
+      if (player.fling) { const d = player.fling.dmg; player.fling = null; if (d) { damagePlayer(d, 'поезд'); S.shakeT = 0.4; showMsg('💀 ЖЁСТКОЕ ПРИЗЕМЛЕНИЕ ПОСЛЕ ПОЕЗДА! -' + d + ' HP'); } }
     }
   }
   // дверь с лестницы на 4 этаж (дальше лестница не идёт)
@@ -8597,6 +8621,242 @@ function updateTrafficAI(dt) {
 function clearTrafficAI() {
   for (const car of [...trafficCars]) removeTrafficCar(car);
 }
+
+// ---------- 🚆 ПОЕЗДА (v3.1.0-TRAINS) ----------
+const RAIL_X = 140;
+const KMH = 12; // спидометр: 1 u/s = 12 км/ч (Поездсам: 50 u/s = 600 км/ч)
+const TRAIN_SPECS = {
+  poezdsam: { name: 'ПОЕЗДСАМ · 600 КМ/Ч', cruise: 50, wag: 2, roofTop: 2.75 },
+  rzhm:     { name: 'РЖМ 667 · ГРУЗОВЫЙ', cruise: 13, wag: 3, roofTop: 3.9 },
+  nizryad:  { name: 'НИЖНИЙ РЯД ПОЕЗД',   cruise: 22, wag: 2, roofTop: 3.2 }
+};
+const trains = [];
+let trainHud = null, trainHitT = 0;
+function trainHUD() {
+  if (trainHud) return trainHud;
+  trainHud = document.createElement('div');
+  trainHud.id = 'train-hud';
+  trainHud.style.cssText = 'position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:60;color:#ffd76a;font:900 15px monospace;background:rgba(0,0,0,.62);border:1px solid #ffd76a;border-radius:6px;padding:7px 14px;letter-spacing:1px;display:none;pointer-events:none;white-space:nowrap;text-shadow:0 0 6px #000;';
+  document.body.appendChild(trainHud);
+  return trainHud;
+}
+function trainNamePlate(text, bg) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, 256, 64);
+  x.strokeStyle = '#ffffff'; x.lineWidth = 4; x.strokeRect(2, 2, 252, 60);
+  x.fillStyle = '#ffffff'; x.font = '900 26px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, 128, 34);
+  return new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+}
+function buildWagon(kind, head) {
+  const g = new THREE.Group();
+  const box = (w, h, d, col, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })); m.position.set(x, y, z); g.add(m); return m; };
+  if (kind === 'poezdsam') {
+    const L = 13;
+    box(2.5, 2.2, L, head ? 0xf2f4f7 : 0xe8ecf2, 0, 1.55, 0);
+    box(2.54, 0.34, L, 0xd23a3a, 0, 0.9, 0);
+    if (head) {
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(1.25, 3.2, 4), new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.5 }));
+      nose.rotation.x = -Math.PI / 2; nose.rotation.y = Math.PI / 4;
+      nose.position.set(0, 1.55, L / 2 + 1.5);
+      g.add(nose);
+      box(2.0, 0.7, 0.2, 0x18202c, 0, 2.0, L / 2 + 0.5);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff2c0 }));
+      lamp.position.set(0, 0.95, L / 2 + 2.8); g.add(lamp);
+      const pl = trainNamePlate('ПОЕЗДСАМ', '#d23a3a'); pl.position.set(0, 2.0, L / 2 + 0.15); pl.rotation.y = Math.PI; g.add(pl);
+    } else {
+      box(2.56, 0.5, L - 2, 0x18202c, 0, 2.05, 0);
+      const pl = trainNamePlate('ПОЕЗДСАМ', '#d23a3a'); pl.position.set(1.29, 1.35, 0); pl.rotation.y = Math.PI / 2; g.add(pl);
+      const pl2 = trainNamePlate('ПОЕЗДСАМ', '#d23a3a'); pl2.position.set(-1.29, 1.35, 0); pl2.rotation.y = -Math.PI / 2; g.add(pl2);
+    }
+    g.userData.len = L + (head ? 2.4 : 0);
+  } else if (kind === 'rzhm') {
+    const L = 10;
+    if (head) {
+      box(2.6, 2.6, L, 0x2e4d3a, 0, 1.7, 0);
+      box(2.64, 0.5, L, 0xc8b24a, 0, 2.6, 0);
+      box(1.6, 0.6, 1.6, 0x1c2b22, 0, 3.3, -L / 2 + 1.4);
+      box(2.2, 0.8, 0.2, 0x0e1410, 0, 2.1, L / 2 + 0.05);
+      const pl = trainNamePlate('РЖМ 667', '#2e4d3a'); pl.position.set(0, 1.35, L / 2 + 0.12); pl.rotation.y = Math.PI; g.add(pl);
+    } else {
+      box(2.6, 2.4, L, 0x6b3a2a, 0, 1.6, 0);
+      box(2.3, 1.0, L - 1.8, 0x4a6b8a, 0.1, 3.3, 0.6);
+      const pl = trainNamePlate('РЖМ 667', '#6b3a2a'); pl.position.set(1.34, 1.5, 0); pl.rotation.y = Math.PI / 2; g.add(pl);
+      const pl2 = trainNamePlate('РЖМ 667', '#6b3a2a'); pl2.position.set(-1.34, 1.5, 0); pl2.rotation.y = -Math.PI / 2; g.add(pl2);
+    }
+    g.userData.len = L;
+  } else {
+    const L = 11;
+    box(2.7, 1.3, L, 0x274a7a, 0, 0.95, 0);
+    box(2.7, 1.5, L, 0xe8e0cc, 0, 2.35, 0);
+    box(2.74, 0.5, L - 1.6, 0x18202c, 0, 2.4, 0);
+    box(0.08, 1.9, 1.1, 0x3a3f4a, 1.37, 1.6, 0);
+    box(0.08, 1.9, 1.1, 0x3a3f4a, -1.37, 1.6, 0);
+    if (head) {
+      box(2.7, 1.2, 2.0, 0x274a7a, 0, 1.7, L / 2 + 0.9);
+      box(2.0, 0.6, 0.2, 0x18202c, 0, 2.3, L / 2 + 1.7);
+      const pl = trainNamePlate('НИЖНИЙ РЯД', '#274a7a'); pl.position.set(0, 1.35, L / 2 + 1.92); pl.rotation.y = Math.PI; g.add(pl);
+    }
+    g.userData.len = L + (head ? 1.6 : 0);
+  }
+  const bogie = (z) => box(2.2, 0.5, 2.2, 0x14161a, 0, 0.45, z);
+  bogie(g.userData.len / 2 - 1.7); bogie(-(g.userData.len / 2 - 1.7));
+  return g;
+}
+function createTrain(kind, z) {
+  const spec = TRAIN_SPECS[kind];
+  const g = new THREE.Group();
+  const parts = [buildWagon(kind, true)];
+  for (let i = 0; i < spec.wag; i++) parts.push(buildWagon(kind, false));
+  let off = 0;
+  const gap = 0.9;
+  for (const w of parts) {
+    const L = w.userData.len;
+    w.position.z = -off - L / 2;
+    off += L + gap;
+    g.add(w);
+  }
+  const total = off - gap;
+  for (const w of g.children) w.position.z += total / 2;
+  g.position.set(RAIL_X, 0, z);
+  worldGroup.add(g);
+  const t = { g, kind, name: spec.name, cruise: spec.cruise, roofTop: spec.roofTop, speed: spec.cruise * 0.6, dir: Math.random() < 0.5 ? 1 : -1, halfLen: total / 2, zMin: total / 2 + 6, zMax: GH * TILE - total / 2 - 6 };
+  g.rotation.y = t.dir > 0 ? 0 : Math.PI;
+  trains.push(t);
+  return t;
+}
+function buildRailway() {
+  const L = GH * TILE;
+  const g = new THREE.Group();
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, L), new THREE.MeshStandardMaterial({ color: 0x4a4640, roughness: 1 }));
+  bed.position.set(RAIL_X, 0.05, L / 2); g.add(bed);
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.35, metalness: 0.7 });
+  for (const rx of [-0.75, 0.75]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, L), railMat);
+    rail.position.set(RAIL_X + rx, 0.18, L / 2); g.add(rail);
+  }
+  const n = Math.floor(L / 1.7);
+  const sleepers = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.1, 0.5), new THREE.MeshStandardMaterial({ color: 0x3a322a, roughness: 1 }), n);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) { m4.makeTranslation(RAIL_X, 0.12, 1 + i * 1.7); sleepers.setMatrixAt(i, m4); }
+  g.add(sleepers);
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x5a5e66, roughness: 0.6 });
+  for (let z = 14; z < L; z += 30) {
+    const side = (Math.floor(z / 30) % 2) ? 1 : -1;
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.5, 0.22), poleMat);
+    pole.position.set(RAIL_X + side * 2.6, 3.25, z); g.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.14), poleMat);
+    arm.position.set(RAIL_X + side * 1.35, 6.2, z); g.add(arm);
+  }
+  const plate = trainNamePlate('ЖЕЛЕЗНАЯ ДОРОГА TSG', '#274a7a');
+  plate.position.set(RAIL_X + 4.2, 2.6, 34);
+  plate.rotation.y = -Math.PI / 2;
+  g.add(plate);
+  worldGroup.add(g);
+  createTrain('poezdsam', L * 0.35);
+  createTrain('rzhm', L * 0.6);
+  createTrain('nizryad', L * 0.8);
+}
+function clearTrains() {
+  for (const t of [...trains]) { if (t.g.parent) t.g.parent.remove(t.g); }
+  trains.length = 0;
+  S.train = null;
+  if (trainHud) trainHud.style.display = 'none';
+}
+function nearTrainToGrab() {
+  for (const t of trains) {
+    if (Math.abs(player.pos.x - RAIL_X) > 3.4) continue;
+    if (Math.abs(player.pos.z - t.g.position.z) <= t.halfLen + 0.6) return t;
+  }
+  return null;
+}
+function grabTrainRoof(t) {
+  S.train = { t, mode: 'roof', ax: clamp(player.pos.x - RAIL_X, -1.2, 1.2), az: clamp(player.pos.z - t.g.position.z, -(t.halfLen - 1.2), t.halfLen - 1.2) };
+  playClick();
+  showMsg('🚆 ВЗЯЛСЯ ЗА КРЫШУ «' + t.name + '» · ПРОБЕЛ/E — отпустить (на скорости УЛЕТИШЬ!)');
+}
+function nearTrainDoor() {
+  for (const t of trains) {
+    if (t.kind !== 'nizryad') continue;
+    if (Math.abs(player.pos.x - RAIL_X) > 4.2) continue;
+    if (Math.abs(player.pos.z - t.g.position.z) <= t.halfLen) return t;
+  }
+  return null;
+}
+function boardNizryad() {
+  const t = nearTrainDoor();
+  if (!t) return;
+  if (Math.abs(t.speed) > 9) { showMsg('🚆 «НИЖНИЙ РЯД» ещё не остановился — двери открываются у края карты!'); return; }
+  S.train = { t, mode: 'seat', ax: 0.7, az: clamp(player.pos.z - t.g.position.z, -(t.halfLen - 1.5), t.halfLen - 1.5) };
+  playClick();
+  showMsg('🚆 ТЫ В «НИЖНЕМ РЯДУ» · E — выйти на остановке у края карты');
+}
+function releaseTrain(fling, msg) {
+  const r = S.train;
+  if (!r) return;
+  const t = r.t;
+  S.train = null;
+  trainHUD().style.display = 'none';
+  const sp = Math.abs(t.speed);
+  if (fling && sp > 10) {
+    player.fling = { vx: r.mode === 'roof' ? (r.ax > 0.8 ? 5 : (r.ax < -0.8 ? -5 : 0)) : 0, vz: t.dir * sp * 0.8, dmg: sp > 30 ? 28 : 10 };
+    player.vy = Math.min(4 + sp * 0.1, 8.5);
+    player.onGround = false;
+    S.shakeT = 0.5;
+    showMsg(msg || ('💀 ОТПУСТИЛ РУКИ НА ХОДУ (' + Math.round(sp * KMH) + ' км/ч)! ПОЛЕТЕЛ!'));
+  } else {
+    player.pos.set(RAIL_X + 2.6, EYE_HEIGHT, player.pos.z);
+    player.vy = 0; player.onGround = true;
+    showMsg('🚆 сошёл с поезда «' + t.name + '».');
+  }
+  playClick();
+}
+function updateTrainRider(dt) {
+  const r = S.train;
+  if (!r || !r.t.g.parent) { S.train = null; if (trainHud) trainHud.style.display = 'none'; return; }
+  const t = r.t;
+  const fz = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
+  const fx = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+  if (r.mode === 'roof') {
+    r.az += fz * 4.2 * dt;
+    r.ax += fx * 2.6 * dt;
+    if (Math.abs(r.az) > t.halfLen - 1.1 || Math.abs(r.ax) > 1.25) { releaseTrain(true, '💀 Соскользнул с крыши на ходу! ПОЛЕТЕЛ!'); return; }
+    if (t.speed > 44 && Math.random() < 0.4 * dt) { releaseTrain(true, '💨 СДУЛО ВЕТРОМ НА 600 КМ/Ч!'); return; }
+    player.pos.set(RAIL_X + r.ax, t.roofTop + EYE_HEIGHT, t.g.position.z + r.az);
+  } else {
+    player.pos.set(RAIL_X + r.ax, 1.5, t.g.position.z + r.az);
+  }
+  player.vy = 0; player.onGround = true; player.moving = false;
+  camera.position.set(player.pos.x, player.pos.y, player.pos.z);
+  const hud = trainHUD();
+  hud.style.display = 'block';
+  hud.textContent = '🚆 ' + t.name + ' · ' + Math.round(Math.abs(t.speed) * KMH) + ' км/ч · ' + (r.mode === 'roof' ? 'ПРОБЕЛ/E — ОТПУСТИТЬ РУКИ (улетишь!)' : 'E — ВЫЙТИ НА ОСТАНОВКЕ');
+}
+function updateTrains(dt) {
+  if (S.map !== 'world' || !worldGroup || !S.started || !S.playing) return;
+  trainHitT = Math.max(0, trainHitT - dt);
+  for (const t of trains) {
+    const edge = Math.min(t.g.position.z - t.zMin, t.zMax - t.g.position.z);
+    if (edge <= 0.15) t.dir *= -1;
+    const target = t.cruise * Math.min(1, Math.max(0, edge) / 12);
+    t.speed += clamp(target - t.speed, -9 * dt, 7 * dt);
+    t.g.position.z += t.dir * t.speed * dt;
+    t.g.rotation.y = t.dir > 0 ? 0 : Math.PI;
+    if (!S.train && !S.driving && trainHitT <= 0 && Math.abs(player.pos.x - RAIL_X) < 2.1 && Math.abs(player.pos.z - t.g.position.z) < t.halfLen && t.speed > 4 && player.pos.y < 2.2) {
+      trainHitT = 1.5;
+      player.fling = { vx: (player.pos.x - RAIL_X) * 6 + (Math.random() - 0.5) * 4, vz: t.dir * t.speed * 0.9, dmg: 25 };
+      player.vy = 7;
+      player.onGround = false;
+      S.shakeT = 0.6;
+      damagePlayer(20, 'поезд');
+      showMsg('🚆 ТЕБЯ СБИЛ «' + t.name + '»! Он не останавливается.');
+    }
+  }
+  if (S.train) updateTrainRider(dt);
+}
+// ---------- конец 🚆 ----------
+
 
 function randKind() {
   return ['fedralil', 'lariri', 'titro', 'granta'][randInt(4)];
@@ -13081,6 +13341,7 @@ function loop(now) {
         document.body.classList.remove('driving');
         carArrowsEl.classList.remove('on');
         updatePlayer(dt);
+        updateTrains(dt);
         const near = nearestCar(IS_TOUCH ? 9 : undefined);
         const aim = near ? null : findAimed();
         const tvAim = aim && aim.tv ? aim : null;
