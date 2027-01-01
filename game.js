@@ -4775,6 +4775,61 @@ function buildKupinoHomeStuff() {
   }
 }
 
+// 💀 ПАСХАЛКА: тело директора возле ТЦ «Пётр» — упал с 12 этажа, тушёнка не помогла
+let directorCorpseLooted = false;
+function buildDirectorCorpse() {
+  const cx = 10 * TILE, cz = 26.5 * TILE, halfD = 2.5 * TILE;
+  const g = new THREE.Group();
+  const suitM = new THREE.MeshStandardMaterial({ color: 0x2a3358, roughness: 0.85 }); // тёмно-синий пиджак
+  const skinM = new THREE.MeshStandardMaterial({ color: 0xd8a878, roughness: 0.8 });
+  const hairM = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.9 });
+  const bloodM = new THREE.MeshStandardMaterial({ color: 0x6a0e12, roughness: 1.0 });
+  // лежит на спине, головой к ТЦ (на север, к фасаду)
+  const pool = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.03, 14), bloodM);
+  pool.position.set(0.1, 0.02, 0.35); pool.scale.z = 0.75;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.9), suitM); torso.position.set(0, 0.12, 0.15);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.36), skinM); head.position.set(0, 0.13, -0.55);
+  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.38), hairM); hair.position.set(0, 0.26, -0.55);
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.8), suitM); armL.position.set(-0.42, 0.1, 0.2);
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.8), suitM); armR.position.set(0.5, 0.1, 0.55); // рука откинута
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 1.0), suitM); legL.position.set(-0.16, 0.1, 1.1);
+  const legR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 1.0), suitM); legR.position.set(0.16, 0.1, 1.25);
+  // разбитый боди-камер на груди (запись 12.0 изъята как УЛИКА №15)
+  const bcam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.08), new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.4, emissive: 0x330000, emissiveIntensity: 0.6 }));
+  bcam.position.set(-0.14, 0.26, -0.05); bcam.rotation.z = 0.5;
+  g.add(pool, torso, head, hair, armL, armR, legL, legR, bcam);
+  // банки тушёнки, разлетевшиеся при падении
+  const tinM = new THREE.MeshStandardMaterial({ color: 0xc8a43c, metalness: 0.7, roughness: 0.35 });
+  const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.16, 10), tinM); t1.position.set(1.0, 0.08, -0.3); t1.rotation.z = Math.PI / 2;
+  const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.16, 10), tinM); t2.position.set(-0.95, 0.08, 0.9); t2.rotation.x = Math.PI / 2;
+  const t3 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.16, 10), tinM); t3.position.set(1.25, 0.08, 1.2); t3.rotation.z = Math.PI / 2.4;
+  g.add(t1, t2, t3);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.position.set(cx - 5.5, 0, cz + halfD + 3.2); // южный фасад, слева от входа, до фонтана не долетел
+  g.rotation.y = 0.35;
+  g.name = 'director-corpse';
+  // мемориальная табличка
+  const sign = makeSign('ТУШЁНКА НЕ ПОМОГЛА', 0x301418, 0xffc0c0);
+  sign.scale.set(0.55, 0.55, 0.55);
+  sign.position.set(cx - 5.5, 1.1, cz + halfD + 4.6);
+  worldGroup.add(g, sign);
+}
+function nearDirectorCorpse() {
+  if (S.map !== 'world') return false;
+  const o = worldGroup.children.find(m => m.name === 'director-corpse');
+  if (!o) return false;
+  return Math.hypot(player.pos.x - o.position.x, player.pos.z - o.position.z) < 3.4;
+}
+function useDirectorCorpse() {
+  if (!directorCorpseLooted) {
+    directorCorpseLooted = true;
+    addCoins(42); // по монете за каждую банку тушёнки
+    showMsg('💀 ДИРЕКТОР. упал с 12 этажа с 42 банками тушёнки. тушёнка не помогла. в пиджаке нашёл 42 монеты (+42).');
+    try { tsmAlert('info', 'TSGES · АРХИВ 12.0', '💀 МЕСТО ПАДЕНИЯ', 'Террорист ТЦ «Пётр» выпал с 12 этажа 20.12.2026 в 13:34. Тушёнка (42 банки) не смягчила падение. Официальный комментарий 12.0: «вот тупой». Тело не удаляется.', false); } catch (e) {}
+  } else {
+    showMsg('💀 он всё ещё тут лежит. тушёнка не помогла. вот тупой.');
+  }
+}
 function buildKupinoLandmarks() {
   // ТЦ "Пётр" — настоящий торговый центр: стены, вход, интерьер с магазинами
   const cx = 10 * TILE, cz = 26.5 * TILE;
@@ -4889,6 +4944,7 @@ function buildKupinoLandmarks() {
   signMall.position.set(cx, 10.4, cz + halfD + 0.15);
   worldGroup.add(mall, signMall);
   kupinoLand = { mall, glassBand, signMall };
+  buildDirectorCorpse(); // 💀 пасхалка: тело директора у южного фасада
   buildGrigoriyMall();
   // коллизия ТЦ: периметр (2) = стены, интерьер (0) = зал, вход с юга
   for (let i = 7; i <= 12; i++) for (let j = 24; j <= 28; j++) {
@@ -8033,7 +8089,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorCorpse()) useDirectorCorpse(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
