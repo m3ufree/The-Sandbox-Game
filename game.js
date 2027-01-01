@@ -5036,17 +5036,21 @@ function buildDirectorCorpse() {
   bcam.position.set(-0.14, 0.26, -0.05); bcam.rotation.z = 0.5;
   // 📱 телефон директора — разбился в хлам при падении с 12 этажа (v3.1.5-PHONE)
   const phBodyM = new THREE.MeshStandardMaterial({ color: 0x14141a, roughness: 0.35 });
-  const phA = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.19), phBodyM); // половина корпуса
+  const phA = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.1), phBodyM); // передняя половина корпуса (разлом пополам)
   phA.position.set(0.95, 0.035, 0.95); phA.rotation.y = 0.7;
-  const phB = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.19), phBodyM); // вторая половина
-  phB.position.set(1.14, 0.03, 1.13); phB.rotation.y = -1.1;
-  const phScr = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.006, 0.18), new THREE.MeshStandardMaterial({ color: 0x0a0a12, roughness: 0.2, emissive: 0x101828, emissiveIntensity: 0.5 })); // мёртвый экран в паутине трещин
+  const phB = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.028, 0.1), phBodyM); // задняя половина — отлетела в сторону и легла криво
+  phB.position.set(1.24, 0.03, 1.2); phB.rotation.y = -0.9; phB.rotation.z = 0.08;
+  const phInn = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.06), new THREE.MeshStandardMaterial({ color: 0x1e5c34, roughness: 0.6 })); // зелёная плата торчит из разлома
+  phInn.position.set(1.1, 0.02, 1.06); phInn.rotation.y = 0.3;
+  const phDeb1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.014, 0.03), phBodyM); phDeb1.position.set(1.16, 0.012, 0.92); phDeb1.rotation.y = 1.2;
+  const phDeb2 = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.012, 0.026), phBodyM); phDeb2.position.set(1.32, 0.011, 1.05); phDeb2.rotation.y = 0.4;
+  const phScr = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.006, 0.09), new THREE.MeshStandardMaterial({ color: 0x0a0a12, roughness: 0.2, emissive: 0x101828, emissiveIntensity: 0.5 })); // мёртвый экран в паутине трещин (на передней половине)
   phScr.position.set(0.95, 0.053, 0.95); phScr.rotation.y = 0.7;
   const phBat = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 0.12), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.4 })); // АКБ вылетела
   phBat.position.set(1.38, 0.028, 0.76); phBat.rotation.y = 0.3;
   const phGlass = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.02, 0.16), new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: 0.1, emissive: 0x0a141e, emissiveIntensity: 0.4 })); // осколок стекла
   phGlass.position.set(1.18, 0.026, 1.04); phGlass.rotation.y = 0.4;
-  g.add(phA, phB, phScr, phBat, phGlass);
+  g.add(phA, phB, phInn, phDeb1, phDeb2, phScr, phBat, phGlass);
   g.add(pool, torso, head, hair, armL, armR, legL, legR, bcam);
   // банки тушёнки, разлетевшиеся при падении
   const tinM = new THREE.MeshStandardMaterial({ color: 0xc8a43c, metalness: 0.7, roughness: 0.35 });
