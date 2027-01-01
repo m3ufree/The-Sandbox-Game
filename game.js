@@ -8786,6 +8786,44 @@ function buildTvCrt() {
   return g;
 }
 
+function buildTvRadio() {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x7a5a30, roughness: 0.8 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.72, 0.55), wood);
+  body.position.y = 0.56;
+  const screen = tvScreenMesh(0.72, 0.52);
+  screen.position.set(-0.06, 0.6, -0.28);
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.5 });
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 16, Math.PI), handleMat);
+  handle.position.set(-0.1, 0.94, 0); handle.rotation.y = Math.PI / 2;
+  const antM = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.6 });
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 6), antM);
+  ant.position.set(0.28, 1.1, 0.1); ant.rotation.z = -0.45;
+  const radio = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.12), new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.6 }));
+  radio.position.set(0.62, 0.62, -0.2);
+  const grillM = new THREE.MeshStandardMaterial({ color: 0x0d0f12, roughness: 0.9 });
+  for (let i = 0; i < 5; i++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.02), grillM);
+    bar.position.set(0.62, 0.78 - i * 0.07, -0.27);
+    g.add(bar);
+  }
+  const dialG = new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12);
+  dialG.rotateX(Math.PI / 2);
+  const dialM = new THREE.MeshStandardMaterial({ color: 0xd8b23a, roughness: 0.4 });
+  const d1 = new THREE.Mesh(dialG, dialM); d1.position.set(0.55, 0.5, -0.27);
+  const d2 = new THREE.Mesh(dialG, dialM); d2.position.set(0.7, 0.5, -0.27);
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.015), new THREE.MeshBasicMaterial({ color: 0xff4040 }));
+  led.position.set(0.62, 0.44, -0.27);
+  const knobG2 = new THREE.CylinderGeometry(0.04, 0.04, 0.04, 12);
+  knobG2.rotateX(Math.PI / 2);
+  const knobM = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 });
+  const knob1 = new THREE.Mesh(knobG2, knobM); knob1.position.set(0.36, 0.85, -0.28);
+  const knob2 = new THREE.Mesh(knobG2, knobM); knob2.position.set(0.36, 0.7, -0.28);
+  g.add(body, screen, handle, ant, radio, d1, d2, led, knob1, knob2);
+  g.userData.screen = screen; g.userData.screenW = 0.72; g.userData.screenH = 0.52;
+  return g;
+}
+
 function buildTvFlat() {
   const g = new THREE.Group();
   const dark = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.5 });
@@ -9074,6 +9112,7 @@ const CATALOG = [
   { id: 'tv-big', name: 'ТВ КИНОТЕАТР', icon: '📺', build: buildTvBig, tv: true },
   { id: 'tv-retro', name: 'ТВ РЕТРО', icon: '📺', build: buildTvRetro, tv: true },
   { id: 'tv-ultra', name: 'ULTRA TV · SMART', icon: '📺', build: buildTvUltra, tv: true, smart: true },
+  { id: 'tv-radio', name: 'ТВ РАДИО-ТВ', icon: '📻', build: buildTvRadio, tv: true, radio: true },
   { id: 'console', name: 'ПРИСТАВКА', icon: '🎮', build: buildConsole, console: true },
   { id: 'connector', name: 'КОННЕКТОР', icon: '🔌', build: buildConnector },
   { id: 'sofa', name: 'ДИВАН', icon: '🛋️', build: buildSofa, seat: true },
@@ -10967,7 +11006,86 @@ function ensureNewsVid() {
   return newsVid;
 }
 
-const CHAN_NAME = { video: '📺 ВИДЕО', news: '📢 12.0 НОВОСТИ', game: '🎮 ПОНГ', tvcable: '📺 TVCABLE' };
+const radioCanvas = document.createElement('canvas');
+radioCanvas.width = 256; radioCanvas.height = 192;
+const radioCtx = radioCanvas.getContext('2d');
+let radioTexture = null;
+const radioSt = { t: 0, track: 0 };
+const RADIO_TRACKS = [
+  'Новости: силуэт арестован',
+  'Хит: «ЗА ЗАПИСЬ.» — Гоша feat. СОБР',
+  'Пельменный час (24/7)',
+  'Прогноз: кетчуп в районе ТЦ «Пётр»'
+];
+
+function startRadioMode(tvObj) {
+  S.tvObj = tvObj;
+  S.tvChan = 'radio';
+  S.gameOn = false;
+  radioSt.t = 0; radioSt.track = 0;
+  if (!radioTexture) {
+    radioTexture = new THREE.CanvasTexture(radioCanvas);
+    radioTexture.colorSpace = THREE.SRGBColorSpace;
+  }
+  const scr = tvObj.mesh.userData.screen;
+  if (scr) {
+    scr.material.map = radioTexture;
+    scr.material.color.set(0xffffff);
+    scr.material.needsUpdate = true;
+  }
+}
+
+function updateRadio(dt) {
+  if (!S.tvObj || S.tvChan !== 'radio' || !radioTexture) return;
+  radioSt.t += dt;
+  const c = radioCtx, W = 256, H = 192;
+  c.fillStyle = '#081321';
+  c.fillRect(0, 0, W, H);
+  const grad = c.createLinearGradient(0, 0, W, H);
+  grad.addColorStop(0, '#1b3d69'); grad.addColorStop(1, '#080d18');
+  c.fillStyle = grad; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#ffd34e';
+  c.fillRect(0, 0, W, 24);
+  c.fillStyle = '#141210';
+  c.font = 'bold 14px monospace';
+  c.fillText('📻 РАДИО-ТВ TSG', 8, 17);
+  c.fillStyle = '#ff4040';
+  c.fillRect(W - 40, 8, 8, 8);
+  c.fillStyle = '#141210';
+  c.font = 'bold 10px monospace';
+  c.fillText('ЭФИР', W - 28, 17);
+  c.fillStyle = '#55d8ff';
+  for (let i = 0; i < 24; i++) {
+    const h = 6 + Math.abs(Math.sin(radioSt.t * 3 + i * 0.9)) * (18 + (i % 5) * 6);
+    c.fillRect(14 + i * 10, 92 - h, 6, h);
+  }
+  radioSt.track = Math.floor(radioSt.t / 6) % RADIO_TRACKS.length;
+  c.fillStyle = '#0a1a2e';
+  c.fillRect(10, 104, W - 20, 56);
+  c.strokeStyle = '#4779a8'; c.lineWidth = 2; c.strokeRect(10, 104, W - 20, 56); c.lineWidth = 1;
+  c.fillStyle = '#76edaa';
+  c.font = 'bold 10px monospace';
+  c.fillText('СЕЙЧАС В ЭФИРЕ:', 18, 120);
+  c.fillStyle = '#ffffff';
+  c.font = 'bold 12px monospace';
+  const tr = RADIO_TRACKS[radioSt.track];
+  c.fillText(tr.length > 30 ? tr.slice(0, 29) + '…' : tr, 18, 140);
+  c.fillStyle = '#a9c9ed';
+  c.font = 'bold 9px monospace';
+  c.fillText('высокий уровень развития TVCable', 18, 154);
+  c.fillStyle = '#241a08';
+  c.fillRect(0, H - 22, W, 22);
+  c.fillStyle = '#ffd34e';
+  c.font = 'bold 10px monospace';
+  const full = RADIO_TRACKS.join('  •  ') + '  •  ';
+  const tw = c.measureText(full).width || 1;
+  const off = -((radioSt.t * 40) % tw);
+  c.fillText(full, off, H - 7);
+  c.fillText(full, off + tw, H - 7);
+  radioTexture.needsUpdate = true;
+}
+
+const CHAN_NAME = { video: '📺 ВИДЕО', news: '📢 12.0 НОВОСТИ', game: '🎮 ПОНГ', tvcable: '📺 TVCABLE', radio: '📻 РАДИО-ТВ TSG' };
 
 function startNewsMode(tvObj) {
   S.tvObj = tvObj;
@@ -11071,6 +11189,7 @@ function updateNews(dt) {
 function tvChannels(o) {
   const ch = [];
   if (parseVideo(o.url)) ch.push('video');
+  if (o.id === 'tv-radio') ch.push('radio');
   ch.push('news');
   if (nearestConsoleTo(o)) ch.push('game');
   return ch;
@@ -11104,9 +11223,10 @@ function watchTv(o) {
   const p = parseVideo(o.url);
   if (S.tvObj !== o) {
     stopTvScreen();
-    const first = p ? 'video' : (nearestConsoleTo(o) ? 'game' : 'news');
+    const first = p ? 'video' : (nearestConsoleTo(o) ? 'game' : (o.id === 'tv-radio' ? 'radio' : 'news'));
     if (first === 'video') startVideoMode(o, p);
     else if (first === 'game') startGameMode(o);
+    else if (first === 'radio') startRadioMode(o);
     else startNewsMode(o);
     showMsg(CHAN_NAME[first] + ' · C — след. канал');
     return;
@@ -11122,6 +11242,7 @@ function watchTv(o) {
   const next = chs[i + 1];
   if (next === 'video') startVideoMode(o, p);
   else if (next === 'game') startGameMode(o);
+  else if (next === 'radio') startRadioMode(o);
   else startNewsMode(o);
   showMsg(CHAN_NAME[next] + ' · C — след. канал');
 }
@@ -12830,6 +12951,7 @@ function loop(now) {
       ozCd = Math.max(0, ozCd - dt);
       if (S.gameOn && S.tvObj) updateTvGame(dt);
       if (S.tvChan === 'news' && S.tvObj) updateNews(dt);
+      if (S.tvChan === 'radio' && S.tvObj) updateRadio(dt);
       if (S.tvChan === 'tvcable' && S.tvObj) updateTvcNoise(dt);
     } else {
       camera.position.set(player.pos.x, player.pos.y, player.pos.z);
