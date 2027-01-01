@@ -4453,7 +4453,7 @@ function playDirdedCutscene() {
   document.body.appendChild(ov);
   // 🔊 звук боди-камеры (запись с Диска): удар в файле на 5.9с, в катсцене на T=8.2 → старт на T=2.3, конец звука ~T=14.4
   const au = document.createElement('audio');
-  au.src = 'videos/dirded-fall.m4a?v=149';
+  au.src = 'videos/dirded-fall.m4a?v=150';
   au.preload = 'auto';
   ov.appendChild(au);
   let soundStarted = false;
@@ -4470,12 +4470,14 @@ function playDirdedCutscene() {
   const escH = (e) => { if (e.code === 'Escape' || e.code === 'KeyE') { e.stopPropagation(); closeIt(); } };
   window.addEventListener('keydown', escH, true);
   ov.addEventListener('click', closeIt);
-  function drawDir(x, y, ang, holding, sc) {
+  function drawDir(x, y, ang, holding, sc, noHead) {
     sc = sc || 1;
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc, sc);
     ctx.fillStyle = '#1c2340'; ctx.fillRect(-16, -6, 32, 44); // пиджак
-    ctx.fillStyle = '#d8a878'; ctx.fillRect(-11, -34, 22, 24); // голова
-    ctx.fillStyle = '#2a2018'; ctx.fillRect(-13, -42, 26, 10); // волосы
+    if (!noHead) {
+      ctx.fillStyle = '#d8a878'; ctx.fillRect(-11, -34, 22, 24); // голова
+      ctx.fillStyle = '#2a2018'; ctx.fillRect(-13, -42, 26, 10); // волосы
+    }
     ctx.fillStyle = '#161c34'; ctx.fillRect(-24, 36, 12, 36); ctx.fillRect(12, 36, 12, 36); // ноги
     ctx.fillStyle = '#1c2340'; ctx.fillRect(-28, -2, 11, 32); ctx.fillRect(17, -2, 11, 32); // руки
     if (holding) { ctx.fillStyle = '#c8a43c'; ctx.fillRect(22, 28, 13, 15); }
@@ -4557,7 +4559,7 @@ function playDirdedCutscene() {
       ctx.fillText(fl > 0 ? 'ЭТАЖ ' + fl : 'ЗЕМЛЯ!', 780, 120);
       ctx.fillStyle = '#ff5050'; ctx.font = '700 20px monospace'; ctx.textAlign = 'left';
       ctx.fillText(tsText(T), 56, 50);
-    } else if (T < 10.2) { // УДАР
+    } else if (T < 12.6) { // УДАР + ГОЛОВА
       if (impactT < 0) impactT = T;
       const it = T - impactT;
       const sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -4575,7 +4577,20 @@ function playDirdedCutscene() {
       // лужа
       poolW = Math.min(150, it * 90);
       ctx.fillStyle = '#6a0e12'; ctx.beginPath(); ctx.ellipse(610, GY + 12, poolW, 14, 0, 0, 7); ctx.fill();
-      drawDir(600, GY - 16, 1.35, false, 1.15);
+      drawDir(600, GY - 16, 1.35, false, 1.15, T >= 10.0);
+      // 💀 второй глухой удар (в звуке на 7.7с → T=10.0): ГОЛОВА ОТОЛЕЛА
+      if (T >= 10.0) {
+        if (T < 10.15) { ctx.fillStyle = 'rgba(255,255,255,' + Math.max(0, 0.5 - (T - 10) * 3.3) + ')'; ctx.fillRect(0, 0, W, H); }
+        const hf = Math.min(1, (T - 10.0) / 1.3);
+        const hx = 620 + 150 * hf, hy = GY - 12 - 170 * hf * (1 - hf) * 2, hr = hf * 9;
+        ctx.fillStyle = '#7a1014'; ctx.fillRect(612, GY + 6, Math.max(2, hx - 612), 3); // кровавый след
+        ctx.save(); ctx.translate(hx, hy); ctx.rotate(hr);
+        ctx.fillStyle = '#d8a878'; ctx.fillRect(-9, -11, 18, 20);
+        ctx.fillStyle = '#2a2018'; ctx.fillRect(-11, -17, 22, 8);
+        ctx.restore();
+        ctx.fillStyle = '#ff2020'; ctx.font = '900 26px monospace'; ctx.textAlign = 'center';
+        ctx.fillText('ВТОРОЙ ГЛУХОЙ УДАР: ГОЛОВА ОТОЛЕЛА', W / 2, 150);
+      }
       for (const c of cans) if (c.ground) drawCan(c.x, c.y, c.rot);
       ctx.fillStyle = '#ff5050'; ctx.font = '700 20px monospace'; ctx.textAlign = 'left';
       ctx.fillText('20.12.2026  13:34:00', 56, 50);
@@ -4591,13 +4606,15 @@ function playDirdedCutscene() {
       ctx.fillText('ТУШЁНКА НЕ ПОМОГЛА', W / 2, 220);
       ctx.fillStyle = '#ffffff'; ctx.font = '900 26px monospace';
       ctx.fillText('ДИРЕКТОР УМЕР НА МЕСТЕ', W / 2, 285);
+      ctx.fillStyle = '#ff5050'; ctx.font = '900 20px monospace';
+      ctx.fillText('второй глухой удар: ГОЛОВА ОТОЛЕЛА', W / 2, 322);
       ctx.fillStyle = '#888888'; ctx.font = 'italic 18px monospace';
       ctx.fillText('официальный комментарий: вот тупой.', W / 2, 350);
       ctx.fillStyle = '#444444'; ctx.font = '700 14px monospace';
       ctx.fillText('конец катсцены. конец директора.', W / 2, 420);
       if (Math.floor(T * 2) % 2) { ctx.fillStyle = '#ff2020'; ctx.beginPath(); ctx.arc(60, 60, 9, 0, 7); ctx.fill(); ctx.font = '900 16px monospace'; ctx.textAlign = 'left'; ctx.fillText('REC', 78, 66); }
     }
-    if (T >= 14) { closeIt(); return; }
+    if (T >= 15.5) { closeIt(); return; }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
