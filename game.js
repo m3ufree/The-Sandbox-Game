@@ -5034,6 +5034,19 @@ function buildDirectorCorpse() {
   // разбитый боди-камер на груди (запись 12.0 изъята как УЛИКА №15)
   const bcam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.08), new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.4, emissive: 0x330000, emissiveIntensity: 0.6 }));
   bcam.position.set(-0.14, 0.26, -0.05); bcam.rotation.z = 0.5;
+  // 📱 телефон директора — разбился в хлам при падении с 12 этажа (v3.1.5-PHONE)
+  const phBodyM = new THREE.MeshStandardMaterial({ color: 0x14141a, roughness: 0.35 });
+  const phA = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.19), phBodyM); // половина корпуса
+  phA.position.set(0.95, 0.035, 0.95); phA.rotation.y = 0.7;
+  const phB = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.19), phBodyM); // вторая половина
+  phB.position.set(1.14, 0.03, 1.13); phB.rotation.y = -1.1;
+  const phScr = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.006, 0.18), new THREE.MeshStandardMaterial({ color: 0x0a0a12, roughness: 0.2, emissive: 0x101828, emissiveIntensity: 0.5 })); // мёртвый экран в паутине трещин
+  phScr.position.set(0.95, 0.053, 0.95); phScr.rotation.y = 0.7;
+  const phBat = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 0.12), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.4 })); // АКБ вылетела
+  phBat.position.set(1.38, 0.028, 0.76); phBat.rotation.y = 0.3;
+  const phGlass = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.02, 0.16), new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: 0.1, emissive: 0x0a141e, emissiveIntensity: 0.4 })); // осколок стекла
+  phGlass.position.set(1.18, 0.026, 1.04); phGlass.rotation.y = 0.4;
+  g.add(phA, phB, phScr, phBat, phGlass);
   g.add(pool, torso, head, hair, armL, armR, legL, legR, bcam);
   // банки тушёнки, разлетевшиеся при падении
   const tinM = new THREE.MeshStandardMaterial({ color: 0xc8a43c, metalness: 0.7, roughness: 0.35 });
@@ -5066,6 +5079,19 @@ function useDirectorCorpse() {
   } else {
     showMsg('💀 он всё ещё тут лежит. тушёнка не помогла. вот тупой.');
   }
+}
+function nearDirectorPhone() {
+  if (S.map !== 'world') return false;
+  const o = worldGroup.children.find(m => m.name === 'director-corpse');
+  if (!o) return false;
+  const lx = 1.05, lz = 1.0; // телефон лежит у откинутой руки
+  const px = o.position.x + lx * Math.cos(o.rotation.y) + lz * Math.sin(o.rotation.y);
+  const pz = o.position.z - lx * Math.sin(o.rotation.y) + lz * Math.cos(o.rotation.y);
+  return Math.hypot(player.pos.x - px, player.pos.z - pz) < 2.0;
+}
+function useDirectorPhone() {
+  showMsg('📱 ТЕЛЕФОН ДИРЕКТОРА — разбился в хлам. Экран в паутине трещин и не включается. АКБ вылетела в сторону фонтана. Последнее уведомление на мёртвом экране: «Мама: позвони, как разберёшься 😳». Звонок так и не принят.');
+  try { tsmAlert('warn', '📱 ЭКСПЕРТИЗА 12.0', 'ТЕЛЕФОН РАЗБИТ В ХЛАМ', 'Устройство террориста ТЦ «Пётр» уничтожено при падении с 12 этажа 20.12.2026 13:34. Данных больше нет. Комментарий экспертизы 12.0: «вот тупой». Телефон не удаляется.', false); } catch (e) {}
 }
 function buildKupinoLandmarks() {
   // ТЦ "Пётр" — настоящий торговый центр: стены, вход, интерьер с магазинами
@@ -8286,7 +8312,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.train) { releaseTrain(true); return; } if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorCorpse()) useDirectorCorpse(); else if (dirHomeInteract()); else if (nearTrainDoor()) boardNizryad(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (S.train) { releaseTrain(true); return; } if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorPhone()) useDirectorPhone(); else if (nearDirectorCorpse()) useDirectorCorpse(); else if (dirHomeInteract()); else if (nearTrainDoor()) boardNizryad(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
