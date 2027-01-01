@@ -1,7 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { MistralMission } from './mission_mistral.js?v=2';
 import { createMopMirrorEvent } from './event_mop_mirror.js?v=1';
-import { createAndroid19TvEvent } from './event_tv_android19.js?v=1';
+import { createAndroid19TvEvent } from './event_tv_android19.js?v=2';
 
 // ============================================================
 //  THE SANDBOX GAME — maps: yard / forest / city / village
@@ -12820,7 +12820,7 @@ function loop(now) {
       updateKbRain(dt);
       updateFX(dt);
       if (mopMirrorEvent && S.map === 'world' && !S.driving) mopMirrorEvent.update(dt, player.pos);
-  if (android19TvEvent && S.map === 'world' && S.started) android19TvEvent.update(dt, player.pos);
+  if (android19TvEvent && S.map === 'world' && S.started && !S.driving) android19TvEvent.update(dt, player.pos);
       ozCd = Math.max(0, ozCd - dt);
       if (S.gameOn && S.tvObj) updateTvGame(dt);
       if (S.tvChan === 'news' && S.tvObj) updateNews(dt);

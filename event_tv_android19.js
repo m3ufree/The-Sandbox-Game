@@ -198,6 +198,7 @@ export function createAndroid19TvEvent({ THREE, parent, showMessage, isPlaying, 
   }
 
   function open() {
+    if (overlay.style.display === 'flex') return; // уже открыто — не затираем previousPlaying
     if (!hasRemote) { showMessage('📺 Нужен пульт! Найди пульт рядом с телевизором.'); return; }
     previousPlaying = isPlaying();
     setPlaying(false);
@@ -214,6 +215,7 @@ export function createAndroid19TvEvent({ THREE, parent, showMessage, isPlaying, 
     if (overlay.style.display !== 'flex') return;
     const map = {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',Escape:'back'};
     if (e.code === 'KeyP') { key('power'); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (['KeyE','KeyB','KeyM','KeyX','KeyF','KeyT','KeyG','Space'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (map[e.key]) { key(map[e.key]); e.preventDefault(); e.stopImmediatePropagation(); }
   }
   window.addEventListener('keydown',onKey,true);
@@ -235,7 +237,7 @@ export function createAndroid19TvEvent({ THREE, parent, showMessage, isPlaying, 
     if (disposed) return;
     hintCooldown=Math.max(0,hintCooldown-dt);
     if (!hasRemote && position && Math.hypot(position.x-REMOTE.x,position.z-REMOTE.z)<2.1 && hintCooldown<=0) {
-      showMessage('🎮 E — подобрать пульт');
+      showMessage('🎮 E (или 🚗) — подобрать пульт');
       hintCooldown=2.5;
     }
     if (view === 'boot') {
