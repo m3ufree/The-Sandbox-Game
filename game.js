@@ -5212,9 +5212,24 @@ function buildKupinoHomeStuff() {
 }
 
 // 💀 ПАСХАЛКА: тело директора возле ТЦ «Пётр» — упал с 12 этажа, тушёнка не помогла
+// 😃 v3.1.9-ALIVE: директор ВОСКРЕС — ходит снова, трупа больше нет
+let dirLiveSaid = 0, dirLivePaid = false;
+function spawnDirectorLive(x, z) {
+  const mesh = buildHumanoid({ shirt: 0x2a3358, pants: 0x161c34 });
+  const tag = makeSign('ДИРЕКТОР (ЖИВОЙ?!)', 0x1c2340, 0x8aff8a);
+  tag.scale.set(0.0032, 0.0032, 1);
+  tag.position.set(0, 2.2, 0);
+  mesh.add(tag);
+  mesh.position.set(x, 0, z);
+  scene.add(shadowify(mesh));
+  npcs.push({ mesh, type: 'dirlive', animT: rand(0, 6) });
+}
 let directorCorpseLooted = false;
 function buildDirectorCorpse() {
   const cx = 10 * TILE, cz = 26.5 * TILE, halfD = 2.5 * TILE;
+  // 😃 v3.1.9-ALIVE: директор воскрес — труп исчез, он стоит на том же месте как ни в чём не бывало
+  spawnDirectorLive(cx - 5.5, cz + halfD + 3.2);
+  return;
   const g = new THREE.Group();
   const suitM = new THREE.MeshStandardMaterial({ color: 0x2a3358, roughness: 0.85 }); // тёмно-синий пиджак
   const skinM = new THREE.MeshStandardMaterial({ color: 0xd8a878, roughness: 0.8 });
@@ -5295,6 +5310,28 @@ function buildOfficexBoom() {
   const sg = makeSign('ТРЦ OFFICEX · ВЗОРВАН 21.12.2026 · РАБОЧИЙ БУРГЕР УЦЕЛЕЛ 🍔', 0x1a0d08, 0xffb070);
   sg.position.set(bx - 12, 2.0, bz + 2); sg.rotation.y = 0.9;
   worldGroup.add(sg);
+}
+function nearDirectorLive() {
+  if (S.map !== 'world') return false;
+  const n = npcs.find(q => q && q.type === 'dirlive');
+  if (!n) return false;
+  return Math.hypot(player.pos.x - n.mesh.position.x, player.pos.z - n.mesh.position.z) < 3.2;
+}
+const DIRLIVE_LINES = [
+  '👔 ДИРЕКТОР: «Казнь была просчитана. Тушёнка смягчила падение. Я ЖИВОЙ.»',
+  '👔 ДИРЕКТОР: «Скажи маме, что я на работе. И что телефон новый купил.»',
+  '👔 ДИРЕКТОР: «ripdir? Не слышал. Похороны отменили — я вернулся и забрал венки. пригодятся.»',
+  '👔 ДИРЕКТОР: «Кассету не включай. Оно помнит.»',
+  '👔 ДИРЕКТОР: «42 банки тушёнки — это не привычка. Это РЕЗЕРВ.»',
+];
+function useDirectorLive() {
+  showMsg(DIRLIVE_LINES[dirLiveSaid % DIRLIVE_LINES.length]);
+  dirLiveSaid++;
+  if (!dirLivePaid) {
+    dirLivePaid = true;
+    try { addCoins(100); } catch (e) {}
+    try { tsmAlert('ok', 'TSGES · ЗАКЛЮЧЕНИЕ 12.0', '😃 ДИРЕКТОР ЖИВОЙ', 'Объект, официально погибший 20.12.2026 (падение с 12 этажа, тушёнка не помогла), замечен ЖИВЫМ у ТЦ «Пётр». Комментарий экспертизы 12.0: «не спрашивай как». +100 монет за находку.', false); } catch (e) {}
+  }
 }
 function nearDirectorCorpse() {
   if (S.map !== 'world') return false;
@@ -5439,7 +5476,7 @@ function buildKupinoLandmarks() {
   signMall.position.set(cx, 10.4, cz + halfD + 0.15);
   worldGroup.add(mall, signMall);
   kupinoLand = { mall, glassBand, signMall };
-  buildDirectorCorpse(); // 💀 пасхалка: тело директора у южного фасада
+  buildDirectorCorpse(); // 😃 v3.1.9-ALIVE: тело НЕ появляется — директор воскрес
   buildOfficexBoom(); // 💥 ТРЦ OfficeX взорвался (v3.1.6-BOOM)
   buildGrigoriyMall();
   // коллизия ТЦ: периметр (2) = стены, интерьер (0) = зал, вход с юга
@@ -8549,7 +8586,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.train) { releaseTrain(true); return; } if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorPhone()) useDirectorPhone(); else if (nearDirectorCorpse()) useDirectorCorpse(); else if (dirHomeInteract()); else if (nearTrainDoor()) boardNizryad(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (S.train) { releaseTrain(true); return; } if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorPhone()) useDirectorPhone(); else if (nearDirectorCorpse()) useDirectorCorpse(); else if (nearDirectorLive()) useDirectorLive(); else if (dirHomeInteract()); else if (nearTrainDoor()) boardNizryad(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
@@ -11164,6 +11201,7 @@ function updateNPCs(dt) {
     else if (n.type === 'director') updateDirector(n, dt);
     else if (n.type === 'chasecop') { n.animT += dt; n.mesh.rotation.y = Math.sin(n.animT * 1.5) * 0.25; }
     else if (n.type === 'worker12') { n.animT += dt; n.mesh.rotation.y = Math.PI + Math.sin(n.animT * 1.2) * 0.2; }
+    else if (n.type === 'dirlive') { n.animT += dt; n.mesh.rotation.y = Math.sin(n.animT * 0.8) * 0.5; }
     else if (n.type === 'prisoner') { n.animT += dt; n.mesh.rotation.y = (n.baseRy || 0) + Math.sin(n.animT * 1.5) * 0.2; }
     else if (n.type === 'ksold' || n.type === 'psold') updateWarSoldier(n, dt);
     else updateCiv(n, dt);
