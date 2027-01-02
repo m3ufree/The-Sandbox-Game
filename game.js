@@ -5212,6 +5212,82 @@ function buildKupinoHomeStuff() {
 }
 
 // 💀 ПАСХАЛКА: тело директора возле ТЦ «Пётр» — упал с 12 этажа, тушёнка не помогла
+// 🥟 v3.2.1-PELMEN: магазин «ПЕЛЬМЕНЬ-МЕБЕЛЬ» — мебель из пельменей, наследие смертных пельменей
+function buildPelmeniFurniture() {
+  const bx = 168, bz = 272;
+  const g = new THREE.Group();
+  const wallM = new THREE.MeshStandardMaterial({ color: 0xcfc4a8, roughness: 0.9 });
+  const pelM = new THREE.MeshStandardMaterial({ color: 0xf0e6cf, roughness: 0.75 });
+  const doughM = new THREE.MeshStandardMaterial({ color: 0xe8dcbf, roughness: 0.85 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.18, 9), new THREE.MeshStandardMaterial({ color: 0x9a8868 }));
+  floor.position.set(0, 0.09, 0); g.add(floor);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(12, 3.4, 0.35), wallM);
+  back.position.set(0, 1.7, -4.4); g.add(back);
+  const left = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.4, 8.6), wallM);
+  left.position.set(-5.85, 1.7, 0); g.add(left);
+  const right = left.clone(); right.position.x = 5.85; g.add(right);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.4, 9.8), new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.9 }));
+  roof.position.set(0, 3.55, 0); g.add(roof);
+  // витрина спереди
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.0, 0.12), new THREE.MeshStandardMaterial({ color: 0x253d50, metalness: 0.35, roughness: 0.25, emissive: 0x142535, emissiveIntensity: 0.25 }));
+  glass.position.set(-3.4, 1.55, 4.4); g.add(glass);
+  const frontR = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.4, 0.35), wallM);
+  frontR.position.set(4.4, 1.7, 4.4); g.add(frontR);
+  const frontL = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.4, 0.35), wallM);
+  frontL.position.set(-5.2, 1.7, 4.4); g.add(frontL);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.8, 0.35), wallM);
+  lintel.position.set(2.9, 3.0, 4.4); g.add(lintel);
+  const sign = makeSign('ПЕЛЬМЕНЬ-МЕБЕЛЬ', 0x8a2a1a, 0xffe8b0);
+  sign.scale.set(0.75, 0.75, 1);
+  sign.position.set(0, 4.35, 4.65); g.add(sign);
+  // 🛋️ ДИВАН «ПЕЛЬМЕНЬ» — гигантский пельмень с завитком
+  const sofa = new THREE.Group();
+  const sofaBody = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 10), pelM);
+  sofaBody.scale.set(1.5, 0.55, 1.0); sofa.add(sofaBody);
+  for (let k = 0; k < 5; k++) { // завитки по краю
+    const crimp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), doughM);
+    crimp.position.set(-2.0 + k * 1.0, 0.28, 1.05); crimp.scale.set(1, 0.7, 0.5); sofa.add(crimp);
+  }
+  sofa.position.set(-3.2, 0.6, -2.2);
+  const sofaTag = makeSign('ДИВАН «ПЕЛЬМЕНЬ» · 3 БАНКИ ТУШЁНКИ', 0x8a2a1a, 0xffe8b0);
+  sofaTag.scale.set(0.0032, 0.0032, 1);
+  sofaTag.position.set(0, 1.4, 0);
+  sofa.add(sofaTag);
+  g.add(sofa);
+  // 🪑 КРЕСЛО «ПЕЛЬМЕНЬ»
+  const chair = new THREE.Group();
+  const chairBody = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 9), pelM);
+  chairBody.scale.set(1.0, 0.6, 1.0); chair.add(chairBody);
+  for (let k = 0; k < 4; k++) {
+    const crimp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), doughM);
+    const a = k * Math.PI / 2;
+    crimp.position.set(Math.cos(a) * 0.85, 0.15, Math.sin(a) * 0.85); chair.add(crimp);
+  }
+  chair.position.set(1.2, 0.45, -3.0);
+  g.add(chair);
+  // стол-скалка и табурет-вареник
+  const table = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 1.1), doughM);
+  table.position.set(3.6, 0.95, -0.6);
+  const legA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), doughM);
+  legA.position.set(2.6, 0.45, -0.6);
+  const legB = legA.clone(); legB.position.x = 4.6; g.add(legA, legB, table);
+  const stool = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 9), doughM);
+  stool.scale.set(1.2, 0.45, 0.8); stool.position.set(3.6, 0.3, 1.6); g.add(stool); // табурет «вареник»
+  // лампа-пельмень на столе
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf0e6cf, emissive: 0xffd890, emissiveIntensity: 0.7 }));
+  lamp.position.set(3.2, 1.3, -0.6); g.add(lamp);
+  // вывеска-ценник у входа
+  const priceSign = makeSign('РАСПРОДАЖА: ВАРЕНЬЕ В ПОДАРОК К КАЖДОМУ ДИВАНУ', 0x2a4a2a, 0xd8ffd8);
+  priceSign.scale.set(0.45, 0.45, 1);
+  priceSign.position.set(-3.4, 3.9, 4.65); g.add(priceSign);
+  const glow = new THREE.PointLight(0xffd890, 1.1, 12, 1.8);
+  glow.position.set(0, 2.8, 0);
+  g.add(glow);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.position.set(bx, 0, bz);
+  g.rotation.y = -0.15;
+  worldGroup.add(g);
+}
 // 😃 v3.1.9-ALIVE: директор ВОСКРЕС — ходит снова, трупа больше нет
 let dirLiveSaid = 0, dirLivePaid = false;
 function spawnDirectorLive(x, z) {
@@ -5310,6 +5386,21 @@ function buildOfficexBoom() {
   const sg = makeSign('ТРЦ OFFICEX · ВЗОРВАН 21.12.2026 · РАБОЧИЙ БУРГЕР УЦЕЛЕЛ 🍔', 0x1a0d08, 0xffb070);
   sg.position.set(bx - 12, 2.0, bz + 2); sg.rotation.y = 0.9;
   worldGroup.add(sg);
+}
+const PELMEN_LINES = [
+  '🥟 ПЕЛЬМЕНЬ-МЕБЕЛЬ: диван «ПЕЛЬМЕНЬ» — мягкий, как только с плиты. Варится 7 минут. Гарантия — пока не съедят.',
+  '🥟 ПЕЛЬМЕНЬ-МЕБЕЛЬ: табурет «ВАРЕНИК» — при нагрузке выше 100 кг ВЗРЫВАЕТСЯ бульоном. Не сиди резко.',
+  '🥟 ПЕЛЬМЕНЬ-МЕБЕЛЬ: наследие компании «смертные пельмени». Директор вложился ещё до казни. Бизнес жив, в отличие от него (нет, он живой).',
+  '🥟 ПЕЛЬМЕНЬ-МЕБЕЛЬ: скидка 0% — если купишь, ты первый покупатель за всю историю. Даже директор сидел на стуле из леса.',
+];
+function nearPelmeniFurniture() {
+  if (S.map !== 'world') return false;
+  return Math.hypot(player.pos.x - 168, player.pos.z - 272) < 9;
+}
+let pelmenSaid = 0;
+function usePelmeniFurniture() {
+  showMsg(PELMEN_LINES[pelmenSaid % PELMEN_LINES.length]);
+  pelmenSaid++;
 }
 function nearDirectorLive() {
   if (S.map !== 'world') return false;
@@ -5480,6 +5571,7 @@ function buildKupinoLandmarks() {
   kupinoLand = { mall, glassBand, signMall };
   buildDirectorCorpse(); // 😃 v3.1.9-ALIVE: тело НЕ появляется — директор воскрес
   buildOfficexBoom(); // 💥 ТРЦ OfficeX взорвался (v3.1.6-BOOM)
+  buildPelmeniFurniture(); // 🥟 магазин «ПЕЛЬМЕНЬ-МЕБЕЛЬ» (v3.2.1-PELMEN)
   buildGrigoriyMall();
   // коллизия ТЦ: периметр (2) = стены, интерьер (0) = зал, вход с юга
   for (let i = 7; i <= 12; i++) for (let j = 24; j <= 28; j++) {
@@ -8588,7 +8680,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') shout();
   if (e.code === 'KeyM') { if (document.getElementById('shop-overlay').classList.contains('hidden')) openShop(); else closeShop(); }
   if (e.code === 'KeyX') deleteAimed();
-  if (e.code === 'KeyE') { if (S.train) { releaseTrain(true); return; } if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorPhone()) useDirectorPhone(); else if (nearDirectorCorpse()) useDirectorCorpse(); else if (nearDirectorLive()) useDirectorLive(); else if (dirHomeInteract()); else if (nearTrainDoor()) boardNizryad(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
+  if (e.code === 'KeyE') { if (S.train) { releaseTrain(true); return; } if (android19TvEvent && S.map === 'world' && android19TvEvent.tryInteract(player.pos)) return; if (S.driving) exitCar(); else { const c = nearestCar(IS_TOUCH ? 7 : 3.6); if (c) enterCar(c); else if (nearLiftPad()) useLift(); else if (nearSpawnPad()) useSpawnPad(); else if (nearOxLift()) useOxLift(); else if (nearHrDesk()) useHrDesk(); else if (nearComputer()) doReport(); else if (nearBurgerCounter()) openBurger(); else if (nearBoss5Shout()) boss5Shout(); else if (nearBoss5Exec()) boss5ExecEnter(); else if (nearCursedCassette()) useCursedCassette(); else if (nearDirectorPhone()) useDirectorPhone(); else if (nearDirectorCorpse()) useDirectorCorpse(); else if (nearDirectorLive()) useDirectorLive(); else if (nearPelmeniFurniture()) usePelmeniFurniture(); else if (dirHomeInteract()); else if (nearTrainDoor()) boardNizryad(); else { const p = nearestPlane(); if (p) enterPlane(p); } } }
   if (e.code === 'KeyV' || e.code === 'KeyC') {
     const o = findAimed();
     if (o && o.tv) { if (e.code === 'KeyV') setTvLink(o); else watchTv(o); }
